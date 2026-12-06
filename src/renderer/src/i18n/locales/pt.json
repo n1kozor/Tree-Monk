@@ -378,6 +378,7 @@
     "deleteConfirm": "Excluir a conversa inteira? Ela será removida do servidor e do seu dispositivo — não dá para desfazer."
   },
   "nav": {
+    "templates": "Modelos de árvore genealógica",
     "collapse": "Implexo (perda de antepassados)",
     "expand": "Expandir menu",
     "menu": "Menu",

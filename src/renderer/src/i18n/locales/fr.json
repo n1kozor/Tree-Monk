@@ -238,6 +238,7 @@
     "add": "Ajouter"
   },
   "nav": {
+    "templates": "Modèles d’arbre généalogique",
     "collapse": "Réduire l'ascendance",
     "expand": "Développer le menu",
     "menu": "Menu",

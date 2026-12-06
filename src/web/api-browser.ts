@@ -448,6 +448,11 @@ export function createDemoApi(): TreeMonkApi {
     dashboard: {
       exportPdf: async () => blocked()
     },
+    templates: {
+      exportPdf: async () => blocked(),
+      exportPng: async () => blocked(),
+      print: async () => blocked()
+    },
     duplicates: {
       scan: async () => scanDuplicates(),
       merge: async () => blocked(),

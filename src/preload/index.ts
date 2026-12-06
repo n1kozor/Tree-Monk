@@ -316,6 +316,11 @@ const api: TreeMonkApi = {
   dashboard: {
     exportPdf: (html, defaultName) => ipcRenderer.invoke(Channels.dashboard.exportPdf, html, defaultName)
   },
+  templates: {
+    exportPdf: (html, defaultName) => ipcRenderer.invoke(Channels.templates.exportPdf, html, defaultName),
+    exportPng: (html, defaultName, width, height, dpi) => ipcRenderer.invoke(Channels.templates.exportPng, html, defaultName, width, height, dpi),
+    print: (html, paper, landscape) => ipcRenderer.invoke(Channels.templates.print, html, paper, landscape)
+  },
   duplicates: {
     scan: () => ipcRenderer.invoke(Channels.duplicates.scan),
     merge: (survivorId, victimId, resolution) =>

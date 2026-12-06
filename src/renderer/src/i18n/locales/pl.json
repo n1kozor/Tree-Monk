@@ -378,6 +378,7 @@
     "deleteConfirm": "Usunąć całą rozmowę? Zostanie usunięta z serwera i z twojego urządzenia — nie można tego cofnąć."
   },
   "nav": {
+    "templates": "Szablony drzewa genealogicznego",
     "collapse": "Utrata przodków (implex)",
     "expand": "Rozwiń menu",
     "menu": "Menu",

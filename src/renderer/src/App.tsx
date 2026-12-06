@@ -11,6 +11,7 @@ import { useSettings } from '@/store/useSettings'
 import { InvestigationBoard } from '@/components/board/InvestigationBoard'
 import { DashboardView } from '@/components/dashboard/DashboardView'
 import { FamilyTree } from '@/components/tree/FamilyTree'
+import { FamilyTemplatesView } from '@/components/print/FamilyTemplatesView'
 import { AtlasView } from '@/components/map/AtlasView'
 import { PeopleView } from '@/components/people/PeopleView'
 import { FamiliesView } from '@/components/families/FamiliesView'
@@ -53,9 +54,11 @@ function ViewRenderer(): JSX.Element {
   const view = useAppStore((s) => s.view)
   const [treeEver, setTreeEver] = useState(view === 'tree')
   const [boardEver, setBoardEver] = useState(view === 'board')
+  const [templatesEver, setTemplatesEver] = useState(view === 'templates')
   useEffect(() => {
     if (view === 'tree') setTreeEver(true)
     if (view === 'board') setBoardEver(true)
+    if (view === 'templates') setTemplatesEver(true)
   }, [view])
   return (
     <div className="h-full w-full" data-testid="view-root" data-view={view}>
@@ -73,6 +76,7 @@ function ViewRenderer(): JSX.Element {
       {view === 'map' && <AtlasView />}
       {view === 'people' && <PeopleView />}
       {view === 'families' && <FamiliesView />}
+      {templatesEver && <div className={view === 'templates' ? 'h-full w-full' : 'hidden'}><FamilyTemplatesView /></div>}
       {view === 'documents' && <DocumentsView />}
       {view === 'issues' && <IssuesView />}
       {view === 'query' && <QueryView />}

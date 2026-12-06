@@ -491,6 +491,28 @@
   }
 }
 
+/* ---- Tree reveal ----
+   A card or connector just revealed by an expand fades in. Pure CSS on opacity
+   and transform, so hundreds can start together without touching the main
+   thread (the per-element JS springs this replaces froze big trees). */
+@keyframes tm-tree-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+@keyframes tm-tree-fade {
+  from {
+    opacity: 0;
+  }
+}
+.tm-tree-pop {
+  animation: tm-tree-pop 0.22s cubic-bezier(0.32, 0.72, 0, 1) backwards;
+}
+.tm-tree-fade {
+  animation: tm-tree-fade 0.3s ease-out backwards;
+}
+
 /* ---- Animations off (Settings) ---- */
 .no-anim *,
 .no-anim *::before,
@@ -912,27 +934,76 @@
   }
 }
 
-/* ---- Printable sheets (person / family record sheets, printable tree) ---- */
+/* ---- Printable person / family record sheets ---- */
+.print-sheet-children th,
+.print-sheet-children td {
+  padding-right: 0.75rem;
+  vertical-align: top;
+}
+.print-sheet-children th:last-child,
+.print-sheet-children td:last-child {
+  padding-right: 0;
+}
+
 @media print {
-  body * {
-    visibility: hidden;
+  html:has(.print-sheet-overlay),
+  body:has(.print-sheet-overlay) {
+    height: auto !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff;
+    color-scheme: light;
   }
-  .print-area,
-  .print-area * {
-    visibility: visible;
+  /* Remove the application from the page flow, rather than merely hiding its
+     ink: retained panel geometry caused offsets, clipping and blank pages. */
+  body:has(.print-sheet-overlay) > :not(.print-sheet-overlay),
+  body:has(.print-sheet-overlay)::before {
+    display: none !important;
+  }
+  body > .print-sheet-overlay {
+    display: block;
+    position: static;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    padding: 0;
+    background: none;
+    backdrop-filter: none;
   }
   .print-area {
-    position: absolute;
-    inset: 0;
+    position: static;
+    width: 100%;
+    max-width: none;
+    overflow: visible;
     margin: 0;
+    border-radius: 0;
     box-shadow: none;
     background: #fff;
     color: #000;
+  }
+  .print-area .print-sheet-content {
+    padding: 0;
+  }
+  .print-sheet-parents {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    break-inside: avoid;
+  }
+  .print-area header,
+  .print-area tr {
+    break-inside: avoid;
+  }
+  .print-area h2 {
+    break-after: avoid;
+  }
+  .print-area thead {
+    display: table-header-group;
   }
   .no-print {
     display: none !important;
   }
   @page {
     margin: 14mm;
+    background: #fff;
   }
 }

@@ -8,6 +8,7 @@ export type View =
   | 'board'
   | 'dashboard'
   | 'tree'
+  | 'templates'
   | 'map'
   | 'people'
   | 'families'

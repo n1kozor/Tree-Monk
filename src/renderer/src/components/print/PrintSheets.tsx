@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import * as Dialog from '@radix-ui/react-dialog'
 import { useTranslation } from 'react-i18next'
 import { Printer, X } from 'lucide-react'
 import type { EventRecord, Family, Occupation, Person } from '@shared/types'
@@ -67,47 +68,49 @@ function useRelatives(personId: string): {
 
 function SheetShell({
   onClose,
+  title,
   children
 }: {
   onClose: () => void
+  title: string
   children: React.ReactNode
 }): JSX.Element {
   const { t } = useTranslation()
-  const doPrint = (): void => {
-    document.body.classList.add('printing')
-    window.print()
-    document.body.classList.remove('printing')
-  }
   return (
-    <div
-      className="fixed inset-0 z-[200] flex items-start justify-center overflow-auto bg-black/60 p-4 backdrop-blur-sm sm:p-8"
-      onClick={onClose}
-    >
-      <div
-        className="print-area relative mx-auto w-full max-w-[820px] overflow-hidden rounded-xl bg-white text-[13px] leading-relaxed text-black shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Toolbar INSIDE the sheet card — stays with the modal, not printed. */}
-        <div className="no-print sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-gray-200 bg-white/95 px-6 py-3 backdrop-blur">
-          <span className="text-xs font-semibold uppercase tracking-widest text-gray-400">TreeMonk</span>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={doPrint}
-              className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
-            >
-              <Printer className="h-4 w-4" /> {t('print.print')}
-            </button>
-            <button
-              onClick={onClose}
-              className="flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100"
-            >
-              <X className="h-4 w-4" /> {t('common.close')}
-            </button>
-          </div>
-        </div>
-        <div className="p-10">{children}</div>
-      </div>
-    </div>
+    <Dialog.Root open onOpenChange={(open) => { if (!open) onClose() }}>
+      {/* Portal to body: transformed/backdrop-filtered side panels otherwise
+          become the fixed overlay's containing block and clip both preview and print. */}
+      <Dialog.Portal>
+        <Dialog.Overlay className="print-sheet-overlay fixed inset-0 z-[200] flex items-start justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm sm:p-8">
+          <Dialog.Content
+            aria-describedby={undefined}
+            onEscapeKeyDown={(event) => event.stopPropagation()}
+            className="print-area relative mx-auto w-full min-w-0 max-w-[820px] shrink-0 rounded-xl bg-white text-[13px] leading-relaxed text-black shadow-2xl outline-none"
+          >
+            <Dialog.Title className="no-print sr-only">{title}</Dialog.Title>
+            {/* Toolbar INSIDE the sheet card — stays with the modal, not printed. */}
+            <div className="no-print sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-t-xl border-b border-gray-200 bg-white px-4 py-3 sm:px-6">
+              <span className="text-xs font-semibold uppercase tracking-widest text-gray-400">TreeMonk</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => window.print()}
+                  className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+                >
+                  <Printer className="h-4 w-4" /> {t('print.print')}
+                </button>
+                <button
+                  onClick={onClose}
+                  className="flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100"
+                >
+                  <X className="h-4 w-4" /> {t('common.close')}
+                </button>
+              </div>
+            </div>
+            <div className="print-sheet-content p-4 [overflow-wrap:anywhere] sm:p-10">{children}</div>
+          </Dialog.Content>
+        </Dialog.Overlay>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }
 
@@ -115,8 +118,8 @@ function Field({ label, value }: { label: string; value?: string | null }): JSX.
   if (!value) return null
   return (
     <div className="flex gap-2 py-0.5">
-      <span className="w-40 shrink-0 font-semibold text-gray-600">{label}</span>
-      <span>{value}</span>
+      <span className="w-1/3 max-w-40 shrink-0 font-semibold text-gray-600">{label}</span>
+      <span className="min-w-0">{value}</span>
     </div>
   )
 }
@@ -141,14 +144,14 @@ export function PersonSheetDialog({
     void window.api.events?.forPerson(personId).then(setEvents)
   }, [personId])
 
-  if (!person) return <SheetShell onClose={onClose}>—</SheetShell>
+  if (!person) return <SheetShell onClose={onClose} title={t('print.personSheet')}>—</SheetShell>
 
   const sex = person.sex === 'M' ? t('sex.male') : person.sex === 'F' ? t('sex.female') : t('sex.unknown')
   const vital = (d?: string | null, p?: string | null): string =>
     [fmtDate(d), p].filter(Boolean).join(' · ')
 
   return (
-    <SheetShell onClose={onClose}>
+    <SheetShell onClose={onClose} title={t('print.personSheet')}>
       <header className="mb-4 border-b-2 border-gray-800 pb-2">
         <div className="text-xs uppercase tracking-widest text-gray-500">{t('print.personSheet')}</div>
         <h1 className="text-2xl font-bold">{nameOf(person)}</h1>
@@ -252,7 +255,7 @@ export function FamilySheetDialog({
   const { person, unions } = useRelatives(personId)
 
   const personCol = (p?: Person, label?: string): JSX.Element => (
-    <div className="flex-1 border border-gray-300 p-3">
+    <div className="min-w-0 border border-gray-300 p-3">
       <div className="text-xs uppercase tracking-wide text-gray-500">{label}</div>
       <div className="text-lg font-bold">{nameOf(p)}</div>
       <div className="mt-1 text-xs text-gray-600">
@@ -264,7 +267,7 @@ export function FamilySheetDialog({
   )
 
   return (
-    <SheetShell onClose={onClose}>
+    <SheetShell onClose={onClose} title={t('print.familySheet')}>
       <header className="mb-4 border-b-2 border-gray-800 pb-2">
         <div className="text-xs uppercase tracking-widest text-gray-500">{t('print.familySheet')}</div>
         <h1 className="text-2xl font-bold">{nameOf(person)}</h1>
@@ -282,7 +285,7 @@ export function FamilySheetDialog({
                 {t('print.union')} {ui + 1}
               </h2>
             )}
-            <div className="mb-3 flex gap-3">
+            <div className="print-sheet-parents mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {personCol(person?.sex === 'F' ? union.spouse : person, t('relation.husband'))}
               {personCol(person?.sex === 'F' ? person : union.spouse, t('relation.wife'))}
             </div>
@@ -294,7 +297,13 @@ export function FamilySheetDialog({
             )}
 
             <h2 className="mb-1 text-sm font-bold uppercase text-gray-700">{t('print.children')}</h2>
-            <table className="w-full border-collapse text-sm">
+            <table className="print-sheet-children w-full table-fixed border-collapse text-sm">
+              <colgroup>
+                <col className="w-[7%]" />
+                <col className="w-[31%]" />
+                <col className="w-[31%]" />
+                <col className="w-[31%]" />
+              </colgroup>
               <thead>
                 <tr className="border-b border-gray-400 text-left text-xs uppercase text-gray-500">
                   <th className="py-1">#</th>

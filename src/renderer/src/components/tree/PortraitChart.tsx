@@ -1,15 +1,25 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AnimatePresence, motion } from 'framer-motion'
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronUp, Link2, Plus, TreeDeciduous, UserPlus, Users } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronUp, Link2, Maximize2, Plus, TreeDeciduous, UserPlus, Users } from 'lucide-react'
 import { useAppStore } from '@/store/useAppStore'
 import { usePedigreeSettings, labelStyle } from '@/store/usePedigreeSettings'
 import type { PedigreeCouple, PedigreePerson, Sex } from '@shared/types'
 import { PersonAvatar } from '@/components/common/PersonAvatar'
 import { cn, formatName } from '@/lib/utils'
 import { KinshipContext, useKinshipNote } from './kinshipContext'
-import { PanZoom } from './PanZoom'
-import { PAD, SPRING, CardStyleContext, useCardStyle, cardStyleCss, type PedigreeLayout } from './PedigreeChart'
+import { PanZoom, inWindow, useTreeLod, useTreeWindow } from './PanZoom'
+import {
+  PAD,
+  CardStyleContext,
+  canvasFilter,
+  cardStyleCss,
+  isFresh,
+  useCardStyle,
+  useFreshIds,
+  type CardStyle,
+  type Fresh,
+  type PedigreeLayout
+} from './PedigreeChart'
 
 // ---- Portrait geometry (everything is an UPRIGHT card) ----------------------
 const TILE_W = 100
@@ -22,6 +32,8 @@ const SIBPAIR_GAP = 6 // gap between a small person and their spouse
 const PAIR_W = SIBC_W * 2 + SIBPAIR_GAP // 166
 const PAIR_OFF = (SIBC_W + SIBPAIR_GAP) / 2 // blood-tile offset from a pair's centre
 const SIBC_GAP = 16 // gap between sibling units
+// Bounding-box slack for connectors: stroke width + rounded corners.
+const LINK_PAD = 16
 
 const unitW = (hasSpouse: boolean): number => (hasSpouse ? PAIR_W : SIBC_W)
 const bloodCx = (centre: number, hasSpouse: boolean): number => (hasSpouse ? centre - PAIR_OFF : centre)
@@ -48,6 +60,8 @@ function lifespan(p: PedigreePerson, living: string, deceased: string): string {
 }
 
 const sexRing = (sex?: Sex): string => (sex === 'M' ? '#0ea5e9' : sex === 'F' ? '#f43f5e' : '#94a3b8')
+/** Silhouette tints, as PersonAvatar draws them (for the shape-only tiles). */
+const SEX_TINT: Record<string, string> = { M: 'bg-teal-500/20', F: 'bg-pink-500/20' }
 
 interface Node {
   couple: PedigreeCouple
@@ -84,6 +98,8 @@ interface Link {
   stroke?: string
   /** Dashed = this parent is NOT the blood ancestor (a switched, non-lineage spouse). */
   dashed?: boolean
+  /** The SVG path, filled in once the layout is final. */
+  d?: string
 }
 
 /** Rounded fork branch: horizontal from the centre to the tile, then up into it. */
@@ -95,49 +111,80 @@ function forkPath(cx: number, jy: number, px: number, pby: number): string {
   return `M ${cx} ${jy} H ${px - r * dir} Q ${px} ${jy} ${px} ${jy + r * vdir} V ${pby}`
 }
 
+/** Inputs every card shares — ONE stable object, so a card re-renders only when
+ *  its own data, flags, position or the zoom level change. */
+interface PortraitEnv {
+  accent: string
+  living: string
+  deceased: string
+  highlightIds?: Set<string>
+  onSelectPerson: (id: string) => void
+  onRecenter: (id: string) => void
+  onAddParent: (childId: string, sex: Sex) => void
+  onAddSpouse: (familyId: string, role: 'husband' | 'wife') => void
+  toggleAncSide: (couple: PedigreeCouple, side: 'father' | 'mother') => void
+  toggleSibSide: (couple: PedigreeCouple, side: 'father' | 'mother') => void
+  switchInPlace: (slotId: string, personId: string, familyId: string) => void
+  toggleSibDown: (personId: string) => void
+  toggleDescOpen: (coupleId: string) => void
+  toggleRootDesc: () => void
+  fresh: MutableRefObject<Fresh>
+}
+
 // =============================================================================
 //  One UPRIGHT person card — used everywhere (just `compact` smaller).
 // =============================================================================
-function UprightPerson({
-  person, compact, isRoot, accent, onSelect, onRecenter, living, deceased, highlightIds, onAddEmpty, addLabel
+const UprightPerson = memo(function UprightPerson({
+  person, compact, isRoot, env, onAddEmpty, addLabel
 }: {
   person: PedigreePerson | null
   compact?: boolean
   isRoot?: boolean
-  accent: string
-  onSelect: (id: string) => void
-  onRecenter: (id: string) => void
-  living: string
-  deceased: string
-  highlightIds?: Set<string>
+  env: PortraitEnv
   onAddEmpty?: () => void
   addLabel?: string
 }): JSX.Element {
   const w = compact ? SIBC_W : TILE_W
   const h = compact ? SIBC_H : CPL_H
+  // Level of detail: no photos when zoomed out, plain shapes when far out.
+  const lod = useTreeLod()
   const kinNote = useKinshipNote(person?.id)
   const fsChange = useAppStore((s) => (person ? s.fsChanges[person.id] : undefined))
   const { t: tFs } = useTranslation()
   const fsTitle = tFs('fs.updateAvailable')
-  const cardStyle = useCardStyle()
+  const cardStyle: CardStyle = useCardStyle()
   const labelStrength = usePedigreeSettings((s) => s.labelStrength)
   if (!person) {
     return (
       <div className="flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border/70 bg-card/40" style={{ width: w, height: h }}>
-        <div className="flex h-11 w-11 items-center justify-center rounded-full border border-dashed border-border">{onAddEmpty && <Plus className="h-4 w-4 text-muted-foreground/60" />}</div>
-        {onAddEmpty && addLabel ? <button onClick={onAddEmpty} className="px-1 text-[10px] font-medium leading-tight text-primary hover:underline">{addLabel}</button> : <span className="text-xs text-muted-foreground/50">—</span>}
+        <div className="flex h-11 w-11 items-center justify-center rounded-full border border-dashed border-border">{onAddEmpty && lod !== 'mini' && <Plus className="h-4 w-4 text-muted-foreground/60" />}</div>
+        {lod === 'mini' ? null : onAddEmpty && addLabel ? <button onClick={onAddEmpty} className="px-1 text-[10px] font-medium leading-tight text-primary hover:underline">{addLabel}</button> : <span className="text-xs text-muted-foreground/50">—</span>}
       </div>
     )
   }
   const display = formatName(person.given, person.surname) || person.name
-  const matched = highlightIds?.has(person.id)
-  const dimmed = !!highlightIds && !matched
+  const matched = env.highlightIds?.has(person.id)
+  const dimmed = !!env.highlightIds && !matched
+  // Zoomed far out: the tile as plain shapes — same frame and footprint, no text.
+  if (lod === 'mini') {
+    return (
+      <div
+        className={cn('relative flex flex-col items-center gap-1.5 border', cardStyle.bg === 'auto' && 'bg-card', compact ? 'px-1 py-1.5' : 'px-1.5 py-2', matched && 'bg-primary/10', dimmed && 'opacity-25')}
+        style={{ width: w, height: h, ...cardStyleCss({ ...cardStyle, shadow: false }, env.accent, !!isRoot) }}
+      >
+        <span className={cn('shrink-0 rounded-full', compact ? 'h-9 w-9' : 'h-12 w-12', SEX_TINT[person.sex] ?? 'bg-zinc-500/20')} style={{ boxShadow: `0 0 0 2px ${sexRing(person.sex)}` }} />
+        <span className="mt-0.5 h-[6px] w-4/5 rounded-full bg-foreground/40" />
+        <span className="h-[6px] w-3/5 rounded-full bg-foreground/40" />
+        <span className="h-[5px] w-1/2 rounded-full bg-foreground/20" />
+      </div>
+    )
+  }
   return (
     <button
-      onClick={() => onSelect(person.id)}
-      onDoubleClick={() => onRecenter(person.id)}
+      onClick={() => env.onSelectPerson(person.id)}
+      onDoubleClick={() => env.onRecenter(person.id)}
       className={cn('relative flex flex-col items-center gap-1 border text-center transition-colors', cardStyle.bg === 'auto' && 'bg-card', compact ? 'px-1 py-1.5' : 'px-1.5 py-2', matched && 'bg-primary/10', dimmed && 'opacity-25')}
-      style={{ width: w, height: h, ...cardStyleCss(cardStyle, accent, !!isRoot) }}
+      style={{ width: w, height: h, ...cardStyleCss(cardStyle, env.accent, !!isRoot) }}
     >
       {kinNote && (
         <span title={kinNote} aria-label={kinNote} className="absolute left-1 top-1 z-10 flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-white shadow">
@@ -158,89 +205,128 @@ function UprightPerson({
         </span>
       )}
       <div className="rounded-full" style={{ boxShadow: `0 0 0 2px ${sexRing(person.sex)}` }}>
-        <PersonAvatar personId={person.id} name={display} sex={person.sex} className={compact ? 'h-9 w-9 text-xs' : 'h-12 w-12 text-sm'} />
+        <PersonAvatar personId={person.id} name={display} sex={person.sex} noPhoto={lod !== 'full'} className={compact ? 'h-9 w-9 text-xs' : 'h-12 w-12 text-sm'} />
       </div>
       <div className="w-full min-w-0 leading-tight">
         <p className={cn('font-semibold', compact ? 'text-[10px]' : 'text-[11px]')} style={{ ...clamp2, ...labelStyle(labelStrength, compact ? 10 : 11) }}>{display}</p>
-        <p className={cn('truncate text-muted-foreground', compact ? 'text-[9px]' : 'text-[10px]')}>{lifespan(person, living, deceased)}</p>
+        <p className={cn('truncate text-muted-foreground', compact ? 'text-[9px]' : 'text-[10px]')}>{lifespan(person, env.living, env.deceased)}</p>
       </div>
     </button>
   )
-}
+})
 
-/** A small unit = a person + (optional, line-less) spouse + an optional ▾. */
-function SmallCard({
-  person, spouse, accent, toggle, onSelect, onRecenter, living, deceased, highlightIds
+// =============================================================================
+//  A small unit = a person + (optional, line-less) spouse + an optional ▾.
+// =============================================================================
+const sameSmall = (
+  a: { s: SmallNode; open: boolean; loading: boolean; env: PortraitEnv },
+  b: { s: SmallNode; open: boolean; loading: boolean; env: PortraitEnv }
+): boolean =>
+  a.s.key === b.s.key &&
+  a.s.x === b.s.x &&
+  a.s.y === b.s.y &&
+  a.s.person === b.s.person &&
+  a.s.spouse === b.s.spouse &&
+  a.s.hasChildren === b.s.hasChildren &&
+  a.s.coupleId === b.s.coupleId &&
+  a.s.isSibling === b.s.isSibling &&
+  a.open === b.open &&
+  a.loading === b.loading &&
+  a.env === b.env
+
+const SmallUnit = memo(function SmallUnit({
+  s, open, loading, env
 }: {
-  person: PedigreePerson
-  spouse: PedigreePerson | null
-  accent: string
-  toggle?: { open: boolean; loading: boolean; onToggle: () => void }
-  onSelect: (id: string) => void
-  onRecenter: (id: string) => void
-  living: string
-  deceased: string
-  highlightIds?: Set<string>
+  s: SmallNode
+  open: boolean
+  loading: boolean
+  env: PortraitEnv
 }): JSX.Element {
   const { t } = useTranslation()
+  const lod = useTreeLod()
+  // Animate in only when just revealed (not when panned into view).
+  const [pop] = useState(() => isFresh(env.fresh.current, s.key))
+  const w = unitW(!!s.spouse)
+  const onToggle = s.isSibling
+    ? () => env.toggleSibDown(s.person.id)
+    : s.hasChildren && s.coupleId
+      ? () => env.toggleDescOpen(s.coupleId!)
+      : null
   return (
-    <div className="relative" style={{ width: unitW(!!spouse) }}>
-      <div className="flex" style={{ gap: SIBPAIR_GAP }}>
-        <UprightPerson person={person} compact accent={accent} onSelect={onSelect} onRecenter={onRecenter} living={living} deceased={deceased} highlightIds={highlightIds} />
-        {spouse && <UprightPerson person={spouse} compact accent={accent} onSelect={onSelect} onRecenter={onRecenter} living={living} deceased={deceased} highlightIds={highlightIds} />}
+    <div className={cn('absolute z-[5]', pop && 'tm-tree-pop')} style={{ left: Math.round(s.x - w / 2), top: Math.round(s.y) }}>
+      <div className="relative" style={{ width: w }}>
+        <div className="flex" style={{ gap: SIBPAIR_GAP }}>
+          <UprightPerson person={s.person} compact env={env} />
+          {s.spouse && <UprightPerson person={s.spouse} compact env={env} />}
+        </div>
+        {onToggle && lod !== 'mini' && (
+          <button onClick={(e) => { e.stopPropagation(); onToggle() }} title={t('tree.expandDescendants')}
+            className={cn('absolute -bottom-2 left-1/2 z-20 -translate-x-1/2', TINY, open ? 'border-primary/50 text-primary' : 'border-border text-muted-foreground hover:text-primary')}>
+            {loading ? <span className="text-[9px]">…</span> : open ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+          </button>
+        )}
       </div>
-      {toggle && (
-        <button onClick={(e) => { e.stopPropagation(); toggle.onToggle() }} title={t('tree.expandDescendants')}
-          className={cn('absolute -bottom-2 left-1/2 z-20 -translate-x-1/2', TINY, toggle.open ? 'border-primary/50 text-primary' : 'border-border text-muted-foreground hover:text-primary')}>
-          {toggle.loading ? <span className="text-[9px]">…</span> : toggle.open ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-        </button>
-      )}
     </div>
   )
-}
+}, sameSmall)
 
 // =============================================================================
 //  A couple = two upright tiles + tiny per-side toggles + spouse switch
 // =============================================================================
-function FsCouple({
-  node, isRoot, accent, fatherExpanded, motherExpanded, onToggleAncSide, onToggleSibSide, onSwitchInPlace,
-  onSelectPerson, onRecenter, onAddParent, onAddSpouse, living, deceased, highlightIds,
-  onToggleDesc, descOpen, descLoading
-}: {
+interface FsCoupleProps {
   node: Node
   isRoot: boolean
-  accent: string
   fatherExpanded: boolean
   motherExpanded: boolean
-  onToggleAncSide: (side: 'father' | 'mother') => void
-  onToggleSibSide: (side: 'father' | 'mother') => void
-  onSwitchInPlace: (slotId: string, personId: string, familyId: string) => void
-  onSelectPerson: (id: string) => void
-  onRecenter: (id: string) => void
-  onAddParent: (childId: string, sex: Sex) => void
-  onAddSpouse: (familyId: string, role: 'husband' | 'wife') => void
-  living: string
-  deceased: string
-  highlightIds?: Set<string>
-  /** Descendant (downward) toggle — only provided for the proband couple. */
-  onToggleDesc?: () => void
-  descOpen?: boolean
-  descLoading?: boolean
-}): JSX.Element {
+  /** The descendant (downward) toggle — only on the proband couple. */
+  descToggle: boolean
+  descOpen: boolean
+  descLoading: boolean
+  env: PortraitEnv
+}
+const sameCouple = (a: FsCoupleProps, b: FsCoupleProps): boolean =>
+  a.node.couple === b.node.couple &&
+  a.node.x === b.node.x &&
+  a.node.y === b.node.y &&
+  a.node.uid === b.node.uid &&
+  a.node.slotId === b.node.slotId &&
+  a.node.sibsL.length === b.node.sibsL.length &&
+  a.node.sibsR.length === b.node.sibsR.length &&
+  a.node.leftOpen === b.node.leftOpen &&
+  a.node.rightOpen === b.node.rightOpen &&
+  a.isRoot === b.isRoot &&
+  a.fatherExpanded === b.fatherExpanded &&
+  a.motherExpanded === b.motherExpanded &&
+  a.descToggle === b.descToggle &&
+  a.descOpen === b.descOpen &&
+  a.descLoading === b.descLoading &&
+  a.env === b.env
+
+const FsCouple = memo(function FsCouple({
+  node, isRoot, fatherExpanded, motherExpanded, descToggle, descOpen, descLoading, env
+}: FsCoupleProps): JSX.Element {
   const { t } = useTranslation()
+  const lod = useTreeLod()
+  const [pop] = useState(() => isFresh(env.fresh.current, node.uid))
   const [addSide, setAddSide] = useState<'father' | 'mother' | null>(null)
   const [switchSide, setSwitchSide] = useState<'father' | 'mother' | null>(null)
   const { couple } = node
   const hCx = TILE_W / 2
   const wCx = COUPLE_W - TILE_W / 2
+  const familyId = couple.familyId
+  const { onAddSpouse } = env
+  const addHusband = useMemo(() => (familyId ? () => onAddSpouse(familyId, 'husband') : undefined), [familyId, onAddSpouse])
+  const addWife = useMemo(() => (familyId ? () => onAddSpouse(familyId, 'wife') : undefined), [familyId, onAddSpouse])
 
-  const ParentToggle = ({ side, cx }: { side: 'father' | 'mother'; cx: number }): JSX.Element | null => {
+  // Plain render helpers (not components): defined inside the card they would be
+  // a NEW component type on every render, remounting the buttons each time.
+  const parentToggle = (side: 'father' | 'mother', cx: number): JSX.Element | null => {
     const has = side === 'father' ? !!couple.fatherParents : !!couple.motherParents
     const person = side === 'father' ? couple.primary : couple.partner
     const expanded = side === 'father' ? fatherExpanded : motherExpanded
     if (has) {
       return (
-        <button onClick={() => onToggleAncSide(side)} title={expanded ? t('tree.collapse') : side === 'father' ? t('tree.paternalLine') : t('tree.maternalLine')}
+        <button onClick={() => env.toggleAncSide(couple, side)} title={expanded ? t('tree.collapse') : side === 'father' ? t('tree.paternalLine') : t('tree.maternalLine')}
           className={cn('absolute -top-2 z-10 -translate-x-1/2', TINY, side === 'father' ? 'border-sky-500/50 text-sky-500 hover:bg-sky-500/10' : 'border-pink-500/50 text-pink-500 hover:bg-pink-500/10')} style={{ left: cx }}>
           <ChevronUp className={cn('h-3 w-3 transition-transform', expanded && 'rotate-180')} />
         </button>
@@ -256,8 +342,8 @@ function FsCouple({
           <>
             <div className="fixed inset-0 z-40" onClick={() => setAddSide(null)} />
             <div className="glass-strong absolute left-1/2 top-6 z-50 w-40 -translate-x-1/2 overflow-hidden rounded-2xl p-1 text-card-foreground">
-              <button onClick={() => { onAddParent(person.id, 'M'); setAddSide(null) }} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent"><UserPlus className="h-3.5 w-3.5 text-sky-500" /> {t('tree.addFather')}</button>
-              <button onClick={() => { onAddParent(person.id, 'F'); setAddSide(null) }} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent"><UserPlus className="h-3.5 w-3.5 text-pink-500" /> {t('tree.addMother')}</button>
+              <button onClick={() => { env.onAddParent(person.id, 'M'); setAddSide(null) }} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent"><UserPlus className="h-3.5 w-3.5 text-sky-500" /> {t('tree.addFather')}</button>
+              <button onClick={() => { env.onAddParent(person.id, 'F'); setAddSide(null) }} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent"><UserPlus className="h-3.5 w-3.5 text-pink-500" /> {t('tree.addMother')}</button>
             </div>
           </>
         )}
@@ -265,7 +351,7 @@ function FsCouple({
     )
   }
 
-  const SwitchBtn = ({ side, cx }: { side: 'father' | 'mother'; cx: number }): JSX.Element | null => {
+  const switchBtn = (side: 'father' | 'mother', cx: number): JSX.Element | null => {
     const person = side === 'father' ? couple.primary : couple.partner
     const unions = side === 'father' ? couple.primaryUnions : couple.partnerUnions
     if (!person || unions.length < 2) return null
@@ -280,7 +366,7 @@ function FsCouple({
             <div className="glass-strong absolute left-1/2 top-6 z-50 w-52 -translate-x-1/2 overflow-hidden rounded-2xl p-1 text-card-foreground">
               <p className="truncate px-2 py-1 text-[10px] uppercase tracking-wide text-muted-foreground">{t('tree.switchUnion')}</p>
               {unions.map((u) => (
-                <button key={u.familyId} onClick={() => { onSwitchInPlace(node.slotId, person.id, u.familyId); setSwitchSide(null) }}
+                <button key={u.familyId} onClick={() => { env.switchInPlace(node.slotId, person.id, u.familyId); setSwitchSide(null) }}
                   className={cn('flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent', u.familyId === couple.familyId && 'bg-accent/60')}>
                   <Users className="h-3.5 w-3.5 text-muted-foreground" />
                   <span className="flex-1 truncate">{formatName(u.spouseGiven, u.spouseSurname) || u.spouseName}</span>
@@ -295,38 +381,143 @@ function FsCouple({
   }
 
   return (
-    <motion.div className="absolute" style={{ width: COUPLE_W, left: Math.round(node.x - COUPLE_W / 2), top: Math.round(node.y), height: CPL_H }}
-      initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.85 }} transition={SPRING}>
+    <div className={cn('absolute', pop && 'tm-tree-pop')}
+      style={{ width: COUPLE_W, left: Math.round(node.x - COUPLE_W / 2), top: Math.round(node.y), height: CPL_H, zIndex: addSide || switchSide ? 50 : undefined }}>
       <div className="absolute top-7 z-0 h-px" style={{ left: hCx, width: wCx - hCx, background: 'hsl(var(--border))' }} />
       <div className="relative z-[1] flex items-start" style={{ gap: TILE_GAP }}>
-        <UprightPerson person={couple.primary} isRoot={isRoot} accent={accent} onSelect={onSelectPerson} onRecenter={onRecenter} living={living} deceased={deceased} highlightIds={highlightIds} onAddEmpty={couple.familyId ? () => onAddSpouse(couple.familyId!, 'husband') : undefined} addLabel={t('tree.addFather')} />
-        <UprightPerson person={couple.partner} isRoot={isRoot} accent={accent} onSelect={onSelectPerson} onRecenter={onRecenter} living={living} deceased={deceased} highlightIds={highlightIds} onAddEmpty={couple.familyId ? () => onAddSpouse(couple.familyId!, 'wife') : undefined} addLabel={t('tree.addMother')} />
+        <UprightPerson person={couple.primary} isRoot={isRoot} env={env} onAddEmpty={addHusband} addLabel={t('tree.addFather')} />
+        <UprightPerson person={couple.partner} isRoot={isRoot} env={env} onAddEmpty={addWife} addLabel={t('tree.addMother')} />
       </div>
-      <ParentToggle side="father" cx={hCx} />
-      <ParentToggle side="mother" cx={wCx} />
-      <SwitchBtn side="father" cx={hCx} />
-      <SwitchBtn side="mother" cx={wCx} />
-      {node.sibsL.length > 0 && (
-        <button onClick={() => onToggleSibSide('father')} title={t('tree.expandSiblings')}
-          className={cn('absolute top-7 z-10 -translate-y-1/2', TINY, node.leftOpen ? 'border-sky-500/60 text-sky-600' : 'border-border text-muted-foreground hover:text-sky-600')} style={{ left: -10 }}>
-          <ChevronLeft className="h-3 w-3" />
-        </button>
+      {/* Controls are a few pixels big when zoomed far out — left out there. */}
+      {lod !== 'mini' && (
+        <>
+          {parentToggle('father', hCx)}
+          {parentToggle('mother', wCx)}
+          {switchBtn('father', hCx)}
+          {switchBtn('mother', wCx)}
+          {node.sibsL.length > 0 && (
+            <button onClick={() => env.toggleSibSide(couple, 'father')} title={t('tree.expandSiblings')}
+              className={cn('absolute top-7 z-10 -translate-y-1/2', TINY, node.leftOpen ? 'border-sky-500/60 text-sky-600' : 'border-border text-muted-foreground hover:text-sky-600')} style={{ left: -10 }}>
+              <ChevronLeft className="h-3 w-3" />
+            </button>
+          )}
+          {node.sibsR.length > 0 && (
+            <button onClick={() => env.toggleSibSide(couple, 'mother')} title={t('tree.expandSiblings')}
+              className={cn('absolute top-7 z-10 -translate-y-1/2', TINY, node.rightOpen ? 'border-pink-500/60 text-pink-600' : 'border-border text-muted-foreground hover:text-pink-600')} style={{ left: COUPLE_W - 8 }}>
+              <ChevronRight className="h-3 w-3" />
+            </button>
+          )}
+          {/* Descendants (downward) — the proband's children/grandchildren. */}
+          {descToggle && (
+            <button onClick={env.toggleRootDesc} title={t('tree.expandDescendants')}
+              className={cn('absolute z-20 -translate-x-1/2', TINY, descOpen ? 'border-emerald-500/60 text-emerald-600' : 'border-border text-muted-foreground hover:text-emerald-600')} style={{ left: COUPLE_W / 2, top: CPL_H - 2 }}>
+              {descLoading ? <span className="text-[9px] leading-none">…</span> : <ChevronDown className={cn('h-3 w-3 transition-transform', descOpen && 'rotate-180')} />}
+            </button>
+          )}
+        </>
       )}
-      {node.sibsR.length > 0 && (
-        <button onClick={() => onToggleSibSide('mother')} title={t('tree.expandSiblings')}
-          className={cn('absolute top-7 z-10 -translate-y-1/2', TINY, node.rightOpen ? 'border-pink-500/60 text-pink-600' : 'border-border text-muted-foreground hover:text-pink-600')} style={{ left: COUPLE_W - 8 }}>
-          <ChevronRight className="h-3 w-3" />
-        </button>
-      )}
-      {/* Descendants (downward) — the proband's children/grandchildren. */}
-      {onToggleDesc && (
-        <button onClick={onToggleDesc} title={t('tree.expandDescendants')}
-          className={cn('absolute z-20 -translate-x-1/2', TINY, descOpen ? 'border-emerald-500/60 text-emerald-600' : 'border-border text-muted-foreground hover:text-emerald-600')} style={{ left: COUPLE_W / 2, top: CPL_H - 2 }}>
-          {descLoading ? <span className="text-[9px] leading-none">…</span> : <ChevronDown className={cn('h-3 w-3 transition-transform', descOpen && 'rotate-180')} />}
-        </button>
-      )}
-    </motion.div>
+    </div>
   )
+}, sameCouple)
+
+// =============================================================================
+//  The drawn chart — only what lies in the render window. Cards outside it are
+//  not mounted; the connectors in view are a handful of paths (one per colour /
+//  dash style) instead of an element per line.
+// =============================================================================
+const PortraitCanvas = memo(function PortraitCanvas({
+  nodes, small, links, width, height, rootId, rootProbandPid, ancExpanded, sibDown, sibLoading, descOpen,
+  env, accent, connectorOpacity, connectorWidth, filter
+}: {
+  nodes: Node[]
+  small: SmallNode[]
+  links: Link[]
+  width: number
+  height: number
+  rootId: string
+  rootProbandPid: string
+  ancExpanded: Set<string>
+  sibDown: Map<string, PedigreeCouple | null>
+  sibLoading: Set<string>
+  descOpen: Set<string>
+  env: PortraitEnv
+  accent: string
+  connectorOpacity: number
+  connectorWidth: number
+  filter?: string
+}): JSX.Element {
+  const win = useTreeWindow()
+  const fresh = env.fresh.current
+  const visNodes = useMemo(
+    () => (win ? nodes.filter((n) => inWindow(win, n.x - COUPLE_W / 2, n.y, n.x + COUPLE_W / 2, n.y + CPL_H)) : []),
+    [nodes, win]
+  )
+  const visSmall = useMemo(
+    () =>
+      win
+        ? small.filter((s) => {
+            const w = unitW(!!s.spouse)
+            return inWindow(win, s.x - w / 2, s.y - 18, s.x + w / 2, s.y + SIBC_H)
+          })
+        : [],
+    [small, win]
+  )
+  const groups = useMemo(() => {
+    const m = new Map<string, { stroke: string; dashed: boolean; old: string[]; now: string[] }>()
+    if (win)
+      for (const l of links) {
+        const x0 = Math.min(l.x1, l.x2) - LINK_PAD
+        const y0 = Math.min(l.y1, l.y2) - LINK_PAD
+        const x1 = Math.max(l.x1, l.x2) + LINK_PAD
+        const y1 = Math.max(l.y1, l.y2) + LINK_PAD
+        if (!inWindow(win, x0, y0, x1, y1)) continue
+        const stroke = l.stroke ?? accent
+        const key = `${stroke}|${l.dashed ? 1 : 0}`
+        let g = m.get(key)
+        if (!g) {
+          g = { stroke, dashed: !!l.dashed, old: [], now: [] }
+          m.set(key, g)
+        }
+        ;(fresh.ids.has(l.id) ? g.now : g.old).push(l.d ?? '')
+      }
+    return [...m.entries()]
+  }, [links, win, fresh, accent])
+  return (
+    <div className="relative" style={{ width, height, filter }}>
+      <svg className="absolute inset-0 overflow-visible" width={width} height={height}>
+        {groups.map(([key, g]) => (
+          <g key={key} fill="none" stroke={g.stroke} strokeOpacity={connectorOpacity} strokeWidth={connectorWidth} strokeDasharray={g.dashed ? '6 5' : undefined}>
+            {g.old.length > 0 && <path d={g.old.join(' ')} />}
+            {g.now.length > 0 && <path key={fresh.at} className="tm-tree-fade" d={g.now.join(' ')} />}
+          </g>
+        ))}
+      </svg>
+
+      {visNodes.map((n) => {
+        const isRoot = n.couple.id === rootId || n.slotId === rootId
+        return (
+          <FsCouple key={n.uid} node={n} isRoot={isRoot} env={env}
+            fatherExpanded={ancExpanded.has(`${n.couple.id}|f`)} motherExpanded={ancExpanded.has(`${n.couple.id}|m`)}
+            descToggle={isRoot && !!rootProbandPid}
+            descOpen={!!rootProbandPid && sibDown.has(rootProbandPid)}
+            descLoading={!!rootProbandPid && sibLoading.has(rootProbandPid)} />
+        )
+      })}
+
+      {visSmall.map((s) => (
+        <SmallUnit key={s.key} s={s} env={env}
+          open={s.isSibling ? sibDown.has(s.person.id) : !!s.coupleId && descOpen.has(s.coupleId)}
+          loading={s.isSibling && sibLoading.has(s.person.id)} />
+      ))}
+    </div>
+  )
+})
+
+/** A ref always holding the latest value — lets stable callbacks reach fresh state. */
+function useLatest<T>(value: T): MutableRefObject<T> {
+  const ref = useRef(value)
+  ref.current = value
+  return ref
 }
 
 // =============================================================================
@@ -367,21 +558,42 @@ export function PortraitChart({
   const [sibDown, setSibDown] = useState<Map<string, PedigreeCouple | null>>(new Map())
   const [sibLoading, setSibLoading] = useState<Set<string>>(new Set())
   const [descOpen, setDescOpen] = useState<Set<string>>(new Set())
+  // A bulk expansion must not reopen branches after a newer navigation action.
+  const expandRequest = useRef(0)
+  const expandLoading = useRef<string | null>(null)
+  const rootContext = useLatest(JSON.stringify([root.id, probandId]))
+  const cancelExpandAll = (): void => {
+    expandRequest.current++
+    const loadingId = expandLoading.current
+    expandLoading.current = null
+    if (loadingId) setSibLoading((prev) => {
+      const next = new Set(prev)
+      next.delete(loadingId)
+      return next
+    })
+  }
+
+  useEffect(() => () => {
+    expandRequest.current++
+    expandLoading.current = null
+  }, [])
 
   const [camera, setCamera] = useState<{ kind: 'fit' | 'focus'; id: string; tick: number }>(() => ({ kind: 'fit', id: root.id, tick: 0 }))
   const fitCamera = (): void => setCamera((c) => ({ kind: 'fit', id: root.id, tick: c.tick + 1 }))
   const focusCamera = (id: string): void => setCamera((c) => ({ kind: 'focus', id, tick: c.tick + 1 }))
 
   useEffect(() => {
+    cancelExpandAll()
     setAncExpanded(rootSides())
     setSibSides(new Set())
     setOverrides(new Map())
     setOverrideBlood(new Map())
     setSibDown(new Map())
+    setSibLoading(new Set())
     setDescOpen(new Set())
     setCamera((c) => ({ kind: 'fit', id: root.id, tick: c.tick + 1 }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [root.id])
+  }, [root.id, probandId])
 
   const rootIdRef = useRef(root.id)
   rootIdRef.current = root.id
@@ -405,7 +617,13 @@ export function PortraitChart({
       return { sibsL, sibsR, leftOpen, rightOpen }
     }
 
+    // Subtree widths, each computed ONCE: placing a couple needs its parents'
+    // widths, and without the cache every level re-measured its whole subtree
+    // again (quadratic on a fully opened tree).
+    const widthOf = new Map<PedigreeCouple, number>()
     const measure = (orig: PedigreeCouple): number => {
+      const hit = widthOf.get(orig)
+      if (hit !== undefined) return hit
       const c = resolve(orig)
       const { sibsL, sibsR, leftOpen, rightOpen } = sidesOf(c)
       const leftW = leftOpen ? sibsL.reduce((s, p) => s + unitW(!!p.spouse) + SIBC_GAP, 0) : 0
@@ -417,7 +635,9 @@ export function PortraitChart({
       if (fExp && mExp) parentsW = measure(c.fatherParents!) + GAP + measure(c.motherParents!)
       else if (fExp) parentsW = measure(c.fatherParents!)
       else if (mExp) parentsW = measure(c.motherParents!)
-      return Math.max(half * 2, parentsW)
+      const w = Math.max(half * 2, parentsW)
+      widthOf.set(orig, w)
+      return w
     }
 
     const nodes: Node[] = []
@@ -602,8 +822,13 @@ export function PortraitChart({
       const topRaw = fc.descendants.map((ch) => ({ dx: rec(ch, -1), hasSp: !!ch.partner }))
       if (!cards.length) continue
 
-      const allDx = cards.map((c) => c.dx)
-      const centre = (Math.min(...allDx) + Math.max(...allDx)) / 2
+      let lo = Infinity
+      let hi = -Infinity
+      for (const c of cards) {
+        if (c.dx < lo) lo = c.dx
+        if (c.dx > hi) hi = c.dx
+      }
+      const centre = (lo + hi) / 2
       cards.forEach((c) => (c.dx -= centre))
       forks.forEach((f) => { f.ptiles = f.ptiles.map((d) => d - centre); f.childBlood = f.childBlood.map((d) => d - centre) })
       topRaw.forEach((tc) => (tc.dx -= centre))
@@ -659,13 +884,27 @@ export function PortraitChart({
     const offY = -minY + PAD
     nodes.forEach((n) => { n.x += offX; n.y += offY })
     small.forEach((s) => { s.x += offX; s.y += offY })
-    links.forEach((l) => { l.x1 += offX; l.x2 += offX; l.y1 += offY; l.y2 += offY })
+    for (const l of links) {
+      l.x1 += offX; l.x2 += offX; l.y1 += offY; l.y2 += offY
+      l.d = l.fork ? forkPath(l.x1, l.y1, l.x2, l.y2) : l.elbow ? velbow(l.x1, l.y1, l.x2, l.y2) : `M ${l.x1} ${l.y1} L ${l.x2} ${l.y2}`
+    }
 
     return { nodes, small, links, width: maxX - minX + PAD * 2, height: maxY - minY + PAD * 2 }
   }, [root, probandId, ancExpanded, sibSides, overrides, overrideBlood, sibDown, descOpen, layout.colGap, layout.rowGap])
 
+  // What this layout revealed — those cards/connectors animate in.
+  const allIds = useMemo(() => {
+    const s = new Set<string>()
+    for (const n of nodes) s.add(n.uid)
+    for (const x of small) s.add(x.key)
+    for (const l of links) s.add(l.id)
+    return s
+  }, [nodes, small, links])
+  const fresh = useFreshIds(allIds)
+
   // ---- interactions ----------------------------------------------------------
   const toggleAncSide = (couple: PedigreeCouple, side: 'father' | 'mother'): void => {
+    cancelExpandAll()
     focusCamera(couple.id)
     const key = `${couple.id}|${side === 'father' ? 'f' : 'm'}`
     setAncExpanded((prev) => {
@@ -683,6 +922,7 @@ export function PortraitChart({
     })
   }
   const toggleSibSide = (couple: PedigreeCouple, side: 'father' | 'mother'): void => {
+    cancelExpandAll()
     focusCamera(couple.id)
     const key = `${couple.id}|${side === 'father' ? 'f' : 'm'}`
     setSibSides((prev) => { const next = new Set(prev); if (next.has(key)) next.delete(key); else next.add(key); return next })
@@ -703,6 +943,7 @@ export function PortraitChart({
     setSibDown((prev) => new Map(prev).set(rootProbandPid, kids))
   }
   const switchInPlace = async (slotId: string, personId: string, familyId: string): Promise<void> => {
+    cancelExpandAll()
     // Switching back to the original (blood) union → drop the override entirely,
     // so the lineage couple returns and its connectors go solid again.
     if (familyId === slotId) {
@@ -730,6 +971,7 @@ export function PortraitChart({
   // `familyId` (proband only) selects which union's children to show downward, so
   // switching to a later spouse reveals THAT marriage's descendants.
   const toggleSibDown = async (personId: string, familyId?: string): Promise<void> => {
+    cancelExpandAll()
     focusCamera(personId)
     if (sibDown.has(personId)) { setSibDown((prev) => { const n = new Map(prev); n.delete(personId); return n }); return }
     setSibLoading((p) => new Set(p).add(personId))
@@ -738,10 +980,12 @@ export function PortraitChart({
     setSibDown((prev) => new Map(prev).set(personId, fetched))
   }
   const toggleDescOpen = (coupleId: string): void => {
+    cancelExpandAll()
     setDescOpen((prev) => { const n = new Set(prev); if (n.has(coupleId)) n.delete(coupleId); else n.add(coupleId); return n })
   }
 
   const collapseAll = (): void => {
+    cancelExpandAll()
     fitCamera(); setAncExpanded(rootSides()); setSibSides(new Set()); setSibDown(new Map()); setDescOpen(new Set())
   }
   const probandIsPartner = !!(probandId && root.partner?.id === probandId)
@@ -753,6 +997,7 @@ export function PortraitChart({
   // first one, so a switched 2nd spouse shows THEIR children.
   const rootFamilyEff = (overrides.get(root.id) ?? root).familyId ?? undefined
   const expandLine = (side: 'father' | 'mother'): void => {
+    cancelExpandAll()
     fitCamera()
     const s = new Set<string>()
     s.add(`${root.id}|${probandIsPartner ? 'm' : 'f'}`)
@@ -760,14 +1005,88 @@ export function PortraitChart({
     while (cur) { s.add(`${cur.id}|${side === 'father' ? 'f' : 'm'}`); cur = side === 'father' ? cur.fatherParents : cur.motherParents }
     setAncExpanded(s)
   }
+  // Open EVERYTHING, like the landscape view: every ancestor on both sides of
+  // every couple, as far as the data goes, plus the starting person's
+  // descendants through all generations. (Siblings stay as they are — they are
+  // side branches, opened one family at a time.)
+  const expandAll = async (): Promise<void> => {
+    cancelExpandAll()
+    const request = expandRequest.current
+    const context = rootContext.current
+    const isCurrent = (): boolean => request === expandRequest.current && context === rootContext.current
+    fitCamera()
+    const anc = new Set<string>()
+    const walk = (orig: PedigreeCouple | null): void => {
+      if (!orig) return
+      const c = overrides.get(orig.id) ?? orig
+      if (c.fatherParents) { anc.add(`${c.id}|f`); walk(c.fatherParents) }
+      if (c.motherParents) { anc.add(`${c.id}|m`); walk(c.motherParents) }
+    }
+    walk(root)
+    setAncExpanded(anc)
+    if (!rootProbandPid) return
+    let down = sibDown.get(rootProbandPid)
+    if (down === undefined) {
+      expandLoading.current = rootProbandPid
+      setSibLoading((p) => new Set(p).add(rootProbandPid))
+      try {
+        down = await fetchPersonDescendants(rootProbandPid, rootFamilyEff)
+      } finally {
+        if (isCurrent()) {
+          expandLoading.current = null
+          setSibLoading((p) => { const n = new Set(p); n.delete(rootProbandPid); return n })
+        }
+      }
+      if (!isCurrent()) return
+      setSibDown((prev) => new Map(prev).set(rootProbandPid, down ?? null))
+    }
+    const open = new Set<string>()
+    const each = (c: PedigreeCouple): void => {
+      if (!c.descendants.length) return
+      open.add(c.id)
+      c.descendants.forEach(each)
+    }
+    down?.descendants.forEach(each)
+    setDescOpen(open)
+    fitCamera() // the descendants arrived after the first frame — frame it all
+  }
+
+  // Stable entry points for the memoised cards; they always run the latest
+  // handler (with the current state), without re-rendering every card.
+  const handlers = useLatest({ toggleAncSide, toggleSibSide, switchInPlace, toggleSibDown, toggleDescOpen, rootProbandPid, rootFamilyEff })
+  const env = useMemo<PortraitEnv>(
+    () => ({
+      accent: layout.accent,
+      living: t('tree.living'),
+      deceased: t('tree.deceased'),
+      highlightIds,
+      onSelectPerson,
+      onRecenter,
+      onAddParent,
+      onAddSpouse,
+      toggleAncSide: (c, s) => handlers.current.toggleAncSide(c, s),
+      toggleSibSide: (c, s) => handlers.current.toggleSibSide(c, s),
+      switchInPlace: (slotId, personId, familyId) => void handlers.current.switchInPlace(slotId, personId, familyId),
+      toggleSibDown: (personId) => void handlers.current.toggleSibDown(personId),
+      toggleDescOpen: (coupleId) => handlers.current.toggleDescOpen(coupleId),
+      toggleRootDesc: () => void handlers.current.toggleSibDown(handlers.current.rootProbandPid, handlers.current.rootFamilyEff),
+      fresh
+    }),
+    [layout.accent, t, highlightIds, onSelectPerson, onRecenter, onAddParent, onAddSpouse, handlers, fresh]
+  )
+  const cardStyle = useMemo<CardStyle>(
+    () => ({ bg: layout.cardBg, border: layout.cardBorder, borderWidth: layout.cardBorderWidth, radius: layout.cardRadius, shadow: layout.cardShadow }),
+    [layout.cardBg, layout.cardBorder, layout.cardBorderWidth, layout.cardRadius, layout.cardShadow]
+  )
 
   const focusNode = camera.kind === 'focus' ? nodes.find((n) => n.couple.id === camera.id) : undefined
 
   return (
     <KinshipContext.Provider value={kinshipNotes ?? null}>
-    <CardStyleContext.Provider value={{ bg: layout.cardBg, border: layout.cardBorder, borderWidth: layout.cardBorderWidth, radius: layout.cardRadius, shadow: layout.cardShadow }}>
+    <CardStyleContext.Provider value={cardStyle}>
     <div className="absolute inset-0" style={{ background: layout.background === 'auto' ? 'hsl(var(--background))' : layout.background }}>
       <div className="glass-subtle absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-xl p-1">
+        <button onClick={() => void expandAll()} title={t('tree.expandAll')} className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"><Maximize2 className="h-3.5 w-3.5" /><span className="hidden xl:inline">{t('tree.expandAll')}</span></button>
         <button onClick={collapseAll} title={t('tree.collapseAll')} className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"><ChevronsDownUp className="h-3.5 w-3.5" /><span className="hidden xl:inline">{t('tree.collapseAll')}</span></button>
         <div className="mx-0.5 h-5 w-px bg-border" />
         <button onClick={() => expandLine('father')} title={t('tree.paternalLine')} className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-sky-500 hover:bg-accent"><span className="text-sm leading-none">♂</span><span className="hidden lg:inline">{t('tree.paternalLine')}</span></button>
@@ -782,54 +1101,24 @@ export function PortraitChart({
         focusX={focusNode ? focusNode.x : undefined}
         focusY={focusNode ? focusNode.y + CPL_H / 2 : undefined}
       >
-        <div className="relative" style={{ width, height, filter: `contrast(${layout.contrast}) brightness(${layout.brightness}) saturate(${layout.saturation}) sepia(${layout.sepia})` }}>
-          <svg className="absolute inset-0 overflow-visible" width={width} height={height}>
-            <AnimatePresence>
-              {links.map((l) => (
-                <motion.path key={l.id} d={l.fork ? forkPath(l.x1, l.y1, l.x2, l.y2) : l.elbow ? velbow(l.x1, l.y1, l.x2, l.y2) : `M ${l.x1} ${l.y1} L ${l.x2} ${l.y2}`}
-                  initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={SPRING}
-                  fill="none" stroke={l.stroke ?? layout.accent} strokeOpacity={layout.connectorOpacity} strokeWidth={layout.connectorWidth}
-                  strokeDasharray={l.dashed ? '6 5' : undefined} />
-              ))}
-            </AnimatePresence>
-          </svg>
-
-          <AnimatePresence>
-            {nodes.map((n) => (
-              <FsCouple key={n.uid} node={n} isRoot={n.couple.id === root.id || n.slotId === root.id} accent={layout.accent}
-                fatherExpanded={ancExpanded.has(`${n.couple.id}|f`)} motherExpanded={ancExpanded.has(`${n.couple.id}|m`)}
-                onToggleAncSide={(side) => toggleAncSide(n.couple, side)} onToggleSibSide={(side) => toggleSibSide(n.couple, side)}
-                onSwitchInPlace={switchInPlace} onSelectPerson={onSelectPerson} onRecenter={onRecenter} onAddParent={onAddParent} onAddSpouse={onAddSpouse}
-                living={t('tree.living')} deceased={t('tree.deceased')} highlightIds={highlightIds}
-                onToggleDesc={(n.couple.id === root.id || n.slotId === root.id) && rootProbandPid ? () => void toggleSibDown(rootProbandPid, rootFamilyEff) : undefined}
-                descOpen={!!rootProbandPid && sibDown.has(rootProbandPid)}
-                descLoading={!!rootProbandPid && sibLoading.has(rootProbandPid)} />
-            ))}
-          </AnimatePresence>
-
-          <AnimatePresence>
-            {small.map((s) => (
-              <motion.div key={s.key} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={SPRING}
-                className="absolute z-[5]" style={{ left: Math.round(s.x - unitW(!!s.spouse) / 2), top: Math.round(s.y) }}>
-                <SmallCard
-                  person={s.person}
-                  spouse={s.spouse}
-                  accent={layout.accent}
-                  toggle={s.isSibling
-                    ? { open: sibDown.has(s.person.id), loading: sibLoading.has(s.person.id), onToggle: () => toggleSibDown(s.person.id) }
-                    : s.hasChildren && s.coupleId
-                      ? { open: descOpen.has(s.coupleId), loading: false, onToggle: () => toggleDescOpen(s.coupleId!) }
-                      : undefined}
-                  onSelect={onSelectPerson}
-                  onRecenter={onRecenter}
-                  living={t('tree.living')}
-                  deceased={t('tree.deceased')}
-                  highlightIds={highlightIds}
-                />
-              </motion.div>
-            ))}
-          </AnimatePresence>
-        </div>
+        <PortraitCanvas
+          nodes={nodes}
+          small={small}
+          links={links}
+          width={width}
+          height={height}
+          rootId={root.id}
+          rootProbandPid={rootProbandPid}
+          ancExpanded={ancExpanded}
+          sibDown={sibDown}
+          sibLoading={sibLoading}
+          descOpen={descOpen}
+          env={env}
+          accent={layout.accent}
+          connectorOpacity={layout.connectorOpacity}
+          connectorWidth={layout.connectorWidth}
+          filter={canvasFilter(layout)}
+        />
       </PanZoom>
     </div>
     </CardStyleContext.Provider>

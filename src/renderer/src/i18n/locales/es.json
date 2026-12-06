@@ -378,6 +378,7 @@
     "deleteConfirm": "¿Eliminar toda la conversación? Se borra del servidor y de tu dispositivo — no se puede deshacer."
   },
   "nav": {
+    "templates": "Plantillas de árbol genealógico",
     "collapse": "Implexo (pérdida de antepasados)",
     "expand": "Expandir menú",
     "menu": "Menú",

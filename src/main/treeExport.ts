@@ -262,3 +262,147 @@ export async function exportHtmlPdf(
   writeFileSync(res.filePath, pdf)
   return { path: res.filePath }
 }
+
+/** Fonts can be embedded in the SVG itself, and SVG images are not included in
+ * document.images. Explicit decoding prevents partially painted PNGs/print jobs. */
+async function waitForTemplateResources(win: BrowserWindow): Promise<void> {
+  await win.webContents.executeJavaScript(`Promise.all([
+    document.fonts.ready,
+    ...Array.from(document.images, image => image.decode()),
+    ...Array.from(document.querySelectorAll('svg image'), node => {
+      const image = new Image(); image.src = node.getAttribute('href');
+      return image.decode();
+    })
+  ]).then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))))`)
+}
+
+/** Record physical resolution so image editors preserve the selected paper size. */
+function pngWithDpi(png: Buffer, dpi: number): Buffer {
+  const chunk = Buffer.alloc(21)
+  chunk.writeUInt32BE(9, 0)
+  chunk.write('pHYs', 4, 'ascii')
+  const pixelsPerMetre = Math.round(dpi / 0.0254)
+  chunk.writeUInt32BE(pixelsPerMetre, 8)
+  chunk.writeUInt32BE(pixelsPerMetre, 12)
+  chunk[16] = 1 // metres
+  let crc = 0xffffffff
+  for (const byte of chunk.subarray(4, 17)) {
+    crc ^= byte
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0)
+  }
+  chunk.writeUInt32BE((crc ^ 0xffffffff) >>> 0, 17)
+  const parts: Buffer[] = [png.subarray(0, 8)]
+  for (let offset = 8; offset < png.length;) {
+    const end = offset + 12 + png.readUInt32BE(offset)
+    const type = png.toString('ascii', offset + 4, offset + 8)
+    if (type !== 'pHYs') parts.push(png.subarray(offset, end))
+    if (type === 'IHDR') parts.push(chunk)
+    offset = end
+  }
+  return Buffer.concat(parts)
+}
+
+/** Native Chromium capture at a fixed CSS-pixel viewport, independent of OS
+ * display scaling and screen size. Each export owns its window and debugger,
+ * so a simultaneous PDF/PNG cannot replace another export's document. */
+export async function exportTemplatePng(
+  parent: BrowserWindow | null,
+  html: string,
+  defaultName: string,
+  width: number,
+  height: number,
+  dpi?: number
+): Promise<{ path: string } | null> {
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 ||
+      width > 16384 || height > 16384 || width * height > 80_000_000) {
+    throw new Error('PNG dimensions must be positive integers, at most 16384 pixels per side and 80 megapixels')
+  }
+  if (dpi !== undefined && (!Number.isFinite(dpi) || dpi < 1 || dpi > 1200)) {
+    throw new Error('PNG resolution must be between 1 and 1200 DPI')
+  }
+  const base = (defaultName || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '')
+    .replace(/\.png$/i, '').trim().slice(0, 120) || 'treemonk-family-tree'
+  const result = await dialog.showSaveDialog(parent ?? undefined!, {
+    title: 'Export PNG',
+    defaultPath: `${base}.png`,
+    filters: [{ name: 'PNG image', extensions: ['png'] }],
+    properties: ['showOverwriteConfirmation', 'createDirectory']
+  })
+  if (result.canceled || !result.filePath) return null
+  const win = new BrowserWindow({
+    show: false,
+    ...(parent ? { parent } : {}),
+    backgroundColor: '#ffffff',
+    webPreferences: { offscreen: true, sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
+  })
+  const dir = mkdtempSync(join(tmpdir(), 'treemonk-template-png-'))
+  try {
+    const file = join(dir, 'template.html')
+    writeFileSync(file, html, 'utf-8')
+    await win.loadFile(file)
+    win.webContents.debugger.attach('1.3')
+    await win.webContents.debugger.sendCommand('Emulation.setDeviceMetricsOverride', {
+      width, height, deviceScaleFactor: 1, mobile: false, screenWidth: width, screenHeight: height
+    })
+    // Print HTML uses millimetres. Override only the page container; its SVG
+    // viewBox keeps artwork, curved text and safe margins in exact proportion.
+    await win.webContents.insertCSS(`
+      html, body { width:${width}px !important; height:${height}px !important; margin:0 !important; padding:0 !important; overflow:hidden !important; background:white !important; }
+      body > svg { width:${width}px !important; height:${height}px !important; display:block !important; }
+    `, { cssOrigin: 'user' })
+    await waitForTemplateResources(win)
+    const capture = await win.webContents.debugger.sendCommand('Page.captureScreenshot', {
+      format: 'png', fromSurface: true, captureBeyondViewport: true,
+      clip: { x: 0, y: 0, width, height, scale: 1 }
+    })
+    const png = Buffer.from(capture.data, 'base64')
+    if (png.length < 24 || png.readUInt32BE(16) !== width || png.readUInt32BE(20) !== height) {
+      throw new Error('PNG renderer returned an unexpected image size')
+    }
+    writeFileSync(result.filePath, dpi === undefined ? png : pngWithDpi(png, dpi))
+    return { path: result.filePath }
+  } finally {
+    if (!win.isDestroyed()) {
+      if (!win.webContents.isDestroyed() && win.webContents.debugger.isAttached()) win.webContents.debugger.detach()
+      win.destroy()
+    }
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/** A dedicated window keeps the system print dialog independent of PDF exports.
+ * Its lifetime includes the print callback, so images cannot disappear mid-job. */
+export async function printTemplateHtml(
+  parent: BrowserWindow | null,
+  html: string,
+  paper: 'A4' | 'A3' | 'A2' | 'A1',
+  landscape: boolean
+): Promise<boolean> {
+  if (!['A4', 'A3', 'A2', 'A1'].includes(paper)) throw new Error('Unsupported paper size')
+  const win = new BrowserWindow({
+    show: false,
+    ...(parent ? { parent } : {}),
+    backgroundColor: '#ffffff',
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
+  })
+  const dir = mkdtempSync(join(tmpdir(), 'treemonk-template-print-'))
+  const file = join(dir, 'template.html')
+  try {
+    writeFileSync(file, html, 'utf-8')
+    await win.loadFile(file)
+    await waitForTemplateResources(win)
+    return await new Promise<boolean>((resolve, reject) => {
+      win.webContents.print(
+        { silent: false, printBackground: true, pageSize: paper, landscape },
+        (success, reason) => {
+          if (success) resolve(true)
+          else if (/cancel/i.test(reason)) resolve(false)
+          else reject(new Error(reason || 'Printing failed'))
+        }
+      )
+    })
+  } finally {
+    if (!win.isDestroyed()) win.destroy()
+    rmSync(dir, { recursive: true, force: true })
+  }
+}

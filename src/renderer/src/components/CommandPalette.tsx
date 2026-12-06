@@ -122,6 +122,7 @@ export function CommandPalette(): JSX.Element | null {
       { view: 'board', label: t('nav.board'), icon: LayoutDashboard },
       { view: 'dashboard', label: t('nav.dashboard'), icon: LayoutDashboard },
       { view: 'tree', label: t('nav.tree'), icon: Network },
+      { view: 'templates', label: t('nav.templates'), icon: FileText },
       { view: 'map', label: t('nav.map'), icon: MapIcon },
       { view: 'people', label: t('nav.people'), icon: Users },
       { view: 'families', label: t('nav.families'), icon: HeartHandshake },

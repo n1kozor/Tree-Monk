@@ -2,6 +2,31 @@
 
 All notable changes to TreeMonk are documented here.
 
+## [1.10.9]
+
+### Added
+- **Family tree templates**: a new menu with an engraved oak, botanical circle
+  and Art Nouveau fan. Choose a starting person and heading; the circle and fan
+  support 4–8 generations (up to 255 places) with genuinely curved ancestor
+  labels. The oak retains its four-generation illustrated layout.
+- **Desktop template exports**: PDF, PNG at 150 or 300 DPI with physical-size
+  metadata, and native printing on A4, A3, A2 or A1. Previews and exports share
+  the same layout, and images and typefaces are embedded for offline use.
+- Four bundled OFL typefaces with Hungarian accents: EB Garamond, Cormorant
+  Garamond, Libre Baskerville and Lora. Adjustable type size, dates, unknown
+  ancestor labels and preview zoom up to 400%.
+
+### Improved
+- Large pedigree and portrait trees render only the relevant area, simplify
+  distant cards and update the pan/zoom camera without redrawing the entire
+  React tree. Expanding branches uses lightweight CSS animations.
+
+### Fixed
+- Person and family sheet previews open above the whole application, with
+  reachable print/close controls and properly spaced child tables.
+- Printed sheets start at the page margin and continue across pages without
+  the side panel's offsets or clipping; table headings repeat on later pages.
+
 ## [1.10.8]
 
 ### Added

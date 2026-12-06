@@ -335,6 +335,11 @@ export const Channels = {
   dashboard: {
     exportPdf: 'dashboard:exportPdf'
   },
+  templates: {
+    exportPdf: 'templates:exportPdf',
+    exportPng: 'templates:exportPng',
+    print: 'templates:print'
+  },
   duplicates: {
     scan: 'duplicates:scan',
     merge: 'duplicates:merge',
@@ -785,6 +790,13 @@ export interface TreeMonkApi {
   dashboard: {
     /** Render a pre-composed HTML report to a multi-page PDF and save it. */
     exportPdf(html: string, defaultName: string): Promise<{ path: string } | null>
+  }
+  templates: {
+    exportPdf(html: string, defaultName: string): Promise<{ path: string } | null>
+    /** Render the same self-contained page at the requested pixel dimensions. */
+    exportPng(html: string, defaultName: string, width: number, height: number, dpi?: number): Promise<{ path: string } | null>
+    /** Opens the system print dialog; false means the user cancelled. */
+    print(html: string, paper: 'A4' | 'A3' | 'A2' | 'A1', landscape: boolean): Promise<boolean>
   }
   duplicates: {
     /** Scan the tree for likely-duplicate people (blocked + scored). */

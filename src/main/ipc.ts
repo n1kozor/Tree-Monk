@@ -31,7 +31,7 @@ import {
 import { buildTree } from './db/tree'
 import { buildPedigree, buildPersonDescendants, buildUnionCouple } from './db/pedigree'
 import { detectKinship } from './db/kinship'
-import { exportTreeImage, exportHtmlPdf } from './treeExport'
+import { exportTreeImage, exportHtmlPdf, exportTemplatePng, printTemplateHtml } from './treeExport'
 import { registerRegionsIpc } from './regionsIpc'
 import { buildMapMarkers } from './db/mapData'
 import { buildAtlasPoints } from './db/atlasData'
@@ -952,6 +952,15 @@ export function registerIpc(): void {
   // Dashboard → detailed multi-page PDF
   ipcMain.handle(Channels.dashboard.exportPdf, (e, html: string, defaultName: string) =>
     exportHtmlPdf(BrowserWindow.fromWebContents(e.sender), html, defaultName)
+  )
+  ipcMain.handle(Channels.templates.exportPdf, (e, html: string, defaultName: string) =>
+    exportHtmlPdf(BrowserWindow.fromWebContents(e.sender), html, defaultName)
+  )
+  ipcMain.handle(Channels.templates.exportPng, (e, html: string, defaultName: string, width: number, height: number, dpi?: number) =>
+    exportTemplatePng(BrowserWindow.fromWebContents(e.sender), html, defaultName, width, height, dpi)
+  )
+  ipcMain.handle(Channels.templates.print, (e, html: string, paper: 'A4' | 'A3' | 'A2' | 'A1', landscape: boolean) =>
+    printTemplateHtml(BrowserWindow.fromWebContents(e.sender), html, paper, landscape)
   )
 
   // Duplicate detection + merge

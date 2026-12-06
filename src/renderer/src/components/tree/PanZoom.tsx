@@ -1,7 +1,9 @@
 import {
   createContext,
+  startTransition,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode
@@ -13,20 +15,61 @@ interface T {
   scale: number
 }
 
-/** Render detail level derived from the current zoom. `lite` drops the heaviest
- *  bits (portrait images) so a fully-expanded, zoomed-out tree stays smooth. */
-export type TreeLod = 'full' | 'lite'
+/** Render detail level derived from the current zoom:
+ *  - `full`: everything;
+ *  - `lite`: no portrait images (dozens of decoded photos are the main cost of a
+ *    zoomed-out tree);
+ *  - `mini`: so far out that text is a few pixels tall — cards draw as plain
+ *    shapes (no text, icons or buttons), which keeps a whole expanded tree cheap. */
+export type TreeLod = 'full' | 'lite' | 'mini'
 const TreeLodContext = createContext<TreeLod>('full')
 /** Read the current level-of-detail from inside the pan/zoom canvas. */
 export const useTreeLod = (): TreeLod => useContext(TreeLodContext)
 
+/** The part of the content worth rendering right now — the visible area plus a
+ *  margin, in content coordinates. `null` until the canvas has a size. */
+export interface TreeWindow {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+}
+const TreeWindowContext = createContext<TreeWindow | null>(null)
+/** Read the render window from inside the pan/zoom canvas (for virtualisation). */
+export const useTreeWindow = (): TreeWindow | null => useContext(TreeWindowContext)
+
+/** True when an axis-aligned box intersects the render window. */
+export function inWindow(w: TreeWindow, x0: number, y0: number, x1: number, y1: number): boolean {
+  return x1 >= w.x0 && x0 <= w.x1 && y1 >= w.y0 && y0 <= w.y1
+}
+
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
+
+// LOD thresholds, with hysteresis so the level doesn't flicker at a boundary.
+const LEVELS: TreeLod[] = ['mini', 'lite', 'full']
+const DROP_BELOW = [0.3, 0.5] // mini ← lite, lite ← full
+const RISE_ABOVE = [0.36, 0.6] // mini → lite, lite → full
+function nextLod(prev: TreeLod, scale: number): TreeLod {
+  let l = LEVELS.indexOf(prev)
+  while (l > 0 && scale < DROP_BELOW[l - 1]) l--
+  while (l < 2 && scale > RISE_ABOVE[l]) l++
+  return LEVELS[l]
+}
+
+/** Extra content rendered around the viewport, as a share of its size per side:
+ *  panning that far needs no re-render. */
+const MARGIN = 0.45
 
 /**
  * Wheel-zoom (centred on the cursor) + drag-pan container.
  * When `fitKey` changes (and content dimensions are given) the camera smoothly
  * re-fits the whole content into view — used so the pedigree re-frames itself
  * on expand / collapse / new root.
+ *
+ * Performance: the camera transform is written straight to the DOM — panning and
+ * zooming never re-render React. Only two coarse values go through React (in a
+ * transition, so input always wins): the level of detail and the render window,
+ * which changes only when the view leaves the margin rendered around it.
  */
 export function PanZoom({
   children,
@@ -47,25 +90,139 @@ export function PanZoom({
   focusX?: number
   focusY?: number
 }): JSX.Element {
-  const [t, setT] = useState<T>({ x: 0, y: 0, scale: 1 })
-  const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const layerRef = useRef<HTMLDivElement>(null)
+  const tRef = useRef<T>({ x: 0, y: 0, scale: 1 })
+  // 'live' while dragging or wheeling: raw sub-pixel offsets, no easing, and a
+  // compositor layer. 'rest' otherwise: whole-pixel offsets (crisp glyphs) and
+  // eased camera moves (fit / focus / recentre).
+  const live = useRef(false)
+  const drag = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean } | null>(null)
   // High-Hz mice fire pointermove far faster than the display refreshes — apply
-  // at most one pan update per frame so dragging a heavy canvas can't flood React.
+  // at most one pan update per frame.
   const pendingPan = useRef<{ x: number; y: number } | null>(null)
   const moveRaf = useRef<number | undefined>(undefined)
-  const containerRef = useRef<HTMLDivElement>(null)
-  // True during active wheel scrolling so the transform updates instantly (no
-  // easing lag); cleared shortly after so fit/focus reframes still animate.
-  const [wheeling, setWheeling] = useState(false)
-  const wheelTimer = useRef<ReturnType<typeof setTimeout>>()
+  const liveTimer = useRef<ReturnType<typeof setTimeout>>()
+  const tightenTimer = useRef<ReturnType<typeof setTimeout>>()
   // The fitKey we last successfully framed. Lets a plain resize keep the user's
   // pan/zoom, while a never-fitted content (mounted at 0×0) still gets framed
   // as soon as a real size arrives.
   const fittedRef = useRef<string | number | undefined>(undefined)
   const [size, setSize] = useState({ w: 0, h: 0 })
+  const sizeRef = useRef({ w: 0, h: 0 })
   // Baseline the resize-compensation measures deltas against. Synced after every
   // fit so a fresh frame is never undone by a stale size delta.
   const prevSize = useRef({ w: 0, h: 0 })
+  const [lod, setLod] = useState<TreeLod>('full')
+  const lodRef = useRef<TreeLod>('full')
+  const [win, setWin] = useState<TreeWindow | null>(null)
+  const winRef = useRef<TreeWindow | null>(null)
+
+  /** Write the camera to the layer. `ease` animates the move (at rest only). */
+  const paint = (ease: boolean): void => {
+    const el = layerRef.current
+    if (!el) return
+    const { x, y, scale } = tRef.current
+    const isLive = live.current
+    // At rest the offset snaps to whole pixels — a fractional translate leaves
+    // every glyph on a subpixel boundary (slightly blurry text).
+    el.style.transform = isLive
+      ? `translate(${x}px, ${y}px) scale(${scale})`
+      : `translate(${Math.round(x)}px, ${Math.round(y)}px) scale(${scale})`
+    // Promote to a compositor layer ONLY while panning/zooming: the cached
+    // texture keeps the interaction smooth, and dropping the hint at rest forces
+    // a re-raster so the content is never left blurry at the new scale.
+    el.style.willChange = isLive ? 'transform' : 'auto'
+    el.style.transition = ease && !isLive ? 'transform 0.25s ease-out' : 'none'
+  }
+
+  /** The content rect a camera shows. */
+  const visibleRect = (t: T): TreeWindow => {
+    const { w, h } = sizeRef.current
+    return { x0: -t.x / t.scale, y0: -t.y / t.scale, x1: (w - t.x) / t.scale, y1: (h - t.y) / t.scale }
+  }
+
+  /** Re-derive the level of detail and the render window from the camera. Both
+   *  are coarse, so most calls change nothing and cost nothing. `from` = the
+   *  camera an eased move starts at: its view stays rendered until the move ends,
+   *  so nothing vanishes from under the animation. */
+  const sync = (from?: T): void => {
+    const t = tRef.current
+    const nl = nextLod(lodRef.current, t.scale)
+    if (nl !== lodRef.current) {
+      lodRef.current = nl
+      startTransition(() => setLod(nl))
+    }
+    const { w, h } = sizeRef.current
+    if (!w || !h) return
+    const vis = visibleRect(t)
+    const vw = vis.x1 - vis.x0
+    const vh = vis.y1 - vis.y0
+    const cur = winRef.current
+    if (cur && !from) {
+      const inside = vis.x0 >= cur.x0 && vis.y0 >= cur.y0 && vis.x1 <= cur.x1 && vis.y1 <= cur.y1
+      // After zooming IN the old window is far bigger than needed — shrink it.
+      const oversized = (cur.x1 - cur.x0) * (cur.y1 - cur.y0) > vw * vh * 12
+      if (inside && !oversized) return
+    }
+    let next = {
+      x0: vis.x0 - vw * MARGIN,
+      y0: vis.y0 - vh * MARGIN,
+      x1: vis.x1 + vw * MARGIN,
+      y1: vis.y1 + vh * MARGIN
+    }
+    if (from) {
+      // Cover the start view too — unless the jump is so long that the union
+      // would mount a huge stretch for a quarter-second (then it just flies).
+      const a = visibleRect(from)
+      const u = {
+        x0: Math.min(next.x0, a.x0),
+        y0: Math.min(next.y0, a.y0),
+        x1: Math.max(next.x1, a.x1),
+        y1: Math.max(next.y1, a.y1)
+      }
+      const biggest = Math.max(vw * vh, (a.x1 - a.x0) * (a.y1 - a.y0))
+      if ((u.x1 - u.x0) * (u.y1 - u.y0) <= biggest * 8) next = u
+      // Tighten to the destination once the move has played out.
+      clearTimeout(tightenTimer.current)
+      tightenTimer.current = setTimeout(() => {
+        winRef.current = null
+        sync()
+      }, 320)
+    }
+    winRef.current = next
+    startTransition(() => setWin(next))
+  }
+
+  /** Set the camera and apply it. */
+  const move = (next: T, ease: boolean): void => {
+    const from = tRef.current
+    tRef.current = next
+    paint(ease)
+    sync(ease ? from : undefined)
+  }
+
+  /** Enter the live (interacting) state; it ends shortly after the last wheel tick. */
+  const goLive = (): void => {
+    if (!live.current) {
+      live.current = true
+      paint(false)
+    }
+  }
+  const restSoon = (): void => {
+    clearTimeout(liveTimer.current)
+    liveTimer.current = setTimeout(() => {
+      if (drag.current?.moved) return // still dragging — pointerup ends it
+      live.current = false
+      paint(false)
+    }, 160)
+  }
+
+  // Initial transform (React never manages it after this).
+  useLayoutEffect(() => {
+    paint(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Switching views can mount this container at 0×0; the fit effect then bails
   // and the tree sits un-framed ("scattered") until the next change. A
@@ -75,23 +232,14 @@ export function PanZoom({
     if (!el) return
     const ro = new ResizeObserver((entries) => {
       const r = entries[0]?.contentRect
-      if (r) setSize({ w: Math.round(r.width), h: Math.round(r.height) })
+      if (!r) return
+      const next = { w: Math.round(r.width), h: Math.round(r.height) }
+      sizeRef.current = next
+      setSize(next)
     })
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-
-  // Bucket the zoom into a coarse detail level (with hysteresis so it doesn't
-  // flicker right at the boundary). Stored separately so panning/zooming — which
-  // updates `t` every frame — only re-renders the cards when the bucket flips.
-  const [lod, setLod] = useState<TreeLod>('full')
-  useEffect(() => {
-    setLod((prev) => {
-      if (prev === 'full' && t.scale < 0.5) return 'lite'
-      if (prev === 'lite' && t.scale > 0.62) return 'full'
-      return prev
-    })
-  }, [t.scale])
 
   // Fit the whole content (new tree / bulk expand-collapse). Also re-runs when the
   // container size changes — but only frames content it hasn't framed yet, so a
@@ -109,15 +257,19 @@ export function PanZoom({
       0.25,
       1.1
     )
-    setT({
-      x: (rect.width - contentWidth * scale) / 2,
-      y: (rect.height - contentHeight * scale) / 2,
-      scale
-    })
+    move(
+      {
+        x: (rect.width - contentWidth * scale) / 2,
+        y: (rect.height - contentHeight * scale) / 2,
+        scale
+      },
+      true
+    )
     fittedRef.current = fitKey
     // The frame is authoritative — re-baseline the resize delta so the camera
     // can't be nudged off this fresh fit.
     prevSize.current = { w: rect.width, h: rect.height }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitKey, contentWidth, contentHeight, size])
 
   // When the container itself resizes (the tab strip appearing/disappearing, the
@@ -128,8 +280,13 @@ export function PanZoom({
     const { w, h } = size
     const { w: pw, h: ph } = prevSize.current
     if (w && h) prevSize.current = { w, h }
-    if (!pw || !ph || !w || !h) return // first real size → the fit effect frames it
-    setT((prev) => ({ ...prev, x: prev.x + (w - pw) / 2, y: prev.y + (h - ph) / 2 }))
+    if (!pw || !ph || !w || !h) {
+      sync() // first real size → the render window can be derived now
+      return
+    }
+    const t = tRef.current
+    move({ ...t, x: t.x + (w - pw) / 2, y: t.y + (h - ph) / 2 }, true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [size])
 
   // Follow a single expand/collapse — pan to the toggled node at current zoom.
@@ -138,26 +295,20 @@ export function PanZoom({
     const el = containerRef.current
     if (!el) return
     const rect = el.getBoundingClientRect()
-    setT((prev) => ({ ...prev, x: rect.width / 2 - focusX * prev.scale, y: rect.height / 2 - focusY * prev.scale }))
+    const t = tRef.current
+    move({ ...t, x: rect.width / 2 - focusX * t.scale, y: rect.height / 2 - focusY * t.scale }, true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusKey])
 
-  // Drop the wheel-idle timer / pending pan frame on unmount.
+  // Drop the timers / pending pan frame on unmount.
   useEffect(
     () => () => {
-      clearTimeout(wheelTimer.current)
+      clearTimeout(liveTimer.current)
+      clearTimeout(tightenTimer.current)
       if (moveRaf.current !== undefined) cancelAnimationFrame(moveRaf.current)
     },
     []
   )
-
-  // Briefly flag active wheel scrolling so the transform follows the wheel without
-  // the easing lag (re-enabled right after so camera reframes still animate).
-  const markWheeling = (): void => {
-    setWheeling(true)
-    if (wheelTimer.current) clearTimeout(wheelTimer.current)
-    wheelTimer.current = setTimeout(() => setWheeling(false), 160)
-  }
 
   return (
     <div
@@ -165,72 +316,69 @@ export function PanZoom({
       className="h-full w-full cursor-grab overflow-hidden active:cursor-grabbing"
       onWheel={(e) => {
         // Wheel = zoom, centred on the cursor. (Pan by dragging, or Shift+wheel.)
-        markWheeling()
-        const rect = e.currentTarget.getBoundingClientRect()
+        goLive()
+        restSoon()
+        const t = tRef.current
         if (e.shiftKey && e.deltaX === 0) {
           // Shift+wheel → horizontal pan (handy for wide pedigrees).
-          setT((prev) => ({ ...prev, x: prev.x - e.deltaY }))
+          move({ ...t, x: t.x - e.deltaY }, false)
           return
         }
+        const rect = e.currentTarget.getBoundingClientRect()
         const px = e.clientX - rect.left
         const py = e.clientY - rect.top
-        setT((prev) => {
-          const factor = Math.exp(-e.deltaY * 0.0012)
-          const scale = clamp(prev.scale * factor, 0.1, 4)
-          const k = scale / prev.scale
-          // Keep the point under the cursor fixed while scaling.
-          return { scale, x: px - (px - prev.x) * k, y: py - (py - prev.y) * k }
-        })
+        const factor = Math.exp(-e.deltaY * 0.0012)
+        const scale = clamp(t.scale * factor, 0.1, 4)
+        const k = scale / t.scale
+        // Keep the point under the cursor fixed while scaling.
+        move({ scale, x: px - (px - t.x) * k, y: py - (py - t.y) * k }, false)
       }}
       onPointerDown={(e) => {
         ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
-        drag.current = { x: e.clientX, y: e.clientY, ox: t.x, oy: t.y }
+        drag.current = { x: e.clientX, y: e.clientY, ox: tRef.current.x, oy: tRef.current.y, moved: false }
       }}
       onPointerMove={(e) => {
         const d = drag.current
         if (!d) return
-        // Coalesce to one state update per animation frame (high-Hz mice can
-        // emit several pointermoves per displayed frame).
+        if (!d.moved) {
+          // A click is not a drag: the layer is promoted only once it moves.
+          d.moved = true
+          clearTimeout(liveTimer.current)
+          goLive()
+        }
+        // Coalesce to one camera update per animation frame.
         pendingPan.current = { x: d.ox + (e.clientX - d.x), y: d.oy + (e.clientY - d.y) }
         if (moveRaf.current === undefined) {
           moveRaf.current = requestAnimationFrame(() => {
             moveRaf.current = undefined
             const p = pendingPan.current
             pendingPan.current = null
-            if (p) setT((prev) => ({ ...prev, x: p.x, y: p.y }))
+            if (p) move({ ...tRef.current, x: p.x, y: p.y }, false)
           })
         }
       }}
-      onPointerUp={() => (drag.current = null)}
+      onPointerUp={() => {
+        const moved = drag.current?.moved
+        drag.current = null
+        if (moved) {
+          live.current = false
+          paint(false)
+        }
+      }}
       onDoubleClick={(e) => {
         // Jump to the cursor: pan so the point under it lands in the viewport
         // centre (the current zoom is kept). Empty canvas → recentres there.
         const rect = e.currentTarget.getBoundingClientRect()
         const px = e.clientX - rect.left
         const py = e.clientY - rect.top
-        setT((prev) => ({ ...prev, x: prev.x + (rect.width / 2 - px), y: prev.y + (rect.height / 2 - py) }))
+        const t = tRef.current
+        move({ ...t, x: t.x + (rect.width / 2 - px), y: t.y + (rect.height / 2 - py) }, true)
       }}
     >
-      <div
-        className="h-full w-full"
-        style={{
-          // At rest the offset snaps to whole pixels — a fractional translate
-          // leaves every glyph on a subpixel boundary (slightly blurry text).
-          // While panning/zooming the raw value keeps the motion smooth.
-          transform:
-            drag.current || wheeling
-              ? `translate(${t.x}px, ${t.y}px) scale(${t.scale})`
-              : `translate(${Math.round(t.x)}px, ${Math.round(t.y)}px) scale(${t.scale})`,
-          transformOrigin: '0 0',
-          // Promote to a compositor layer ONLY while actively panning/zooming:
-          // the cached GPU texture keeps the interaction smooth, and dropping
-          // the hint at rest forces a re-raster so the content is never left
-          // blurry at the new scale.
-          willChange: drag.current || wheeling ? 'transform' : 'auto',
-          transition: drag.current || wheeling ? 'none' : 'transform 0.25s ease-out'
-        }}
-      >
-        <TreeLodContext.Provider value={lod}>{children}</TreeLodContext.Provider>
+      <div ref={layerRef} className="h-full w-full" style={{ transformOrigin: '0 0' }}>
+        <TreeLodContext.Provider value={lod}>
+          <TreeWindowContext.Provider value={win}>{children}</TreeWindowContext.Provider>
+        </TreeLodContext.Provider>
       </div>
     </div>
   )

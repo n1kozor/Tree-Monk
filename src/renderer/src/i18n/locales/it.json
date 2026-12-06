@@ -378,6 +378,7 @@
     "deleteConfirm": "Eliminare l'intera conversazione? Verrà rimossa dal server e dal tuo dispositivo — non si può annullare."
   },
   "nav": {
+    "templates": "Modelli di albero genealogico",
     "collapse": "Implex (perdita di antenati)",
     "expand": "Espandi menu",
     "menu": "Menu",

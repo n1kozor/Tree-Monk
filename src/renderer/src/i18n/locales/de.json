@@ -378,6 +378,7 @@
     "deleteConfirm": "Die ganze Unterhaltung löschen? Das entfernt sie vom Server und von deinem Gerät — nicht widerrufbar."
   },
   "nav": {
+    "templates": "Stammbaumvorlagen",
     "collapse": "Ahnenschwund",
     "expand": "Menü ausklappen",
     "menu": "Menü",
