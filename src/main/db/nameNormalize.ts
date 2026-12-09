@@ -1,13 +1,11 @@
 import { DismissedIssues, People } from './repo'
-import { norm } from '@shared/nameMatch'
+import { nameFold } from '@shared/valueGrouping'
 import type { NameGroup, Person } from '@shared/types'
 
-/**
- * Folds a name to a comparable key: lowercase, diacritics stripped, and the
- * Hungarian letter equivalences y→i / w→v applied — so "Kovács", "Kovacs",
- * "KOVÁCS", "József" / "Jozsef", "Wesselényi" / "Veselényi" collapse to one key.
- */
-const nameFold = (s: string): string => norm(s).replace(/y/g, 'i').replace(/w/g, 'v')
+// nameFold: lowercase, diacritics stripped, and the Hungarian letter
+// equivalences y→i / w→v applied, so "Kovács", "Kovacs", "KOVÁCS", "József" /
+// "Jozsef", "Wesselényi" / "Veselényi" collapse to one key. It lives with the
+// cleanup wizard's grouping so both scans always produce the same keys.
 
 /** 1 if the name carries an accent (diacritic), else 0 — used to prefer the
  *  accented spelling as canonical when counts tie. */
@@ -74,24 +72,6 @@ export function surnameVariants(): NameGroup[] {
 export function givenNameVariants(): NameGroup[] {
   const dismissed = DismissedIssues.all()
   return nameVariants((p) => p.givenName).filter((g) => !dismissed.has(groupDismissKey('given', g.key)))
-}
-
-/** The DISMISSED variant groups, with their current spellings — the
- *  hidden-issues view renders and restores these. */
-export function dismissedNameGroups(): { key: string; kind: 'surname' | 'given'; variants: string[] }[] {
-  const out: { key: string; kind: 'surname' | 'given'; variants: string[] }[] = []
-  const byKind: Record<'surname' | 'given', Map<string, NameGroup>> = {
-    surname: new Map(nameVariants((p) => p.surname).map((g) => [g.key, g])),
-    given: new Map(nameVariants((p) => p.givenName).map((g) => [g.key, g]))
-  }
-  for (const key of DismissedIssues.list()) {
-    const m = /^namevar\|(surname|given)\|(.+)$/.exec(key)
-    if (!m) continue
-    const kind = m[1] as 'surname' | 'given'
-    const group = byKind[kind].get(m[2])
-    out.push({ key, kind, variants: group ? group.variants.map((v) => v.name) : [m[2]] })
-  }
-  return out
 }
 
 /**

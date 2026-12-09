@@ -1,3 +1,4 @@
+import { refreshFsPerson } from './fsPersonSync'
 import { app, BrowserWindow, dialog, ipcMain, shell, type WebContents } from 'electron'
 import { existsSync } from 'fs'
 import { join } from 'path'
@@ -31,7 +32,7 @@ import {
 import { buildTree } from './db/tree'
 import { buildPedigree, buildPersonDescendants, buildUnionCouple } from './db/pedigree'
 import { detectKinship } from './db/kinship'
-import { exportTreeImage, exportHtmlPdf, exportTemplatePng, printTemplateHtml } from './treeExport'
+import { exportTreeImage, exportHtmlPdf, exportTemplatePng, printTemplateHtml, templateExportDialogTitle } from './treeExport'
 import { registerRegionsIpc } from './regionsIpc'
 import { buildMapMarkers } from './db/mapData'
 import { buildAtlasPoints } from './db/atlasData'
@@ -50,7 +51,6 @@ import {
   listFamilySearchTrees,
   lookupFsPerson,
   normalizeDateViaFamilySearch,
-  syncPersonRelatives,
   forgetCreds,
   importFromFamilySearch,
   isFamilySearchConfigured,
@@ -58,19 +58,10 @@ import {
   loginFamilySearchOAuth,
   previewFamilySearch,
   probeFamilySearchThrottle,
-  searchFamilySearch,
-  syncPersonFromFamilySearch
+  searchFamilySearch
 } from './familysearch'
 import {
-  FsIngester,
-  applyFsAliases,
-  applyFsCollaborations,
-  applyFsEvents,
-  applyFsMedia,
-  applyFsNotes,
-  applyFsOccupations,
-  applyFsSources,
-  applyFsGodparents
+  FsIngester
 } from './db/fsIngest'
 import { removeDisconnectedImports, removeEmptyPeople, removeNamelessStubs, wipeDatabase } from './db/admin'
 import { closeDb } from './db/connection'
@@ -83,6 +74,16 @@ import {
   givenNameVariants,
   normalizeGivenName
 } from './db/nameNormalize'
+import {
+  dismissValueGroup,
+  listValues,
+  mergeValues,
+  undoValueMerge,
+  valueMergeHistory,
+  valueSuggestions,
+  valueSummary,
+  valueUsage
+} from './db/valueNormalize'
 import { exportJson, exportDatabase } from './dataExport'
 import {
   activeWorkspace,
@@ -120,7 +121,8 @@ import type {
   FamilyInput,
   MergeResolution,
   PersonInput,
-  TreeExportPayload
+  TreeExportPayload,
+  ValueKind
 } from '@shared/types'
 
 // A single reused window for the user manual — re-clicking just focuses it.
@@ -661,72 +663,7 @@ export function registerIpc(): void {
     })
   )
 
-  // Sync ONE person from FamilySearch, reusing the cached session login. The
-  // streamed node is merged NON-destructively (curated fields are preserved).
-  ipcMain.handle(
-    Channels.familysearch.syncPerson,
-    async (_e, fid: string) => {
-      // Requires a browser sign-in (OAuth token). If not signed in, ask the
-      // renderer to prompt sign-in.
-      if (!isSignedIn()) return { needCreds: true as const }
-      const nodes = await syncPersonFromFamilySearch({ fid })
-      const node = nodes.find((n) => n.t === 'i')
-      if (!node) return { found: false, updated: 0 }
-    const existing = People.findByFsId(node.fid)
-    if (!existing) return { found: false, updated: 0 }
-    // Explicit per-person sync → FamilySearch wins for every field it provides.
-    const changed = People.overwriteFrom(existing.id, {
-      givenName: node.g,
-      surname: node.s,
-      sex: node.x,
-      fsId: node.fid,
-      birthDate: node.bd,
-      birthPlace: node.bp,
-      deathDate: node.dd,
-      deathPlace: node.dp,
-      deceased: !!node.dc || !!node.dd,
-      christeningDate: node.cd ?? null,
-      christeningPlace: node.cp ?? null,
-      burialDate: node.bud ?? null,
-      burialPlace: node.bup ?? null,
-      religion: node.re ?? null,
-      birthNote: node.bn ?? null,
-      deathNote: node.dn ?? null,
-      christeningNote: node.cn ?? null,
-      burialNote: node.un ?? null
-    })
-    // Same enrichment as the bulk import: name variations, photos & profile photo,
-    // occupations, life events and notes (all additive / deduped — local edits kept).
-    applyFsAliases(existing.id, node.alt)
-    applyFsMedia(existing.id, node.media)
-    applyFsOccupations(existing.id, node.oc)
-    applyFsEvents(existing.id, node.ev)
-    applyFsNotes(existing.id, node.no)
-    applyFsSources(existing.id, nodes)
-    applyFsGodparents(nodes, node.fid, existing.id)
-    applyFsCollaborations(existing.id, node.di)
-    // NEW relatives on FamilySearch (spouse/child/parent/godparent) → pull them
-    // in complete (record + portrait + notes + sources) and wire the families.
-    let addedRelatives: { fid: string; name: string; kind: string }[] = []
-    try {
-      const rel = await syncPersonRelatives(existing.id)
-      if (rel.nodes.length) {
-        Audit.setEnabled(false)
-        try {
-          const ing = new FsIngester()
-          for (const rn of rel.nodes) ing.ingest(rn)
-        } finally {
-          Audit.setEnabled(true)
-        }
-      }
-      addedRelatives = rel.added
-    } catch {
-      /* relative sync is best-effort */
-    }
-    // Geocode any new places this sync brought in (background, best-effort).
-    void geocodePlaces(() => undefined).catch(() => undefined)
-    return { found: true, updated: changed ? 1 : 0, addedRelatives }
-  })
+  ipcMain.handle(Channels.familysearch.syncPerson, (_e, fid: string, options?: { includeRelatives?: boolean }) => refreshFsPerson(fid, options))
 
   // Pre-fill data for an easy re-import: saved settings (no password) plus the
   // in-memory session login when still connected.
@@ -954,7 +891,7 @@ export function registerIpc(): void {
     exportHtmlPdf(BrowserWindow.fromWebContents(e.sender), html, defaultName)
   )
   ipcMain.handle(Channels.templates.exportPdf, (e, html: string, defaultName: string) =>
-    exportHtmlPdf(BrowserWindow.fromWebContents(e.sender), html, defaultName)
+    exportHtmlPdf(BrowserWindow.fromWebContents(e.sender), html, defaultName, templateExportDialogTitle('pdf'))
   )
   ipcMain.handle(Channels.templates.exportPng, (e, html: string, defaultName: string, width: number, height: number, dpi?: number) =>
     exportTemplatePng(BrowserWindow.fromWebContents(e.sender), html, defaultName, width, height, dpi)
@@ -981,6 +918,16 @@ export function registerIpc(): void {
   ipcMain.handle(Channels.names.dismissGroup, (_e, kind: 'surname' | 'given', key: string) =>
     dismissNameGroup(kind, key)
   )
+  ipcMain.handle(Channels.values.list, (_e, kind: ValueKind) => listValues(kind))
+  ipcMain.handle(Channels.values.suggestions, (_e, kind: ValueKind, lang: string) => valueSuggestions(kind, lang))
+  ipcMain.handle(Channels.values.summary, (_e, lang: string) => valueSummary(lang))
+  ipcMain.handle(Channels.values.usage, (_e, kind: ValueKind, values: string[]) => valueUsage(kind, values))
+  ipcMain.handle(Channels.values.merge, (_e, kind: ValueKind, from: string[], to: string) =>
+    mergeValues(kind, from, to)
+  )
+  ipcMain.handle(Channels.values.undo, (_e, id: string) => undoValueMerge(id))
+  ipcMain.handle(Channels.values.history, () => valueMergeHistory())
+  ipcMain.handle(Channels.values.dismiss, (_e, kind: ValueKind, key: string) => dismissValueGroup(kind, key))
   ipcMain.handle(Channels.sanity.hidden, () => hiddenIssues())
   ipcMain.handle(Channels.sanity.restore, (_e, kind: 'anomaly' | 'nameGroup' | 'merge', key: string) =>
     restoreHidden(kind, key)

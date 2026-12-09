@@ -76,14 +76,18 @@ export function PanZoom({
   fitKey,
   contentWidth,
   contentHeight,
+  minScale,
   focusKey,
   focusX,
-  focusY
+  focusY,
+  focusScale
 }: {
   children: ReactNode
   fitKey?: string | number
   contentWidth?: number
   contentHeight?: number
+  minScale?: number
+  focusScale?: number
   /** Pan (keeping the current zoom) so this content point centres — used to
    *  follow the just-expanded branch. */
   focusKey?: string | number
@@ -254,7 +258,7 @@ export function PanZoom({
     const pad = 60
     const scale = clamp(
       Math.min((rect.width - pad) / contentWidth, (rect.height - pad) / contentHeight),
-      0.25,
+      minScale ?? 0.25,
       1.1
     )
     move(
@@ -270,7 +274,7 @@ export function PanZoom({
     // can't be nudged off this fresh fit.
     prevSize.current = { w: rect.width, h: rect.height }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fitKey, contentWidth, contentHeight, size])
+  }, [fitKey, contentWidth, contentHeight, size, minScale])
 
   // When the container itself resizes (the tab strip appearing/disappearing, the
   // sidebar collapsing, a window resize) the already-fitted camera would go stale
@@ -296,7 +300,8 @@ export function PanZoom({
     if (!el) return
     const rect = el.getBoundingClientRect()
     const t = tRef.current
-    move({ ...t, x: rect.width / 2 - focusX * t.scale, y: rect.height / 2 - focusY * t.scale }, true)
+    const scale = focusScale ?? t.scale
+    move({ scale, x: rect.width / 2 - focusX * scale, y: rect.height / 2 - focusY * scale }, true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusKey])
 
@@ -328,7 +333,7 @@ export function PanZoom({
         const px = e.clientX - rect.left
         const py = e.clientY - rect.top
         const factor = Math.exp(-e.deltaY * 0.0012)
-        const scale = clamp(t.scale * factor, 0.1, 4)
+        const scale = clamp(t.scale * factor, minScale ?? 0.1, 4)
         const k = scale / t.scale
         // Keep the point under the cursor fixed while scaling.
         move({ scale, x: px - (px - t.x) * k, y: py - (py - t.y) * k }, false)

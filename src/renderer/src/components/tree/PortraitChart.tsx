@@ -39,7 +39,7 @@ const unitW = (hasSpouse: boolean): number => (hasSpouse ? PAIR_W : SIBC_W)
 const bloodCx = (centre: number, hasSpouse: boolean): number => (hasSpouse ? centre - PAIR_OFF : centre)
 const tilesOf = (centre: number, hasSpouse: boolean): number[] => (hasSpouse ? [centre - PAIR_OFF, centre + PAIR_OFF] : [centre])
 
-const clamp2: React.CSSProperties = { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word' }
+const clamp2: React.CSSProperties = { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'normal', overflowWrap: 'normal', hyphens: 'none' }
 const TINY = 'flex h-[18px] w-[18px] items-center justify-center rounded-full border bg-background shadow-sm transition-colors'
 
 /** Vertical connector: straight V → H → V with small rounded 90° corners. */
@@ -208,7 +208,7 @@ const UprightPerson = memo(function UprightPerson({
         <PersonAvatar personId={person.id} name={display} sex={person.sex} noPhoto={lod !== 'full'} className={compact ? 'h-9 w-9 text-xs' : 'h-12 w-12 text-sm'} />
       </div>
       <div className="w-full min-w-0 leading-tight">
-        <p className={cn('font-semibold', compact ? 'text-[10px]' : 'text-[11px]')} style={{ ...clamp2, ...labelStyle(labelStrength, compact ? 10 : 11) }}>{display}</p>
+        <p title={display} className={cn('font-semibold', compact ? 'text-[10px]' : 'text-[11px]')} style={{ ...clamp2, ...labelStyle(labelStrength, compact ? 10 : 11) }}>{display}</p>
         <p className={cn('truncate text-muted-foreground', compact ? 'text-[9px]' : 'text-[10px]')}>{lifespan(person, env.living, env.deceased)}</p>
       </div>
     </button>

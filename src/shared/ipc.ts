@@ -67,7 +67,14 @@ import type {
   TreeExportPayload,
   TreeExportResult,
   TreeNodeDatum,
-  Workspace, HiddenIssues } from './types'
+  Workspace, HiddenIssues,
+  ValueCount,
+  ValueGroup,
+  ValueKind,
+  ValueMergeRecord,
+  ValueMergeResult,
+  ValueUndoResult,
+  ValueUsage } from './types'
 
 /** Every IPC channel name, namespaced by domain. */
 export const Channels = {
@@ -352,6 +359,16 @@ export const Channels = {
     normalizeGivenName: 'names:normalizeGivenName',
     dismissGroup: 'names:dismissGroup'
   },
+  values: {
+    list: 'values:list',
+    suggestions: 'values:suggestions',
+    summary: 'values:summary',
+    usage: 'values:usage',
+    merge: 'values:merge',
+    undo: 'values:undo',
+    history: 'values:history',
+    dismiss: 'values:dismiss'
+  },
   supportInvite: {
     status: 'supportInvite:status',
     markSeen: 'supportInvite:markSeen'
@@ -588,7 +605,7 @@ export interface TreeMonkApi {
     check(): Promise<SanityIssue[]>
     /** Hide an anomaly permanently (false positive). `key` comes from the issue. */
     dismiss(key: string): Promise<void>
-    /** Everything hidden from the scans (anomalies, name groups, non-duplicates). */
+    /** Everything hidden from the scans (anomalies, cleanup suggestions, non-duplicates). */
     hidden(): Promise<HiddenIssues>
     /** Un-hide one entry so the next scan shows it again. */
     restore(kind: 'anomaly' | 'nameGroup' | 'merge', key: string): Promise<void>
@@ -663,7 +680,8 @@ export interface TreeMonkApi {
     /** Refreshes ONE person from FamilySearch (FS wins). Returns
      *  `{ needCreds: true }` if not signed in so the UI can prompt sign-in. */
     syncPerson(
-      fid: string
+      fid: string,
+      options?: { includeRelatives?: boolean }
     ): Promise<
       | {
           found: boolean
@@ -817,6 +835,25 @@ export interface TreeMonkApi {
     normalizeGivenName(variants: string[], canonical: string): Promise<number>
     /** Hide a variant group ("this spelling set is fine") — restorable. */
     dismissGroup(kind: 'surname' | 'given', key: string): Promise<void>
+  }
+  /** Data cleanup: unify the spellings of a free-text field across the tree. */
+  values: {
+    /** Every distinct value of a kind with its usage count, most used first. */
+    list(kind: ValueKind): Promise<ValueCount[]>
+    /** Spelling groups that probably mean the same value (hidden ones left out). */
+    suggestions(kind: ValueKind, lang: string): Promise<ValueGroup[]>
+    /** Number of open suggestions per kind. */
+    summary(lang: string): Promise<Record<ValueKind, number>>
+    /** Who holds these exact values, and in which field (merge preview). */
+    usage(kind: ValueKind, values: string[]): Promise<ValueUsage[]>
+    /** Rewrite every field holding one of `from` to `to`, as one undoable batch. */
+    merge(kind: ValueKind, from: string[], to: string): Promise<ValueMergeResult>
+    /** Undo a batch; fields edited since are left alone. */
+    undo(id: string): Promise<ValueUndoResult>
+    /** Past unifications, newest first. */
+    history(): Promise<ValueMergeRecord[]>
+    /** Hide a suggestion ("these are not the same"); restorable from Hidden. */
+    dismiss(kind: ValueKind, key: string): Promise<void>
   }
   supportInvite: {
     /** True once the one-time support invitation has been seen (never again). */

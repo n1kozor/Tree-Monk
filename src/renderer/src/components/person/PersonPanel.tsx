@@ -15,19 +15,13 @@ import { useFsMode } from '@/hooks/useFsMode'
 import { FsPersonSyncDialog } from '@/components/person/FsPersonSyncDialog'
 import { FsExpandDialog } from '@/components/person/FsExpandDialog'
 import { PersonSheetDialog, FamilySheetDialog } from '@/components/print/PrintSheets'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog'
+import { FsIdDialog } from './FsIdDialog'
+import { NotesEditor } from '@/components/common/NotesEditor'
 import { Input } from '@/components/ui/input'
 import { DateInput } from '@/components/common/DateInput'
 import { useDatePlaceholder } from '@/hooks/useDateFormat'
 import { PlaceInput } from '@/components/common/PlaceInput'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAppStore } from '@/store/useAppStore'
@@ -856,11 +850,11 @@ export function PersonPanel(): JSX.Element | null {
             </div>
             <PersonTimeline person={person} />
             <Field label={t('person.notes')}>
-              <Textarea
+              <NotesEditor
+                key={person.id}
                 value={person.notes ?? ''}
-                onChange={(e) => patch('notes', e.target.value)}
-                onBlur={() => save()}
-                rows={4}
+                onChange={(v) => patch('notes', v)}
+                onSave={() => save()}
               />
             </Field>
             <Separator />
@@ -926,50 +920,16 @@ export function PersonPanel(): JSX.Element | null {
 
       {/* Manual FamilySearch ID editor — moved out of the always-visible header
           stack into a small dialog reached from the FamilySearch menu. */}
-      <Dialog open={fsIdOpen} onOpenChange={setFsIdOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <TreeDeciduous className="h-4 w-4 text-primary" /> {t('person.fsIdLabel')}
-            </DialogTitle>
-          </DialogHeader>
-          <div>
-            <input
-              value={person.fsId ?? ''}
-              onChange={(e) => patch('fsId', e.target.value.trim().toUpperCase())}
-              onBlur={() => void save()}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  void save()
-                  setFsIdOpen(false)
-                }
-              }}
-              placeholder={t('person.fsIdPlaceholder')}
-              spellCheck={false}
-              autoComplete="off"
-              autoFocus
-              className={cn(
-                'w-full rounded-lg border bg-secondary/40 px-2.5 py-1.5 font-mono text-sm outline-none transition-colors focus:border-primary',
-                person.fsId && !isFamilySearchId(person.fsId) ? 'border-amber-500/60' : 'border-border'
-              )}
-            />
-            {person.fsId && !isFamilySearchId(person.fsId) && (
-              <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">{t('person.fsIdInvalid')}</p>
-            )}
-          </div>
-          <DialogFooter>
-            <Button
-              size="sm"
-              onClick={() => {
-                void save()
-                setFsIdOpen(false)
-              }}
-            >
-              {t('common.done')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <FsIdDialog
+        open={fsIdOpen}
+        onOpenChange={setFsIdOpen}
+        value={person.fsId}
+        onSave={(fsId) => {
+          const next = { ...person, fsId }
+          setPerson(next)
+          void save(next)
+        }}
+      />
 
       {sheet === 'person' && person && <PersonSheetDialog personId={person.id} onClose={() => setSheet(null)} />}
       {sheet === 'family' && person && <FamilySheetDialog personId={person.id} onClose={() => setSheet(null)} />}

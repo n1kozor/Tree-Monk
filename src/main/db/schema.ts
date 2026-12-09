@@ -291,6 +291,20 @@ CREATE TABLE IF NOT EXISTS dismissed_merges (
   key             TEXT PRIMARY KEY          -- the two person ids, sorted + joined
 );
 
+-- Data-cleanup unifications ("r.k.", "Róm. kat." → "Római katolikus"). One row
+-- per batch with every field it rewrote, so the whole batch undoes in one step
+-- (also in the browser build, which has no audit log).
+CREATE TABLE IF NOT EXISTS value_merges (
+  id              TEXT PRIMARY KEY,
+  created_at      TEXT NOT NULL,
+  kind            TEXT NOT NULL,            -- surname | givenName | religion | occupation | place
+  target          TEXT NOT NULL,            -- the spelling every field got
+  sources         TEXT NOT NULL,            -- JSON: the spellings it replaced
+  changes         TEXT NOT NULL,            -- JSON: [{ t: table, id, c: column, b: before }]
+  changed         INTEGER NOT NULL DEFAULT 0,
+  undone          INTEGER NOT NULL DEFAULT 0
+);
+
 -- User-added famous people (merged into the Famous-relatives scan).
 CREATE TABLE IF NOT EXISTS famous_custom (
   id              TEXT PRIMARY KEY,

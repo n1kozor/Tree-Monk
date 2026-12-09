@@ -57,7 +57,7 @@ export const CANVAS_BACKGROUNDS: { key: string; color: string }[] = [
   { key: 'ink', color: '#0b0b12' }
 ]
 
-export type TreeViewKind = 'landscape' | 'portrait' | 'fan' | 'descendants'
+export type TreeViewKind = 'landscape' | 'portrait' | 'fan' | 'descendants' | 'whole'
 
 /** Fan chart sweep (degrees): full wheel, three-quarter, or classic semicircle. */
 export type FanSweep = 360 | 270 | 180
@@ -173,7 +173,7 @@ function load(): PedigreeValues {
     // Migrate the previous hard dark default to the theme-following backdrop.
     if (merged.background === '#0b0b0f') merged.background = 'auto'
     // 'custom' is no longer a separate view — it became an in-pedigree filter.
-    if (!['landscape', 'portrait', 'fan', 'descendants'].includes(merged.viewKind))
+    if (!['landscape', 'portrait', 'fan', 'descendants', 'whole'].includes(merged.viewKind))
       merged.viewKind = 'landscape'
     // Fan chart is capped at 13 generations; pull older, larger saved values down.
     merged.fanGenerations = Math.min(13, Math.max(2, merged.fanGenerations))

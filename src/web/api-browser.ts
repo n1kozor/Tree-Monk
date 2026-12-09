@@ -30,7 +30,7 @@ import { buildPedigree, buildPersonDescendants, buildUnionCouple } from '../main
 import { detectKinship } from '../main/db/kinship'
 import { buildMapMarkers } from '../main/db/mapData'
 import { buildAtlasPoints } from '../main/db/atlasData'
-import { hiddenIssues, runSanityCheck } from '../main/db/sanity'
+import { hiddenIssues, restoreHidden, runSanityCheck } from '../main/db/sanity'
 import { findRelationshipPath } from '../main/db/relationship'
 import { runPersonQuery, listSavedQueries } from '../main/db/query'
 import { dismissMerge, mergePeople, scanDuplicates } from '../main/db/duplicates'
@@ -38,8 +38,19 @@ import {
   givenNameVariants,
   normalizeGivenName,
   normalizeSurname,
-  surnameVariants
+  surnameVariants,
+  dismissNameGroup
 } from '../main/db/nameNormalize'
+import {
+  dismissValueGroup,
+  listValues,
+  mergeValues,
+  undoValueMerge,
+  valueMergeHistory,
+  valueSuggestions,
+  valueSummary,
+  valueUsage
+} from '../main/db/valueNormalize'
 import { removeSavedQuery, saveQuery } from '../main/db/query'
 import { removeEmptyPeople, removeNamelessStubs } from '../main/db/admin'
 import { importGedcomText } from '../main/gedcom/import'
@@ -465,6 +476,16 @@ export function createDemoApi(): TreeMonkApi {
       normalizeGivenName: async () => blocked(),
       dismissGroup: async () => blocked()
     },
+    values: {
+      list: async (kind) => listValues(kind),
+      suggestions: async (kind, lang) => valueSuggestions(kind, lang),
+      summary: async (lang) => valueSummary(lang),
+      usage: async (kind, values) => valueUsage(kind, values),
+      merge: async () => blocked(),
+      undo: async () => blocked(),
+      history: async () => valueMergeHistory(),
+      dismiss: async () => blocked()
+    },
     supportInvite: {
       status: async () => true,
       markSeen: async () => {}
@@ -668,7 +689,8 @@ export function createLocalApi(): TreeMonkApi {
     },
     sanity: {
       ...base.sanity,
-      dismiss: async (key) => DismissedIssues.add(key)
+      dismiss: async (key) => DismissedIssues.add(key),
+      restore: async (kind, key) => restoreHidden(kind, key)
     },
     query: {
       ...base.query,
@@ -779,7 +801,14 @@ export function createLocalApi(): TreeMonkApi {
     names: {
       ...base.names,
       normalizeSurname: async (variants, canonical) => normalizeSurname(variants, canonical),
-      normalizeGivenName: async (variants, canonical) => normalizeGivenName(variants, canonical)
+      normalizeGivenName: async (variants, canonical) => normalizeGivenName(variants, canonical),
+      dismissGroup: async (kind, key) => dismissNameGroup(kind, key)
+    },
+    values: {
+      ...base.values,
+      merge: async (kind, from, to) => mergeValues(kind, from, to),
+      undo: async (id) => undoValueMerge(id),
+      dismiss: async (kind, key) => dismissValueGroup(kind, key)
     },
     updates: {
       ...base.updates,

@@ -939,8 +939,87 @@ export type AppLanguage = 'hu' | 'en' | 'de' | 'fr' | 'it' | 'es' | 'ru' | 'pl' 
 /** Everything the user hid from the data-issue scans, restorable one by one. */
 export interface HiddenIssues {
   anomalies: { key: string; rule: string; people: { id: string; name: string }[] }[]
-  nameGroups: { key: string; kind: 'surname' | 'given'; variants: string[] }[]
+  /** Hidden cleanup suggestions ("these spellings are fine as they are"). */
+  nameGroups: { key: string; kind: ValueKind; variants: string[] }[]
   merges: { key: string; people: { id: string; name: string }[] }[]
+}
+
+// ---- Data cleanup (value unification) ----
+
+/** A free-text field the cleanup wizard can unify across the whole tree. */
+export type ValueKind = 'surname' | 'givenName' | 'religion' | 'occupation' | 'place'
+
+/** The concrete field a value sits in (for the "who uses it" preview). */
+export type ValueField =
+  | 'surname'
+  | 'givenName'
+  | 'religion'
+  | 'occupation'
+  | 'occupationList'
+  | 'birthPlace'
+  | 'christeningPlace'
+  | 'deathPlace'
+  | 'burialPlace'
+  | 'marriagePlace'
+  | 'eventPlace'
+
+/** One distinct value and how many fields in the tree hold it. */
+export interface ValueCount {
+  value: string
+  count: number
+}
+
+/** Why the wizard thinks these spellings mean the same thing. */
+export type ValueGroupReason = 'case' | 'accents' | 'spelling' | 'dictionary' | 'country' | 'gazetteer' | 'typo'
+
+/** A suggestion: several spellings that probably mean the same value. */
+export interface ValueGroup {
+  kind: ValueKind
+  /** Stable key (dismissal). */
+  key: string
+  /** Most used first. */
+  variants: ValueCount[]
+  /** Fields affected across all variants. */
+  total: number
+  /** Proposed final spelling (may be a dictionary form no record uses yet). */
+  suggested: string
+  /** The dictionary's name for it in the UI language (religion), else null. */
+  conceptLabel: string | null
+  /** 'same' = only case / spacing / punctuation differ; 'similar' = a human should look. */
+  confidence: 'same' | 'similar'
+  reason: ValueGroupReason
+}
+
+/** One field holding one of the values being previewed. */
+export interface ValueUsage {
+  personId: string
+  value: string
+  field: ValueField
+}
+
+export interface ValueMergeResult {
+  /** History entry id (null when nothing changed). */
+  id: string | null
+  /** Fields rewritten. */
+  changed: number
+}
+
+/** One past unification, undoable from the history. */
+export interface ValueMergeRecord {
+  id: string
+  createdAt: string
+  kind: ValueKind
+  target: string
+  sources: string[]
+  changed: number
+  undone: boolean
+}
+
+export interface ValueUndoResult {
+  /** Fields given back their old spelling. */
+  restored: number
+  /** Fields edited since the merge, deliberately left alone. */
+  skipped: number
 }
 
 // ---- Printable tree export ----
@@ -976,6 +1055,8 @@ export interface TreeExportPayload {
   format: 'svg' | 'pdf'
   /** `single` = one giant page sized to the content; `tiled` = many sheets. */
   pdfLayout: 'single' | 'tiled'
+  /** Optional physical width of a plotter page; height follows the artwork ratio. */
+  pageWidthMm?: number
   /** Sheet size for tiled output. */
   paper: ExportPaper
   orientation: 'portrait' | 'landscape'

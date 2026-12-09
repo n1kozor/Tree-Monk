@@ -3,16 +3,20 @@ import { NodeResizer, type NodeProps } from '@xyflow/react'
 import { Layers } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useBoardStore, type BoardNodeData } from '../useBoardStore'
+import { useTranslation } from 'react-i18next'
 
 const ZONE_COLORS = ['#6366f1', '#ef4444', '#22c55e', '#eab308', '#a855f7', '#0ea5e9']
 
 /** Investigation Zone — a translucent colored box that encloses & moves nodes. */
 function ZoneNodeImpl({ id, data, selected }: NodeProps): JSX.Element {
+  const { t } = useTranslation()
   const d = data as BoardNodeData
   const update = useBoardStore((s) => s.updateNodeData)
   const persist = useBoardStore((s) => s.persistNode)
   const editReq = useBoardStore((s) => s.editingNodeId === id)
   const requestEdit = useBoardStore((s) => s.requestEdit)
+  const actionTotal = useBoardStore(s => s.nodes.reduce((total, node) => total + Number(node.data.parentZoneId === id && node.data.researchAction === true), 0))
+  const actionDone = useBoardStore(s => s.nodes.reduce((total, node) => total + Number(node.data.parentZoneId === id && node.data.researchAction === true && node.data.actionDone === true), 0))
   const [editing, setEditing] = useState(false)
   const color = d.color ?? '#6366f1'
 
@@ -60,9 +64,15 @@ function ZoneNodeImpl({ id, data, selected }: NodeProps): JSX.Element {
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
           />
         ) : (
-          <span>{d.label || 'Zone'}</span>
+          <span className="max-w-[40rem] truncate" title={d.label || undefined}>{d.label || t('board.addZone')}</span>
         )}
+        {actionTotal > 0 && <span data-testid="board-action-progress" className="ml-2 whitespace-nowrap rounded-full bg-white/20 px-2 py-0.5 normal-case tracking-normal">{t('board.wizard.v2.progress', { done: actionDone, total: actionTotal })}</span>}
       </div>
+      {d.investigationColumns?.map((title, index) => (
+        <div key={index} className="pointer-events-none absolute top-7 border-b border-teal-900/20 pb-2 text-xs font-semibold text-teal-950 [overflow-wrap:anywhere]" style={{ left: 36 + index * 356, width: 300 }}>
+          {title}
+        </div>
+      ))}
 
       {/* Color swatches (visible when selected). */}
       {selected && (

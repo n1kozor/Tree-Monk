@@ -7,9 +7,11 @@ import { useBoardStore, type BoardNodeData } from '../useBoardStore'
 import { rotationFor } from '../nodeUtil'
 import { NodeHandles } from './NodeHandles'
 import { ThreadPins } from './ThreadPins'
+import { useTranslation } from 'react-i18next'
 
 /** Unknown-person placeholder — a shadowy silhouette with a "?". */
 function MysteryNodeImpl({ id, data, selected, dragging }: NodeProps): JSX.Element {
+  const { t } = useTranslation()
   const d = data as BoardNodeData
   const cork = useBoardStore((s) => s.boardMode === 'corkboard')
   const update = useBoardStore((s) => s.updateNodeData)
@@ -17,7 +19,7 @@ function MysteryNodeImpl({ id, data, selected, dragging }: NodeProps): JSX.Eleme
   const editReq = useBoardStore((s) => s.editingNodeId === id)
   const requestEdit = useBoardStore((s) => s.requestEdit)
   const [editing, setEditing] = useState(false)
-  const rotate = cork ? rotationFor(id) : 0
+  const rotate = cork && !d.investigationCategory ? rotationFor(id) : 0
 
   useEffect(() => {
     if (editReq) {
@@ -53,10 +55,11 @@ function MysteryNodeImpl({ id, data, selected, dragging }: NodeProps): JSX.Eleme
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
           />
         ) : (
-          <span className="text-center text-sm font-semibold uppercase tracking-wider text-zinc-700">
-            {d.label || 'Unknown'}
+          <span className="text-center text-sm font-semibold uppercase tracking-wider text-zinc-700 [overflow-wrap:anywhere]">
+            {d.label || t('common.unknown')}
           </span>
         )}
+        {d.content && <p data-testid="board-mystery-description" className="w-full whitespace-pre-wrap text-xs leading-relaxed text-zinc-700 [overflow-wrap:anywhere]">{d.content}</p>}
       </motion.div>
     </div>
   )

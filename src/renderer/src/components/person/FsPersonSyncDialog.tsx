@@ -47,6 +47,7 @@ export function FsPersonSyncDialog({
   const [error, setError] = useState<string | null>(null)
   const [signedOut, setSignedOut] = useState(false)
   const [signingIn, setSigningIn] = useState(false)
+  const [includeRelatives, setIncludeRelatives] = useState(false)
 
   const load = (): void => {
     setFields([])
@@ -77,6 +78,7 @@ export function FsPersonSyncDialog({
 
   useEffect(() => {
     if (!open) return
+    setIncludeRelatives(false)
     load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, personId])
@@ -99,12 +101,12 @@ export function FsPersonSyncDialog({
         ([, v]) => v.remote > v.local
       )
     : []
-  const hasChanges = fields.length > 0 || relatives.length > 0 || newContent.length > 0
+  const hasChanges = fields.length > 0 || (includeRelatives && relatives.length > 0) || newContent.length > 0
 
   const apply = async (): Promise<void> => {
     setApplying(true)
     try {
-      const r = await window.api.familysearch.syncPerson(fid)
+      const r = await window.api.familysearch.syncPerson(fid, { includeRelatives })
       if ('needCreds' in r) toast.error(t('fs.signInFirst'))
       else if (!r.found) toast.error(t('fs.syncNotFound'))
       else {
@@ -113,6 +115,8 @@ export function FsPersonSyncDialog({
       }
       await onApplied()
       onOpenChange(false)
+    } catch {
+      toast.error(t('fs.diffFailed'))
     } finally {
       setApplying(false)
     }
@@ -129,6 +133,13 @@ export function FsPersonSyncDialog({
         </DialogHeader>
 
         <p className="text-sm text-muted-foreground">{t('fs.pullIntro')}</p>
+        <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
+          <label className="flex items-start gap-2 text-sm font-medium">
+            <input data-testid="fs-sync-include-relatives" type="checkbox" className="mt-1 accent-emerald-600" checked={includeRelatives} disabled={applying} onChange={event => setIncludeRelatives(event.target.checked)} />
+            <span>{t('fs.includeRelatives')}</span>
+          </label>
+          <p className="text-xs leading-relaxed text-muted-foreground">{t('fs.preserveRelationships')}</p>
+        </div>
 
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
@@ -172,7 +183,7 @@ export function FsPersonSyncDialog({
               </section>
             )}
 
-            {relatives.length > 0 && (
+            {includeRelatives && relatives.length > 0 && (
               <section className="space-y-1.5">
                 <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   {t('fs.secRelatives')}
@@ -217,7 +228,7 @@ export function FsPersonSyncDialog({
           </Button>
           <Button
             onClick={() => void apply()}
-            disabled={applying || loading || !!error || !hasChanges}
+            disabled={applying || loading || !!error || !content}
             className="gap-2"
           >
             {applying && <Loader2 className="h-4 w-4 animate-spin" />}

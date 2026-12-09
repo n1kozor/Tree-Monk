@@ -22,12 +22,14 @@ import {
   MapPin,
   MoreHorizontal,
   Network,
+  Pencil,
   Pin,
   RefreshCw,
   Route,
   Search,
   Bird,
   Trash2,
+  TreeDeciduous,
   Printer,
   Upload,
   UserRound,
@@ -45,7 +47,7 @@ import { Input } from '@/components/ui/input'
 import { DateInput } from '@/components/common/DateInput'
 import { useDateFormat, useDatePlaceholder } from '@/hooks/useDateFormat'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
+import { NotesEditor } from '@/components/common/NotesEditor'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PlaceInput } from '@/components/common/PlaceInput'
 import { PersonAvatar } from '@/components/common/PersonAvatar'
@@ -60,6 +62,7 @@ import { PersonTimeline } from '@/components/person/PersonTimeline'
 import { PhotoFrameDialog } from '@/components/person/PhotoFrameDialog'
 import { FsPersonSyncDialog } from '@/components/person/FsPersonSyncDialog'
 import { FsExpandDialog } from '@/components/person/FsExpandDialog'
+import { FsIdDialog } from '@/components/person/FsIdDialog'
 import { PersonSheetDialog, FamilySheetDialog } from '@/components/print/PrintSheets'
 import { religionOptions } from '@/lib/religions'
 import { PersonQualityCard } from '@/components/person/PersonQualityCard'
@@ -135,6 +138,7 @@ export function ProfileView({ personId: personIdProp }: { personId?: string } = 
   const fsMode = useFsMode()
   const [fsSyncOpen, setFsSyncOpen] = useState(false)
   const [fsExpandOpen, setFsExpandOpen] = useState(false)
+  const [fsIdOpen, setFsIdOpen] = useState(false)
   const [sheet, setSheet] = useState<'person' | 'family' | null>(null)
 
   // Investigation-board presence: the first board node (any board) referencing
@@ -254,6 +258,14 @@ export function ProfileView({ personId: personIdProp }: { personId?: string } = 
     const verified = !person.verified
     setPerson((p) => (p ? { ...p, verified } : p))
     await window.api.people.update(person.id, { verified })
+    await refreshPeople()
+  }
+
+  // Set / change / clear the FamilySearch ID typed in the FsIdDialog.
+  const saveFsId = async (fsId: string | null): Promise<void> => {
+    if (!person) return
+    setPerson((p) => (p ? { ...p, fsId } : p))
+    await window.api.people.update(person.id, { fsId })
     await refreshPeople()
   }
 
@@ -444,17 +456,51 @@ export function ProfileView({ personId: personIdProp }: { personId?: string } = 
               {lifespan && <p className="mt-0.5 text-sm text-muted-foreground">{lifespan}</p>}
               {/* Married / birth (maiden) name from the typed name variants. */}
               <NameOriginLine personId={person.id} />
-              {isFamilySearchId(person.fsId) && (
+              {/* FamilySearch ID — copy on click, pencil to change it; without
+                  one, a visible link to type it in (it used to be reachable only
+                  from the side panel's FamilySearch menu). */}
+              {isFamilySearchId(person.fsId) ? (
+                <div className="mt-0.5 flex items-center gap-1">
+                  <button
+                    onClick={() => {
+                      void navigator.clipboard.writeText(person.fsId!)
+                      toast.success(t('person.fsIdCopied'))
+                    }}
+                    title={t('person.copyFsId')}
+                    className="group/fsid flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    {t('person.fsIdLabel')}: <span className="font-mono">{person.fsId}</span>
+                    <Copy className="h-3 w-3 opacity-0 transition-opacity group-hover/fsid:opacity-70" />
+                  </button>
+                  <button
+                    onClick={() => setFsIdOpen(true)}
+                    title={t('person.fsIdEdit')}
+                    aria-label={t('person.fsIdEdit')}
+                    className="rounded p-0.5 text-muted-foreground opacity-60 transition hover:bg-accent hover:text-foreground hover:opacity-100"
+                  >
+                    <Pencil className="h-3 w-3" />
+                  </button>
+                </div>
+              ) : (
                 <button
-                  onClick={() => {
-                    void navigator.clipboard.writeText(person.fsId!)
-                    toast.success(t('person.fsIdCopied'))
-                  }}
-                  title={t('person.copyFsId')}
-                  className="group/fsid mt-0.5 flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                  onClick={() => setFsIdOpen(true)}
+                  title={person.fsId?.trim() ? t('person.fsIdInvalid') : undefined}
+                  className={cn(
+                    'mt-0.5 flex items-center gap-1 text-xs transition-colors hover:underline',
+                    person.fsId?.trim()
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : 'text-sky-700 dark:text-sky-400'
+                  )}
                 >
-                  {t('person.fsIdLabel')}: <span className="font-mono">{person.fsId}</span>
-                  <Copy className="h-3 w-3 opacity-0 transition-opacity group-hover/fsid:opacity-70" />
+                  <TreeDeciduous className="h-3 w-3" />
+                  {person.fsId?.trim() ? (
+                    <>
+                      {t('person.fsIdLabel')}: <span className="font-mono">{person.fsId}</span>
+                      <AlertTriangle className="h-3 w-3" />
+                    </>
+                  ) : (
+                    t('person.fsIdEdit')
+                  )}
                 </button>
               )}
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -994,7 +1040,12 @@ export function ProfileView({ personId: personIdProp }: { personId?: string } = 
 
                 <Card>
                   <Field label={t('person.notes')}>
-                    <Textarea value={person.notes ?? ''} onChange={(e) => patch('notes', e.target.value)} onBlur={() => save()} rows={4} />
+                    <NotesEditor
+                      key={person.id}
+                      value={person.notes ?? ''}
+                      onChange={(v) => patch('notes', v)}
+                      onSave={() => save()}
+                    />
                   </Field>
                 </Card>
 
@@ -1095,6 +1146,12 @@ export function ProfileView({ personId: personIdProp }: { personId?: string } = 
 
       {sheet === 'person' && <PersonSheetDialog personId={person.id} onClose={() => setSheet(null)} />}
       {sheet === 'family' && <FamilySheetDialog personId={person.id} onClose={() => setSheet(null)} />}
+      <FsIdDialog
+        open={fsIdOpen}
+        onOpenChange={setFsIdOpen}
+        value={person.fsId}
+        onSave={(fsId) => void saveFsId(fsId)}
+      />
       {fsExpandOpen && isFamilySearchId(person.fsId) && (
         <FsExpandDialog
           open={fsExpandOpen}

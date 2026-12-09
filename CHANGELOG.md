@@ -2,6 +2,54 @@
 
 All notable changes to TreeMonk are documented here.
 
+## [1.10.10]
+
+### Added
+- Complete family tree view with every recorded person, spouse, relative and
+  disconnected family group. Top-to-bottom is the default; horizontal and compact
+  network layouts, column controls, search, pan and zoom are also available.
+- Desktop plotter exports: custom-width vector PDF and SVG, printed text-size
+  feedback and tiled A4–A0 PDF with overlap and crop marks.
+- Five retro family tree templates: archive, art deco, atlas, blue herbarium and
+  chronicle, with generation and font controls, PDF/PNG export and printing.
+- Investigation wizard with editable questions, family context, selectable clues,
+  a board preview and persistent research checklists.
+- Redesigned Data Issues section with an overview and separate sections for
+  contradictions, duplicates, cleanup, unifications and hidden items.
+- Cleanup wizard that unifies spelling and language variants of religions,
+  occupations, surnames, given names and places, one suggestion at a time with
+  a preview of the affected people. It includes a nine-language denomination
+  dictionary (r.k., röm.-kath., Roman Catholic → Roman Catholic), one-letter
+  typo detection in longer words, country-name matching across languages,
+  bulk acceptance of sure matches and an "All values" view for manual merging
+  and renaming.
+- Every unification is recorded and can be undone individually; fields edited
+  by hand since are left untouched.
+- Notes have a Save button, an unsaved-changes hint and Ctrl+S / Ctrl+Enter.
+- The full profile offers a link below the name to set or change the
+  FamilySearch ID.
+
+### Changed
+- FamilySearch synchronization updates the selected person's data by default;
+  importing relatives and relationships requires selecting the separate option.
+- Oak templates support four or five generations. Template headings can be
+  toggled independently; previews support mouse zoom and dragging.
+- New interface text is available in all nine supported languages.
+
+### Fixed
+- Prevent individual letters from wrapping onto separate lines in chart labels.
+- Reduce template preview redraws while zooming and dragging.
+- Bundle Cyrillic font coverage and avoid repeating embedded font definitions
+  on every page of tiled PDF exports.
+- Geocoded place names keep the state or province, e.g. "Rockford, Winnebago
+  County, Illinois, United States"; previously the state was dropped whenever
+  a county was known.
+
+### Technical
+- New `value_merges` table (created automatically on open) records each
+  unification with the exact previous values, so undo restores only fields
+  that still hold the unified value. New `values:*` IPC channels.
+
 ## [1.10.9]
 
 ### Added

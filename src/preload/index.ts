@@ -238,7 +238,7 @@ const api: TreeMonkApi = {
     import: (options) => ipcRenderer.invoke(Channels.familysearch.import, options),
     search: (options) => ipcRenderer.invoke(Channels.familysearch.search, options),
     preview: (options) => ipcRenderer.invoke(Channels.familysearch.preview, options),
-    syncPerson: (fid) => ipcRenderer.invoke(Channels.familysearch.syncPerson, fid),
+    syncPerson: (fid, options) => ipcRenderer.invoke(Channels.familysearch.syncPerson, fid, options),
     getSettings: () => ipcRenderer.invoke(Channels.familysearch.getSettings),
     onStatus: (callback) => {
       const listener = (_e: unknown, status: Parameters<typeof callback>[0]): void => callback(status)
@@ -335,6 +335,16 @@ const api: TreeMonkApi = {
     normalizeGivenName: (variants, canonical) =>
       ipcRenderer.invoke(Channels.names.normalizeGivenName, variants, canonical),
     dismissGroup: (kind, key) => ipcRenderer.invoke(Channels.names.dismissGroup, kind, key)
+  },
+  values: {
+    list: (kind) => ipcRenderer.invoke(Channels.values.list, kind),
+    suggestions: (kind, lang) => ipcRenderer.invoke(Channels.values.suggestions, kind, lang),
+    summary: (lang) => ipcRenderer.invoke(Channels.values.summary, lang),
+    usage: (kind, values) => ipcRenderer.invoke(Channels.values.usage, kind, values),
+    merge: (kind, from, to) => ipcRenderer.invoke(Channels.values.merge, kind, from, to),
+    undo: (id) => ipcRenderer.invoke(Channels.values.undo, id),
+    history: () => ipcRenderer.invoke(Channels.values.history),
+    dismiss: (kind, key) => ipcRenderer.invoke(Channels.values.dismiss, kind, key)
   },
   supportInvite: {
     status: () => ipcRenderer.invoke(Channels.supportInvite.status),

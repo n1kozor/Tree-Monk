@@ -18,6 +18,7 @@ import { FanOptions } from './FanOptions'
 import { DescendantTree } from './DescendantTree'
 import { PedigreeChart } from './PedigreeChart'
 import { PortraitChart } from './PortraitChart'
+import { WholeTree } from './WholeTree'
 import { RootPicker } from './RootPicker'
 import { PanZoom } from './PanZoom'
 import { FsPersonSyncDialog } from '@/components/person/FsPersonSyncDialog'
@@ -45,7 +46,8 @@ const VIEWS: { key: TreeViewKind; icon: typeof LayoutGrid; labelKey: string }[] 
   { key: 'landscape', icon: Network, labelKey: 'tree.viewLandscape' },
   { key: 'portrait', icon: GalleryVerticalEnd, labelKey: 'tree.viewPortrait' },
   { key: 'fan', icon: LayoutGrid, labelKey: 'tree.viewFan' },
-  { key: 'descendants', icon: Sprout, labelKey: 'tree.viewDescendants' }
+  { key: 'descendants', icon: Sprout, labelKey: 'tree.viewDescendants' },
+  { key: 'whole', icon: Network, labelKey: 'whole.name' }
 ]
 
 export function FamilyTree(): JSX.Element {
@@ -375,6 +377,8 @@ export function FamilyTree(): JSX.Element {
         {VIEWS.map(({ key, icon: Icon, labelKey }) => (
           <button
             key={key}
+            data-testid={`tree-view-${key}`}
+            aria-pressed={view === key}
             onClick={() => setView(key)}
             title={t(labelKey)}
             className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
@@ -426,7 +430,7 @@ export function FamilyTree(): JSX.Element {
 
       {view === 'fan' && <FanOptions />}
 
-      <RootPicker rootId={rootId} onPick={setStartPerson} />
+      {view !== 'whole' && <RootPicker rootId={rootId} onPick={setStartPerson} />}
 
       {/* FamilySearch: read-only scan for remote changes across every linked
           person (deletes, new data, updated facts). Minimizable to background. */}
@@ -444,6 +448,7 @@ export function FamilyTree(): JSX.Element {
 
       {/* Export the printable tree (vector SVG / single or tiled PDF). */}
       <button
+        data-testid="tree-export"
         onClick={() => setExportOpen(true)}
         title={t('export.title')}
         className="glass-subtle flex h-8 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
@@ -477,7 +482,7 @@ export function FamilyTree(): JSX.Element {
     />
   )
 
-  const ExportDialog = (
+  const ExportDialog = view !== 'whole' && (
     <ExportTreeDialog
       open={exportOpen}
       onOpenChange={setExportOpen}
@@ -538,6 +543,7 @@ export function FamilyTree(): JSX.Element {
       {ExportDialog}
       {FirstPerson}
       {CustomPanel}
+      {view === 'whole' && <WholeTree exportOpen={exportOpen} onExportOpenChange={setExportOpen} />}
       {view === 'landscape' && pedigree && (
         <>
           <PedigreeChart
@@ -634,7 +640,7 @@ export function FamilyTree(): JSX.Element {
       )}
 
       {/* Floating "Reset to Root" — re-centers on the FamilySearch default root. */}
-      {defaultRootId && (
+      {defaultRootId && view !== 'whole' && (
         <button
           onClick={resetToRoot}
           title={t('tree.resetToRoot')}

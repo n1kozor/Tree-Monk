@@ -12,9 +12,11 @@ import {
 } from '@xyflow/react'
 import type { BoardEdge, BoardMeta, BoardNode, BoardNodeKind, EdgeCertainty } from '@shared/types'
 import type { InvestigationPlan } from '@/lib/boardWizard'
+import { useAppStore } from '@/store/useAppStore'
 
 const BOARD_KEY = 'treemonk.currentBoard'
 let activeBoardId = localStorage.getItem(BOARD_KEY) || 'main'
+let boardLoadVersion = 0
 
 export interface BoardNodeData extends Record<string, unknown> {
   kind: BoardNodeKind
@@ -31,6 +33,11 @@ export interface BoardNodeData extends Record<string, unknown> {
   ext?: string
   /** Id of the Investigation Zone this node belongs to (membership persists). */
   parentZoneId?: string | null
+  researchAction?: boolean
+  actionDone?: boolean
+  investigationClueId?: string
+  investigationCategory?: string
+  investigationColumns?: string[]
 }
 
 export type BoardMode = 'flat' | 'corkboard'
@@ -76,6 +83,7 @@ interface BoardStore {
   onConnect: (conn: Connection) => void
   updateNodeData: (id: string, patch: Partial<BoardNodeData>) => void
   persistNode: (id: string) => void
+  setResearchActionDone: (id: string, done: boolean) => Promise<void>
 
   setEdgeColor: (id: string, color: string | null) => void
   setEdgeCertainty: (id: string, certainty: EdgeCertainty) => void
@@ -98,11 +106,10 @@ interface BoardStore {
   addPastedImage: (dataUrl: string, position: { x: number; y: number }) => Promise<void>
   removeNode: (id: string) => void
   /** Wizard: drop a whole investigation cluster (zone + mystery + clues + threads). */
-  assembleInvestigation: (plan: InvestigationPlan, center: { x: number; y: number }) => string[]
+  assembleInvestigation: (plan: InvestigationPlan, center: { x: number; y: number }) => Promise<string[]>
 }
 
-const newId = (prefix: string): string =>
-  `${prefix}_${Math.floor(performance.now() * 1000)}_${Math.round(performance.now() % 997)}`
+const newId = (prefix: string): string => `${prefix}_${crypto.randomUUID()}`
 
 // Stacking: zones (paper) sit BELOW the string edges (zIndex 1), and all other
 // nodes sit above the strings. So threads are always visible over a zone.
@@ -121,7 +128,12 @@ function toRfNode(n: BoardNode): Node<BoardNodeData> {
     height: (n.data?.height as number) ?? (n.height ?? undefined),
     mime: (n.data?.mime as string) ?? undefined,
     ext: (n.data?.ext as string) ?? undefined,
-    parentZoneId: (n.data?.parentZoneId as string) ?? null
+    parentZoneId: (n.data?.parentZoneId as string) ?? null,
+    researchAction: n.data?.researchAction === true,
+    actionDone: n.data?.actionDone === true,
+    investigationClueId: typeof n.data?.investigationClueId === 'string' ? n.data.investigationClueId : undefined,
+    investigationCategory: typeof n.data?.investigationCategory === 'string' ? n.data.investigationCategory : undefined,
+    investigationColumns: Array.isArray(n.data?.investigationColumns) ? n.data.investigationColumns.filter((v): v is string => typeof v === 'string') : undefined
   }
   const node: Node<BoardNodeData> = {
     id: n.id,
@@ -134,7 +146,7 @@ function toRfNode(n: BoardNode): Node<BoardNodeData> {
   return node
 }
 
-function toBoardNode(n: Node<BoardNodeData>): BoardNode {
+function toBoardNode(n: Node<BoardNodeData>, boardId = activeBoardId): BoardNode {
   const data: Record<string, unknown> = {}
   if (n.data.color) data.color = n.data.color
   if (n.data.width) data.width = n.data.width
@@ -142,9 +154,16 @@ function toBoardNode(n: Node<BoardNodeData>): BoardNode {
   if (n.data.mime) data.mime = n.data.mime
   if (n.data.ext) data.ext = n.data.ext
   if (n.data.parentZoneId) data.parentZoneId = n.data.parentZoneId
+  if (n.data.researchAction) {
+    data.researchAction = true
+    data.actionDone = n.data.actionDone === true
+  }
+  if (n.data.investigationClueId) data.investigationClueId = n.data.investigationClueId
+  if (n.data.investigationCategory) data.investigationCategory = n.data.investigationCategory
+  if (n.data.investigationColumns) data.investigationColumns = n.data.investigationColumns
   return {
     id: n.id,
-    boardId: activeBoardId,
+    boardId,
     kind: n.data.kind,
     refId: n.data.refId,
     label: n.data.label,
@@ -205,10 +224,10 @@ function toRfEdge(e: BoardEdge): Edge {
   }
 }
 
-function toBoardEdge(e: Edge): BoardEdge {
+function toBoardEdge(e: Edge, boardId = activeBoardId): BoardEdge {
   return {
     id: e.id,
-    boardId: activeBoardId,
+    boardId,
     source: e.source,
     target: e.target,
     label: typeof e.label === 'string' ? e.label : null,
@@ -227,6 +246,66 @@ interface Rect {
   y: number
   w: number
   h: number
+}
+// Reserve pending batches without publishing unfinished nodes to React Flow.
+const pendingInvestigations = new Map<string, { boardId: string; rect: Rect; nodes: Set<string>; edges: Set<string> }>()
+const INVESTIGATION_WIDTH = 300
+const INVESTIGATION_GAP = 56
+const INVESTIGATION_PADDING = 36
+function estimatedLines(value: string | null, width: number, glyphWidth = 8): number {
+  const capacity = Math.max(1, Math.floor(width / glyphWidth))
+  return (value || '').split('\n').reduce((total, paragraph) => {
+    let lines = 1, occupied = 0
+    for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+      if (occupied && occupied + 1 + word.length > capacity) { lines++; occupied = 0 }
+      let length = word.length
+      if (occupied) occupied++
+      while (length > capacity) { lines++; length -= capacity }
+      occupied += length
+    }
+    return total + lines
+  }, 0)
+}
+function investigationHeight(kind: BoardNodeKind, label: string | null, content: string | null, action = false, refId?: string | null): number {
+  const textWidth = INVESTIGATION_WIDTH - 32
+  const title = estimatedLines(label, textWidth, 7.5) * 20
+  const body = estimatedLines(content, textWidth, 7) * 20
+  if (kind === 'person') {
+    const person = refId ? useAppStore.getState().peopleById.get(refId) : undefined
+    const logs = refId ? useAppStore.getState().researchByPerson.get(refId)?.length ?? 0 : 0
+    const vitalRows = person ? Number(!!(person.birthDate || person.birthPlace)) + Number(!!(person.deathDate || person.deathPlace || person.deceased)) + Number(!!person.occupation?.trim()) : 1
+    const header = 22 + Math.max(48, estimatedLines(label, 216, 7.5) * 18 + vitalRows * 16 + 4)
+    const context = content ? 17 + estimatedLines(content, 276, 6.5) * 20 : 0
+    const research = person && logs ? 28 + Math.min(logs, 3) * 18 + (logs > 3 ? 14 : 0) : 0
+    return header + context + research + 8
+  }
+  if (kind === 'mystery') return 118 + title + (content ? body + 20 : 0)
+  if (kind === 'evidence') return 340 + title
+  if (kind === 'document') return 210 + title
+  const noteHeader = 8 + estimatedLines(label, 260, 6.8) * 16
+  const noteBody = Math.min(320, Math.max(80, 16 + estimatedLines(content, 276, 7.2) * 20))
+  return noteHeader + noteBody + (action ? 36 : 0) + 8
+}
+function nodeRect(node: Node<BoardNodeData>): Rect {
+  return {
+    x: node.position.x, y: node.position.y,
+    w: node.measured?.width ?? node.data.width ?? 240,
+    h: node.measured?.height ?? node.data.height ?? 180
+  }
+}
+function intersects(a: Rect, b: Rect, gap = 0): boolean {
+  return a.x < b.x + b.w + gap && a.x + a.w + gap > b.x && a.y < b.y + b.h + gap && a.y + a.h + gap > b.y
+}
+function freeInvestigationRect(center: { x: number; y: number }, width: number, height: number, occupied: Rect[]): Rect {
+  const start = { x: center.x - width / 2, y: center.y - height / 2, w: width, h: height }
+  if (!occupied.some(rect => intersects(start, rect, 80))) return start
+  for (let ring = 1; ring <= 8; ring++) {
+    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]]) {
+      const candidate = { ...start, x: start.x + dx * ring * (width + 96), y: start.y + dy * ring * (height + 96) }
+      if (!occupied.some(rect => intersects(candidate, rect, 80))) return candidate
+    }
+  }
+  return { ...start, x: Math.max(start.x, ...occupied.map(rect => rect.x + rect.w)) + 96 }
 }
 function zoneRect(z: Node<BoardNodeData>): Rect {
   return { x: z.position.x, y: z.position.y, w: z.data.width ?? 360, h: z.data.height ?? 240 }
@@ -269,16 +348,22 @@ export const useBoardStore = create<BoardStore>((set, get) => ({
   },
 
   load: async () => {
-    const state = await window.api.board.get(activeBoardId)
+    const boardId = activeBoardId
+    const version = ++boardLoadVersion
+    const state = await window.api.board.get(boardId)
+    if (get().currentBoardId !== boardId || version !== boardLoadVersion) return
     // Self-heal: drop any edge whose endpoint node is gone. React Flow can't
     // render or select such an edge, so without this it would linger in the DB
     // forever as an invisible, un-removable "thread". Purge it here (state + DB).
     const nodeIds = new Set(state.nodes.map((n) => n.id))
     const orphans = state.edges.filter((e) => !nodeIds.has(e.source) || !nodeIds.has(e.target))
     for (const e of orphans) window.api.board.removeEdge(e.id)
-    const liveEdges = state.edges.filter((e) => nodeIds.has(e.source) && nodeIds.has(e.target))
+    const batches = [...pendingInvestigations.values()].filter(batch => batch.boardId === boardId)
+    const pendingNodes = new Set(batches.flatMap(batch => [...batch.nodes]))
+    const pendingEdges = new Set(batches.flatMap(batch => [...batch.edges]))
+    const liveEdges = state.edges.filter((e) => nodeIds.has(e.source) && nodeIds.has(e.target) && !pendingEdges.has(e.id) && !pendingNodes.has(e.source) && !pendingNodes.has(e.target))
     set({
-      nodes: state.nodes.map(toRfNode),
+      nodes: state.nodes.filter(node => !pendingNodes.has(node.id)).map(toRfNode),
       edges: liveEdges.map(toRfEdge),
       spotlightId: get().pendingSpotlightId,
       pendingSpotlightId: null,
@@ -446,6 +531,19 @@ export const useBoardStore = create<BoardStore>((set, get) => ({
   persistNode: (id) => {
     const node = get().nodes.find((n) => n.id === id)
     if (node) window.api.board.saveNode(toBoardNode(node))
+  },
+
+  setResearchActionDone: async (id, done) => {
+    const boardId = get().currentBoardId
+    const node = get().nodes.find(item => item.id === id)
+    if (!node?.data.researchAction) return
+    // Keep the previous state visible until durable persistence succeeds. A
+    // rejected IPC leaves the checkbox and zone progress exactly as they were.
+    await window.api.board.saveNode(toBoardNode({ ...node, data: { ...node.data, actionDone: done } }, boardId))
+    if (get().currentBoardId === boardId) {
+      boardLoadVersion++
+      get().updateNodeData(id, { actionDone: done })
+    }
   },
 
   setEdgeColor: (id, color) => {
@@ -625,56 +723,92 @@ export const useBoardStore = create<BoardStore>((set, get) => ({
     window.api.board.removeNode(id)
   },
 
-  assembleInvestigation: (plan, center) => {
-    const cx = center.x
-    const cy = center.y
-    const colW = 290
-    const rowH = 150
-
+  assembleInvestigation: async (plan, center) => {
+    const boardId = get().currentBoardId
+    const zoneId = newId('zone')
     const created: Node<BoardNodeData>[] = []
+    const offsets = [76, 76, 76]
     const mkNode = (
       kind: BoardNodeKind,
       label: string | null,
       content: string | null,
-      pos: { x: number; y: number },
+      column: number,
       extra: Partial<BoardNodeData> = {}
     ): Node<BoardNodeData> => {
+      const height = investigationHeight(kind, label, content, extra.researchAction, extra.refId)
       const node: Node<BoardNodeData> = {
         id: newId(kind),
         type: kind,
-        position: pos,
+        position: { x: INVESTIGATION_PADDING + column * (INVESTIGATION_WIDTH + INVESTIGATION_GAP), y: offsets[column] },
         zIndex: Z_NODE,
-        data: { kind, refId: null, label, content, ...extra }
+        data: { kind, refId: null, label, content, width: INVESTIGATION_WIDTH, height, parentZoneId: zoneId, ...extra }
       }
+      offsets[column] += height + 28
       created.push(node)
       return node
     }
-
-    const mystery = mkNode('mystery', plan.mysteryLabel, plan.mysteryContent, { x: cx, y: cy })
-    const anchor = mkNode('person', plan.anchor.label, null, { x: cx, y: cy + rowH }, { refId: plan.anchor.id })
-    // Clues fan out to the right in columns of four. No enclosing zone — the nodes
-    // stay free so the user can drag/organize them however they like.
-    const clueNodes = plan.clues.map((c, i) =>
-      mkNode(c.kind, c.label || null, c.content ?? null, { x: cx + colW * (Math.floor(i / 4) + 1), y: cy + rowH * (i % 4) }, {
-        refId: c.refId ?? null,
-        mime: c.mime,
-        ext: c.ext,
-        width: c.kind === 'note' ? 230 : c.kind === 'evidence' ? 200 : undefined
+    const question = mkNode(plan.questionKind ?? 'mystery', plan.mysteryLabel, plan.mysteryContent, 0, { investigationCategory: 'question' })
+    const anchor = mkNode('person', plan.anchor.label, null, 0, { refId: plan.anchor.id, investigationCategory: 'anchor' })
+    const clueNodes = plan.clues.map(clue => {
+      const category = clue.category ?? (clue.kind === 'person' ? 'people' : clue.kind === 'note' ? 'research' : 'sources')
+      const column = category === 'actions' ? 2 : category === 'people' || category === 'facts' ? 0 : 1
+      return mkNode(clue.kind, clue.label || null, clue.content ?? null, column, {
+        refId: clue.refId ?? null, mime: clue.mime, ext: clue.ext,
+        investigationClueId: clue.id,
+        investigationCategory: category,
+        ...(category === 'actions' ? { researchAction: true, actionDone: false } : {})
       })
-    )
-
-    // Threads: mystery → anchor (verified), mystery → each clue (a tentative lead).
-    const edges: Edge[] = []
-    const mkEdge = (source: string, target: string, certainty: EdgeCertainty): void => {
-      edges.push({ id: newId('edge'), source, target, type: 'smoothstep', zIndex: Z_EDGE, data: { certainty } })
+    })
+    const width = INVESTIGATION_WIDTH * 3 + INVESTIGATION_GAP * 2 + INVESTIGATION_PADDING * 2
+    const height = Math.max(...offsets) + INVESTIGATION_PADDING
+    const occupied = [
+      ...get().nodes.map(nodeRect),
+      ...[...pendingInvestigations.values()].filter(batch => batch.boardId === boardId).map(batch => batch.rect)
+    ]
+    const rect = freeInvestigationRect(center, width, height, occupied)
+    for (const node of created) node.position = { x: node.position.x + rect.x, y: node.position.y + rect.y }
+    const zone: Node<BoardNodeData> = {
+      id: zoneId, type: 'zone', position: { x: rect.x, y: rect.y }, zIndex: Z_ZONE,
+      style: { width, height },
+      data: { kind: 'zone', refId: null, label: plan.zoneTitle, content: null, color: '#0f766e', width, height,
+        investigationColumns: plan.columnTitles ? [plan.columnTitles.people, plan.columnTitles.sources, plan.columnTitles.actions] : undefined }
     }
-    mkEdge(mystery.id, anchor.id, 'verified')
-    for (const cn of clueNodes) mkEdge(mystery.id, cn.id, 'theory')
-
-    set({ nodes: [...get().nodes, ...created], edges: [...get().edges, ...edges] })
-    for (const n of created) window.api.board.saveNode(toBoardNode(n))
-    for (const e of edges) window.api.board.saveEdge(toBoardEdge(e))
-
-    return created.map((n) => n.id)
+    created.unshift(zone)
+    const edges: Edge[] = []
+    const mkEdge = (source: string, target: string, certainty: EdgeCertainty, label?: string): void => {
+      edges.push({ id: newId('edge'), source, target, label, type: 'smoothstep', zIndex: Z_EDGE, data: { certainty } })
+    }
+    // This associates the question with its subject; it never certifies a
+    // missing relationship merely because a person card is present.
+    mkEdge(question.id, anchor.id, 'theory', plan.anchorEdgeLabel)
+    clueNodes.forEach((node, i) => mkEdge(question.id, node.id, plan.clues[i].edgeCertainty ?? 'theory', plan.clues[i].edgeLabel))
+    pendingInvestigations.set(zoneId, { boardId, rect, nodes: new Set(created.map(node => node.id)), edges: new Set(edges.map(edge => edge.id)) })
+    const attemptedNodes: string[] = []
+    const attemptedEdges: string[] = []
+    try {
+      // Include the in-flight ID in cleanup: an IPC may reject after the
+      // database has accepted its write. Never touch pre-existing objects.
+      for (const node of created) {
+        attemptedNodes.push(node.id)
+        await window.api.board.saveNode(toBoardNode(node, boardId))
+      }
+      for (const edge of edges) {
+        attemptedEdges.push(edge.id)
+        await window.api.board.saveEdge(toBoardEdge(edge, boardId))
+      }
+      if (get().currentBoardId === boardId) {
+        boardLoadVersion++
+        set(state => ({ nodes: [...state.nodes, ...created], edges: [...state.edges, ...edges] }))
+      }
+      return created.map(node => node.id)
+    } catch (error) {
+      const edgeCleanup = await Promise.allSettled(attemptedEdges.map(id => window.api.board.removeEdge(id)))
+      const nodeCleanup = await Promise.allSettled(attemptedNodes.map(id => window.api.board.removeNode(id)))
+      const failures = [...edgeCleanup, ...nodeCleanup].filter(result => result.status === 'rejected')
+      if (failures.length) throw new AggregateError([error, ...failures.map(result => (result as PromiseRejectedResult).reason)], 'Investigation could not be saved or completely rolled back')
+      throw error
+    } finally {
+      pendingInvestigations.delete(zoneId)
+    }
   }
 }))

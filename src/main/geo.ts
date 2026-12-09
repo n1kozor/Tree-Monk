@@ -4,6 +4,7 @@ import { getDb } from './db/connection'
 import { isSignedIn, searchFamilySearchPlaces } from './familysearch'
 import type { GeoResult } from '@shared/types'
 import { canonicalCountryName, knownCountryAlias, lastPlacePart } from '@shared/placeNormalize'
+import { conciseNominatimName } from '@shared/nominatimName'
 
 // Geocoding routes through the TreeMonk geocoder proxy FIRST (shared cache +
 // server-side throttle on the VPS — see deploy/geocoder/), so the public
@@ -160,31 +161,10 @@ interface NominatimHit {
   address?: Record<string, string>
 }
 
-/**
- * Concise canonical place name from Nominatim's structured address, instead of
- * the raw display_name with every administrative layer:
- *
- *   "Szilvásvárad, Bélapátfalvai járás, Heves vármegye, Észak-Magyarország,
- *    Alföld és Észak, 3348, Magyarország"
- *      → "Szilvásvárad, Heves vármegye, Magyarország"
- *
- * Kept: the feature itself (street, district — the display_name's first
- * segment), the settlement, the county (state as fallback) and the country.
- * Dropped: districts (járás — Nominatim's `municipality` in Hungary!),
- * statistical regions, postcodes. Without address details the raw name is
- * returned unchanged.
- */
+/** Concise canonical place name (settlement, county, state, country); see
+ *  conciseNominatimName for which administrative levels are kept. */
 function conciseName(d: NominatimHit): string {
-  const a = d.address
-  if (!a) return d.display_name
-  const first = (d.display_name.split(',')[0] ?? '').trim()
-  const settlement = a.city ?? a.town ?? a.village ?? a.hamlet ?? null
-  const parts: string[] = []
-  for (const p of [first, settlement, a.county ?? a.state ?? null, a.country ?? null]) {
-    const t = (p ?? '').trim()
-    if (t && !parts.includes(t)) parts.push(t)
-  }
-  return parts.join(', ') || d.display_name
+  return conciseNominatimName(d.display_name, d.address)
 }
 
 export async function geoSearch(query: string): Promise<GeoResult[]> {

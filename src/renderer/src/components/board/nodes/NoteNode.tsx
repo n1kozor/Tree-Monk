@@ -3,6 +3,7 @@ import { type NodeProps } from '@xyflow/react'
 import { motion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import { StickyNote } from 'lucide-react'
+import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useBoardStore, type BoardNodeData } from '../useBoardStore'
 import { rotationFor } from '../nodeUtil'
@@ -19,10 +20,12 @@ function NoteNodeImpl({ id, data, selected, dragging }: NodeProps): JSX.Element 
   const cork = useBoardStore((s) => s.boardMode === 'corkboard')
   const editReq = useBoardStore((s) => s.editingNodeId === id)
   const requestEdit = useBoardStore((s) => s.requestEdit)
+  const setActionDone = useBoardStore((s) => s.setResearchActionDone)
   const [editing, setEditing] = useState(false)
+  const [savingAction, setSavingAction] = useState(false)
   // Post-it tilt ONLY on the corkboard. The "Letisztult" (flat) board keeps notes
   // perfectly straight — a clean card, not a pinned paper scrap.
-  const rotate = cork ? rotationFor(id) * 0.6 : 0
+  const rotate = cork && !d.investigationCategory ? rotationFor(id) * 0.6 : 0
   const bg = d.color ?? '#fde68a'
 
   useEffect(() => {
@@ -60,8 +63,8 @@ function NoteNodeImpl({ id, data, selected, dragging }: NodeProps): JSX.Element 
             cork ? 'border-b border-black/10 text-zinc-700/80' : 'border-b border-border/60 pl-3.5 text-muted-foreground'
           )}
         >
-          <StickyNote className="h-3.5 w-3.5" />
-          {t('board.addNote')}
+          <StickyNote className="h-3.5 w-3.5 shrink-0" />
+          <span data-testid="board-note-label" className="min-w-0 [overflow-wrap:anywhere]">{d.label || t('board.addNote')}</span>
         </div>
         {editing ? (
           <textarea
@@ -79,9 +82,32 @@ function NoteNodeImpl({ id, data, selected, dragging }: NodeProps): JSX.Element 
             }}
           />
         ) : (
-          <p className={cn('min-h-[5rem] whitespace-pre-wrap p-2 text-sm font-medium', !cork && 'pl-3.5')}>
+          <p data-testid="board-note-content" tabIndex={d.investigationCategory ? 0 : undefined} className={cn('min-h-[5rem] whitespace-pre-wrap p-2 text-sm font-medium [overflow-wrap:anywhere]', !cork && 'pl-3.5', d.investigationCategory && 'nodrag nopan nowheel max-h-80 overflow-y-auto focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary')}>
             {d.content || <span className="opacity-50">{t('board.noteePlaceholder')}</span>}
           </p>
+        )}
+        {d.researchAction && (
+          <label
+            className={cn('nodrag nopan flex cursor-pointer items-center gap-2 border-t px-3 py-2 text-xs font-medium', cork ? 'border-black/10' : 'border-border')}
+            onDoubleClick={event => event.stopPropagation()}
+          >
+            <input
+              data-testid="board-research-action"
+              type="checkbox"
+              checked={d.actionDone === true}
+              disabled={savingAction}
+              aria-busy={savingAction}
+              className="accent-teal-700"
+              onChange={async event => {
+                const done = event.currentTarget.checked
+                setSavingAction(true)
+                try { await setActionDone(id, done) }
+                catch { toast.error(t('board.wizard.v2.actionSaveError')) }
+                finally { setSavingAction(false) }
+              }}
+            />
+            <span>{t(savingAction ? 'board.wizard.v2.actionSaving' : d.actionDone ? 'board.wizard.v2.actionComplete' : 'board.wizard.v2.actionPending')}</span>
+          </label>
         )}
       </motion.div>
     </div>

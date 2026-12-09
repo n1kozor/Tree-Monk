@@ -1,8 +1,8 @@
 import { AppSettings, DismissedIssues, Families, People } from './repo'
-import { dismissedNameGroups } from './nameNormalize'
+import { dismissedValueGroups } from './valueNormalize'
 import { listDismissedMerges, restoreMerge } from './duplicates'
 import { getDb } from './connection'
-import type { Person, SanityFix, SanityIssue } from '@shared/types'
+import type { Person, SanityFix, SanityIssue, ValueKind } from '@shared/types'
 import { monthNumber } from '@shared/months'
 
 /**
@@ -113,11 +113,12 @@ function name(p: Person): string {
   return composed.trim() || '—'
 }
 
-/** Everything the user hid from the scans — anomalies, name-variant groups and
+/** Everything the user hid from the scans — anomalies, cleanup suggestions
+ *  (spelling-variant groups of names, religions, occupations, places) and
  *  "not a duplicate" pairs — resolvable back one by one. */
 export function hiddenIssues(): {
   anomalies: { key: string; rule: string; people: { id: string; name: string }[] }[]
-  nameGroups: { key: string; kind: 'surname' | 'given'; variants: string[] }[]
+  nameGroups: { key: string; kind: ValueKind; variants: string[] }[]
   merges: { key: string; people: { id: string; name: string }[] }[]
 } {
   const personRef = (id: string): { id: string; name: string } => {
@@ -125,7 +126,7 @@ export function hiddenIssues(): {
     return { id, name: p ? name(p) : id }
   }
   const anomalies = DismissedIssues.list()
-    .filter((k) => !k.startsWith('namevar|'))
+    .filter((k) => !k.startsWith('namevar|') && !k.startsWith('valvar|'))
     .map((key) => {
       const bar = key.indexOf('|')
       const rule = bar === -1 ? key : key.slice(0, bar)
@@ -136,7 +137,7 @@ export function hiddenIssues(): {
     key,
     people: key.split('|').filter(Boolean).map(personRef)
   }))
-  return { anomalies, nameGroups: dismissedNameGroups(), merges }
+  return { anomalies, nameGroups: dismissedValueGroups(), merges }
 }
 
 /** Un-hide one entry; it reappears in the next scan of its kind. */

@@ -2,7 +2,11 @@ import { BrowserWindow, dialog } from 'electron'
 import { mkdtempSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
+import { resolveAppLanguage } from '@shared/languages'
+import { plotterSize } from '@shared/treeExportSize'
+import { AppSettings } from './db/repo'
 import type {
+  AppLanguage,
   ExportPaper,
   TreeExportPayload,
   TreeExportPiece,
@@ -10,6 +14,24 @@ import type {
 } from '@shared/types'
 
 const FONT = "'Inter','Helvetica Neue',Arial,sans-serif"
+
+const TEMPLATE_SAVE_TITLES: Record<AppLanguage, string> = {
+  hu: 'Családfa mentése {{format}}-be',
+  en: 'Save family tree as {{format}}',
+  de: 'Stammbaum als {{format}} speichern',
+  fr: 'Enregistrer l’arbre généalogique en {{format}}',
+  it: 'Salva l’albero genealogico in {{format}}',
+  es: 'Guardar el árbol genealógico como {{format}}',
+  ru: 'Сохранить родословную в {{format}}',
+  pl: 'Zapisz drzewo genealogiczne jako {{format}}',
+  pt: 'Salvar árvore genealógica em {{format}}'
+}
+
+/** Use the current application language, rather than the operating system's. */
+export function templateExportDialogTitle(format: 'pdf' | 'png'): string {
+  const language = resolveAppLanguage(AppSettings.get('app_language') ?? 'en')
+  return TEMPLATE_SAVE_TITLES[language].replace('{{format}}', format.toUpperCase())
+}
 
 /** ISO paper sizes, portrait, in millimetres. */
 const PAPER_MM: Record<ExportPaper, [number, number]> = {
@@ -53,8 +75,9 @@ function piecesIn(
 
 /** A standalone, self-contained vector file — what the .svg export writes. */
 function masterSvg(p: TreeExportPayload): string {
+  const physical = p.pageWidthMm === undefined ? null : plotterSize(p.width, p.height, p.pageWidthMm, 'svg')
   return (
-    `<svg xmlns="${SVG_NS}" width="${p.width}" height="${p.height}" ` +
+    `<svg xmlns="${SVG_NS}" width="${physical ? physical.width + 'mm' : p.width}" height="${physical ? physical.height + 'mm' : p.height}" ` +
     `viewBox="0 0 ${p.width} ${p.height}">` +
     `<rect x="0" y="0" width="${p.width}" height="${p.height}" fill="${p.background}"/>` +
     `<defs>${p.defs}</defs><g font-family="${FONT}">${allPieces(p)}</g></svg>`
@@ -64,8 +87,9 @@ function masterSvg(p: TreeExportPayload): string {
 /** One giant page sized exactly to the content (down-scaled only if it would
  *  exceed Chromium's page limit). */
 function singlePageHtml(p: TreeExportPayload): { html: string; pages: number } {
-  let wmm = pxToMm(p.width)
-  let hmm = pxToMm(p.height)
+  const physical = p.pageWidthMm === undefined ? null : plotterSize(p.width, p.height, p.pageWidthMm, 'pdf')
+  let wmm = physical?.width ?? pxToMm(p.width)
+  let hmm = physical?.height ?? pxToMm(p.height)
   const maxDim = Math.max(wmm, hmm)
   if (maxDim > MAX_PAGE_MM) {
     const s = MAX_PAGE_MM / maxDim
@@ -125,7 +149,7 @@ function tiledHtml(p: TreeExportPayload): { html: string; pages: number } {
       pagesHtml +=
         `<div class="page">` +
         `<svg xmlns="${SVG_NS}" viewBox="${ox} ${oy} ${tileW} ${tileH}" ` +
-        `preserveAspectRatio="xMinYMin meet"><defs>${p.defs}</defs>` +
+        `preserveAspectRatio="xMinYMin meet">` +
         `<g font-family="${FONT}">${body}</g></svg>` +
         tileMarks(p, r, c, rows, cols) +
         `</div>`
@@ -147,7 +171,7 @@ function tiledHtml(p: TreeExportPayload): { html: string; pages: number } {
     `.cm-br{bottom:0;right:0;border-bottom:0.2mm solid #111;border-right:0.2mm solid #111}` +
     `.lbl{position:absolute;bottom:1mm;left:0;right:0;text-align:center;` +
     `font:3mm/1 Arial,sans-serif;color:#888}` +
-    `</style></head><body>` +
+    `</style></head><body><svg xmlns="${SVG_NS}" width="0" height="0" style="position:absolute;overflow:hidden"><defs>${p.defs}</defs></svg>` +
     pagesHtml +
     `</body></html>`
   return { html, pages: rows * cols }
@@ -247,14 +271,15 @@ export async function exportTreeImage(
 export async function exportHtmlPdf(
   win: BrowserWindow | null,
   html: string,
-  defaultName: string
+  defaultName: string,
+  dialogTitle?: string
 ): Promise<{ path: string } | null> {
   const base =
     (defaultName || '').replace(/[\\/]+/g, '').replace(/\.pdf$/i, '').trim() || 'treemonk-report'
   const res = await dialog.showSaveDialog(win ?? undefined!, {
-    title: 'Export report',
+    title: dialogTitle ?? 'Export report',
     defaultPath: `${base}.pdf`,
-    filters: [{ name: 'PDF document', extensions: ['pdf'] }],
+    filters: [{ name: dialogTitle ? 'PDF' : 'PDF document', extensions: ['pdf'] }],
     properties: ['showOverwriteConfirmation', 'createDirectory']
   })
   if (res.canceled || !res.filePath) return null
@@ -323,9 +348,9 @@ export async function exportTemplatePng(
   const base = (defaultName || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '')
     .replace(/\.png$/i, '').trim().slice(0, 120) || 'treemonk-family-tree'
   const result = await dialog.showSaveDialog(parent ?? undefined!, {
-    title: 'Export PNG',
+    title: templateExportDialogTitle('png'),
     defaultPath: `${base}.png`,
-    filters: [{ name: 'PNG image', extensions: ['png'] }],
+    filters: [{ name: 'PNG', extensions: ['png'] }],
     properties: ['showOverwriteConfirmation', 'createDirectory']
   })
   if (result.canceled || !result.filePath) return null

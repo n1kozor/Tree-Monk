@@ -16,7 +16,7 @@ function EvidenceNodeImpl({ id, data, selected, dragging }: NodeProps): JSX.Elem
   const update = useBoardStore((s) => s.updateNodeData)
   const persist = useBoardStore((s) => s.persistNode)
   const [broken, setBroken] = useState(false)
-  const rotate = cork ? rotationFor(id) : 0
+  const rotate = cork && !d.investigationCategory ? rotationFor(id) : 0
   const width = d.width ?? 220
   // Served natively by the tmedia:// protocol (no base64 IPC).
   const url = d.refId && !broken ? mediaThumb(d.refId, 1024) : null
@@ -50,7 +50,7 @@ function EvidenceNodeImpl({ id, data, selected, dragging }: NodeProps): JSX.Elem
             <img
               src={url}
               alt={d.label ?? ''}
-              className="block w-full select-none object-cover"
+              className={cn('block w-full select-none', d.investigationClueId ? 'max-h-[300px] object-contain' : 'object-cover')}
               draggable={false}
               onError={() => setBroken(true)}
             />

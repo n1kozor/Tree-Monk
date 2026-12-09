@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Family, Person } from '@shared/types'
-import { templateAncestors, templateBoxes, renderTemplateSvg, fitLabel, templatePageSvg, templateHtml, type MeasureText } from '../familyTemplates'
+import { TEMPLATE_IDS, templateAncestors, templateBoxes, renderTemplateSvg, fitLabel, templatePageSvg, templateHtml, type MeasureText } from '../familyTemplates'
 
 const person = (id: string): Person => ({ id, givenName: id, surname: 'Test' } as Person)
 const family = (id: string, child: string, father: string | null, mother: string | null): Family => ({ id, childIds: [child], husbandId: father, wifeId: mother } as Family)
@@ -76,8 +76,20 @@ describe('template artwork overlay', () => {
     const name = 'ÁrvíztűrőTükörfúrógép'.repeat(4)
     const result = fitLabel(name, 146, 44, 22, measure)
     expect(result.lines.join('')).toBe(name)
+    expect(result.lines).toEqual([name])
     expect(result.lines.every(line => measure(line, result.size, true) <= 146)).toBe(true)
     expect(result.lines.length * result.size * 1.15).toBeLessThanOrEqual(44)
+  })
+  it.each(TEMPLATE_IDS.flatMap(template => [4, 5, 6, 7, 8].map(generations => ({ template, generations }))))('$template at $generations generations never breaks a name inside a word', ({ template, generations }) => {
+    const names = ['Bírók Tamás', 'Aschenschwandtner Henrik', 'Schönberg-Lichtenstein Friedrich-Wilhelm', 'Щербакова-Ёлкина Александра', 'V. Szabó Mihály']
+    const slots = Array.from({ length: 2 ** generations - 1 }, (_, index) => ({ number: index + 1, person: { ...person(String(index)), surname: '', givenName: names[index % names.length] } }))
+    const { svg } = renderTemplateSvg({ template, generations, slots, background: '', title: '', subtitle: '', showDates: false, showUnknown: false, unknown: '?' }, measure)
+    const doc = new DOMParser().parseFromString(svg, 'image/svg+xml')
+    for (const group of doc.querySelectorAll('[data-slot]')) {
+      const expected = group.querySelector('title')!.textContent!.split(/\s+/)
+      const lines = [...group.querySelectorAll('textPath, tspan')].map(line => line.textContent!)
+      expect(lines.flatMap(line => line.split(/\s+/))).toEqual(expected)
+    }
   })
   it('escapes user data and makes a self-contained printable page', () => {
     const root = { ...person('root'), givenName: '<script>alert(1)</script>', surname: 'A & B' }

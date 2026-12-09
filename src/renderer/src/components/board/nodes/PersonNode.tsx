@@ -40,7 +40,7 @@ function PersonNodeImpl({ id, data, selected, dragging }: NodeProps): JSX.Elemen
   const editReq = useBoardStore((s) => s.editingNodeId === id)
   const requestEdit = useBoardStore((s) => s.requestEdit)
   const [editing, setEditing] = useState(false)
-  const rotate = cork ? rotationFor(id) : 0
+  const rotate = cork && !d.investigationCategory ? rotationFor(id) : 0
 
   useEffect(() => {
     if (editReq) {
@@ -107,7 +107,7 @@ function PersonNodeImpl({ id, data, selected, dragging }: NodeProps): JSX.Elemen
                 onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
               />
             ) : (
-              <p className="truncate text-sm font-semibold leading-tight">{name}</p>
+              <p className="text-sm font-semibold leading-tight [overflow-wrap:anywhere]">{name}</p>
             )}
 
             {/* Vital facts — enough to tell two same-named people apart. */}
@@ -143,6 +143,12 @@ function PersonNodeImpl({ id, data, selected, dragging }: NodeProps): JSX.Elemen
             )}
           </div>
         </div>
+
+        {d.content && (
+          <p data-testid="board-person-context" className={cn('whitespace-pre-wrap border-t px-3 py-2 text-xs leading-relaxed [overflow-wrap:anywhere]', cork ? 'border-zinc-900/15 text-zinc-700' : 'border-border text-foreground/80')}>
+            {d.content}
+          </p>
+        )}
 
         {/* Research findings pinned to the suspect's card. */}
         {person && logs.length > 0 && (
