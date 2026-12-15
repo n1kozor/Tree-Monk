@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Bookmark, BookmarkPlus, Check, Play, Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Page, PageHeader, PageToolbar } from '@/components/layout/Page'
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
@@ -22,6 +23,7 @@ import type {
 const FIELDS: QueryField[] = [
   'surname',
   'givenName',
+  'patronymic',
   'sex',
   'birthPlace',
   'deathPlace',
@@ -116,9 +118,10 @@ export function QueryView(): JSX.Element {
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <Page>
+      <PageHeader view="query" subtitle={t('query.subtitle')} />
       {/* Builder */}
-      <div className="border-b border-border/40 p-4">
+      <PageToolbar>
         {/* Saved-query chips */}
         {saved.length > 0 && (
           <div className="mb-3 flex items-start gap-2">
@@ -268,12 +271,12 @@ export function QueryView(): JSX.Element {
             </Button>
           )}
         </div>
-      </div>
+      </PageToolbar>
 
       {/* Results */}
       {results !== null && (
         <>
-          <div className="flex items-center gap-2 border-b border-border/40 px-4 py-2 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2 border-b border-border/40 px-6 py-2 text-xs text-muted-foreground">
             {t('query.results', { count: results.length })}
           </div>
           <ScrollArea className="flex-1">
@@ -316,6 +319,6 @@ export function QueryView(): JSX.Element {
           </ScrollArea>
         </>
       )}
-    </div>
+    </Page>
   )
 }

@@ -3,6 +3,7 @@ import { dirname, extname, join } from 'path'
 import { Aliases, Attributes, Citations, Documents, EventParticipants, Events, Families, Godparents, Notes, Occupations, People, Places, Repositories, Sources, Witnesses } from '../db/repo'
 import { resolveMediaPath } from '../db/connection'
 import type { Alias, DocumentRecord, EventRecord, Occupation, Person } from '@shared/types'
+import { givenWithPatronymic } from '@shared/personName'
 
 function line(level: number, tag: string, value?: string | null): string {
   return value ? `${level} ${tag} ${value}` : `${level} ${tag}`
@@ -124,7 +125,9 @@ function pushNote(out: string[], level: number, text: string): void {
 }
 
 function nameValue(p: Person): string {
-  return `${p.givenName} /${p.surname}/`.trim()
+  // The patronymic rides in the given-name part, so every other program shows
+  // "Иван Петрович /Иванов/" correctly; _PATR below lets TreeMonk split it back.
+  return `${givenWithPatronymic(p.givenName, p.patronymic)} /${p.surname}/`.trim()
 }
 
 /**
@@ -411,11 +414,13 @@ export function exportGedcom(
     const nm = nameValue(p)
     if (nm !== '//') out.push(line(1, 'NAME', nm))
     // Name pieces: prefix/suffix as the standard NPFX/NSFX, the Rufname as the
-    // _RUFNAME custom tag Gramps & the German genealogy programs use.
+    // _RUFNAME custom tag Gramps & the German genealogy programs use, and the
+    // patronymic as our _PATR custom tag (GEDCOM has no standard one).
     if (nm !== '//') {
       if (p.namePrefix) out.push(line(2, 'NPFX', p.namePrefix))
       if (p.nameSuffix) out.push(line(2, 'NSFX', p.nameSuffix))
       if (p.callName) out.push(line(2, '_RUFNAME', p.callName))
+      if (p.patronymic?.trim()) out.push(line(2, '_PATR', p.patronymic.trim()))
       // A source that proves a SPELLING cites the name itself (GEDCOM allows it).
       takeCites(cites, 2, 'NAME')
     }

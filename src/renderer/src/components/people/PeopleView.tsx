@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDownUp, ChevronDown, MapPin, Plus, Search, SlidersHorizontal, Users, X } from 'lucide-react'
+import { ArrowDownUp, ChevronDown, MapPin, Plus, SlidersHorizontal, Users, X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
+import { Page, PageHeader, PageMeta, PageToolbar, SearchField } from '@/components/layout/Page'
+import { SuggestInput } from '@/components/common/SuggestInput'
 import { ScopePicker, useScopedPeople } from '@/components/common/ScopePicker'
 import type { DashboardScope } from '@/lib/dashboardScope'
 import { Button } from '@/components/ui/button'
@@ -22,6 +24,7 @@ import { useSettings } from '@/store/useSettings'
 import { aliasMap, personScore } from '@/lib/personSearch'
 import { PersonAvatar } from '@/components/common/PersonAvatar'
 import type { Person } from '@shared/types'
+import { Segmented } from '@/components/ui/segmented'
 
 type SortKey = 'name' | 'birthAsc' | 'birthDesc'
 
@@ -195,32 +198,23 @@ export function PeopleView(): JSX.Element {
   ]
 
   return (
-    <div className="flex h-full flex-col">
-      {/* Header: search + actions, then a single tidy filter row. */}
-      <div className="shrink-0 space-y-3 border-b border-border bg-background/60 px-4 py-3">
-        <div className="flex items-center gap-3">
-          <div className="relative w-full max-w-md">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder={t('common.search')}
-              className="h-9 pl-9 pr-8"
-            />
-            {q && (
-              <button
-                onClick={() => setQ('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
+    <Page>
+      <PageHeader
+        view="people"
+        subtitle={t('people.subtitle')}
+        meta={<PageMeta>{t('people.results', { count: filtered.length })}</PageMeta>}
+        actions={
+          <Button size="sm" className="h-9 gap-2" onClick={onAdd} data-testid="people-add">
+            <Plus className="h-4 w-4" />
+            {t('common.add')}
+          </Button>
+        }
+      />
+      {/* Search, scope and sort, then a single tidy filter row. */}
+      <PageToolbar>
+        <div className="flex flex-wrap items-center gap-3">
+          <SearchField value={q} onChange={setQ} className="max-w-md" />
           <ScopePicker value={scope} onChange={setScope} />
-          <Badge variant="secondary" className="gap-1.5 font-normal tabular-nums">
-            <Users className="h-3.5 w-3.5" />
-            {t('people.results', { count: filtered.length })}
-          </Badge>
           <div className="flex-1" />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -240,65 +234,34 @@ export function PeopleView(): JSX.Element {
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button size="sm" className="h-9 gap-2" onClick={onAdd} data-testid="people-add">
-            <Plus className="h-4 w-4" />
-            {t('common.add')}
-          </Button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Sex — a connected segmented control. */}
-          <div className="inline-flex rounded-lg border border-border bg-card p-0.5">
-            {SEXES.map(([v, label]) => (
-              <button
-                key={v || 'any'}
-                onClick={() => setSex(v)}
-                className={cn(
-                  'rounded-md px-3 py-1 text-xs font-medium transition-colors',
-                  sex === v
-                    ? 'bg-primary text-primary-foreground shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          {/* Sex */}
+          <Segmented
+            value={sex}
+            onChange={setSex}
+            options={SEXES.map(([v, label]) => ({ value: v, label }))}
+          />
 
           {/* Verification — only when the mark setting is on. */}
           {verificationMarks && (
-            <div className="inline-flex rounded-lg border border-border bg-card p-0.5">
-              {([
-                ['', t('people.anySex')],
-                ['yes', t('person.verifiedOn')],
-                ['no', t('people.notVerified')]
-              ] as const).map(([v, label]) => (
-                <button
-                  key={v || 'any'}
-                  onClick={() => setVerif(v)}
-                  className={cn(
-                    'flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors',
-                    verif === v
-                      ? v === 'yes'
-                        ? 'bg-emerald-500 text-white shadow-sm'
-                        : v === 'no'
-                          ? 'bg-amber-500 text-white shadow-sm'
-                          : 'bg-primary text-primary-foreground shadow-sm'
-                      : 'text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  {v !== '' && (
-                    <span
-                      className={cn(
-                        'h-2 w-2 rounded-full',
-                        verif === v ? 'bg-white' : v === 'yes' ? 'bg-emerald-500' : 'bg-amber-500'
-                      )}
-                    />
-                  )}
-                  {label}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              value={verif}
+              onChange={setVerif}
+              options={(
+                [
+                  ['', t('people.anySex'), ''],
+                  ['yes', t('person.verifiedOn'), 'bg-emerald-500'],
+                  ['no', t('people.notVerified'), 'bg-amber-500']
+                ] as const
+              ).map(([v, label, dot]) => ({
+                value: v,
+                label,
+                icon: dot ? <span className={cn('h-2 w-2 rounded-full', verif === v ? 'bg-white' : dot)} /> : undefined,
+                activeClassName: dot ? `${dot} text-white shadow-sm` : undefined
+              }))}
+            />
           )}
 
           {/* Birth-year range. */}
@@ -324,9 +287,10 @@ export function PeopleView(): JSX.Element {
           {/* Place. */}
           <div className="relative">
             <MapPin className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
+            <SuggestInput
+              kind="place"
               value={place}
-              onChange={(e) => setPlace(e.target.value)}
+              onValueChange={setPlace}
               placeholder={t('person.place')}
               className="h-8 w-44 pl-8 text-xs"
             />
@@ -370,7 +334,7 @@ export function PeopleView(): JSX.Element {
             </Button>
           )}
         </div>
-      </div>
+      </PageToolbar>
 
       {/* Grid of uniform person cards. */}
       {filtered.length === 0 ? (
@@ -387,7 +351,7 @@ export function PeopleView(): JSX.Element {
         </div>
       ) : (
         <ScrollArea className="flex-1">
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(232px,1fr))] gap-2.5 p-4">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(232px,1fr))] gap-2.5 px-6 py-4">
             {shown.map((p) => {
               const meta = p.birthPlace || p.deathPlace || p.occupation || ''
               return (
@@ -423,6 +387,6 @@ export function PeopleView(): JSX.Element {
           )}
         </ScrollArea>
       )}
-    </div>
+    </Page>
   )
 }

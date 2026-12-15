@@ -53,6 +53,9 @@ export function applyMigrations(database: Database.Database): void {
   add('ALTER TABLE people ADD COLUMN call_name TEXT')
   add('ALTER TABLE people ADD COLUMN name_prefix TEXT')
   add('ALTER TABLE people ADD COLUMN name_suffix TEXT')
+  // Patronymic (отчество, GEDCOM _PATR), kept apart from the given name.
+  // Additive + nullable → existing DBs gain it on the next launch.
+  add('ALTER TABLE people ADD COLUMN patronymic TEXT')
   // Stillborn + confidential flags. Additive + defaulted → safe.
   add('ALTER TABLE people ADD COLUMN stillborn INTEGER NOT NULL DEFAULT 0')
   add('ALTER TABLE people ADD COLUMN is_private INTEGER NOT NULL DEFAULT 0')

@@ -9,7 +9,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { SuggestInput } from '@/components/common/SuggestInput'
 import { PlaceInput } from '@/components/common/PlaceInput'
 import { DateInput } from '@/components/common/DateInput'
 import { useDatePlaceholder } from '@/hooks/useDateFormat'
@@ -208,10 +208,12 @@ export function RelativeDialog({
               (k, idx) => (
                 <div key={k} className="min-w-0 space-y-1">
                   <Label>{t(k === 'surname' ? 'person.surname' : 'person.givenName')}</Label>
-                  <Input
+                  <SuggestInput
+                    kind={k === 'surname' ? 'surname' : 'given'}
+                    lastWord={k !== 'surname'}
                     autoFocus={idx === 0}
                     value={k === 'surname' ? surname : given}
-                    onChange={(e) => (k === 'surname' ? setSurname : setGiven)(e.target.value)}
+                    onValueChange={(v) => (k === 'surname' ? setSurname : setGiven)(v)}
                   />
                 </div>
               )

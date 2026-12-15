@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CalendarClock, Check, ListChecks, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
-import { Input } from '@/components/ui/input'
+import { CalendarClock, Check, ListChecks, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Page, PageHeader, PageMeta, PageToolbar, SearchField } from '@/components/layout/Page'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { ConfirmDialog, toastUndo } from '@/components/common/ConfirmDialog'
@@ -98,32 +98,21 @@ export function TodosView(): JSX.Element {
   ]
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="space-y-2.5 border-b border-border/60 p-4">
-        <div className="flex items-center gap-2">
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
-            <ListChecks className="h-4 w-4 text-primary" />
-            {t('todos.title')}
-          </h2>
-          <span className="text-xs tabular-nums text-muted-foreground">
-            {t('todos.openCount', { count: openCount })}
-          </span>
-          <div className="flex-1" />
-          <div className="relative w-56">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder={t('common.search')}
-              className="h-9 pl-8"
-            />
-          </div>
-          <Button onClick={openNew} size="sm" className="gap-1.5">
+    <Page>
+      <PageHeader
+        view="todos"
+        subtitle={t('todos.subtitle')}
+        meta={<PageMeta>{t('todos.openCount', { count: openCount })}</PageMeta>}
+        actions={
+          <Button onClick={openNew} size="sm" className="h-9 gap-2">
             <Plus className="h-4 w-4" />
             {t('todos.new')}
           </Button>
-        </div>
-        <div className="flex items-center gap-1.5 text-xs">
+        }
+      />
+      <PageToolbar>
+        <SearchField value={q} onChange={setQ} />
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {FILTERS.map((f) => (
             <button
               key={f.key}
@@ -147,7 +136,7 @@ export function TodosView(): JSX.Element {
             </button>
           )}
         </div>
-      </div>
+      </PageToolbar>
 
       <ScrollArea className="flex-1">
         <div className="mx-auto max-w-3xl space-y-2.5 p-4">
@@ -291,6 +280,6 @@ export function TodosView(): JSX.Element {
           <p>{t('todos.deleteConfirm')}</p>
         </ConfirmDialog>
       )}
-    </div>
+    </Page>
   )
 }

@@ -44,6 +44,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import { SuggestInput } from '@/components/common/SuggestInput'
 import { DateInput } from '@/components/common/DateInput'
 import { useDateFormat, useDatePlaceholder } from '@/hooks/useDateFormat'
 import { Label } from '@/components/ui/label'
@@ -78,6 +79,7 @@ import { personQuality } from '@/lib/completeness'
 import { useQualitySettings } from '@/store/useQualitySettings'
 import { canSearchFamilySearch, familySearchPersonUrl, familySearchSearchUrl, isFamilySearchId } from '@/lib/familySearchSearch'
 import { PersonAliases, NameOriginLine } from '@/components/person/PersonAliases'
+import { PersonVoiceNotes } from '@/components/voice/PersonVoiceNotes'
 import { useAppStore } from '@/store/useAppStore'
 import { useBoardStore } from '@/components/board/useBoardStore'
 import { useAtlasSettings, type AtlasBasemap } from '@/store/useAtlasSettings'
@@ -292,6 +294,7 @@ export function ProfileView({ personId: personIdProp }: { personId?: string } = 
       christeningNote: next.christeningNote,
       burialNote: next.burialNote,
       callName: next.callName,
+      patronymic: next.patronymic,
       namePrefix: next.namePrefix,
       nameSuffix: next.nameSuffix,
       stillborn: next.stillborn,
@@ -799,10 +802,24 @@ export function ProfileView({ personId: personIdProp }: { personId?: string } = 
                             }}
                           />
                         ) : (
-                          <Input value={person[f]} onChange={(e) => patch(f, e.target.value)} onBlur={() => save()} />
+                          <SuggestInput kind="surname" value={person[f]} onValueChange={(v) => patch(f, v)} onBlur={() => save()} />
                         )}
                       </Field>
                     ))}
+                    {/* Patronymic (отчество): always offered in Russian, elsewhere once
+                        it has a value or the extra name fields are opened. */}
+                    {(i18n.language.startsWith('ru') || moreNames || !!person.patronymic?.trim()) && (
+                      <Field label={t('person.patronymic')}>
+                        <SuggestInput
+                          kind="patronymic"
+                          value={person.patronymic ?? ''}
+                          onValueChange={(v) => patch('patronymic', v)}
+                          onBlur={() => save()}
+                          placeholder={t('person.patronymicHint')}
+                          data-testid="person-patronymic"
+                        />
+                      </Field>
+                    )}
                     <Field label={t('person.sex')}>
                       <div className="flex gap-1.5">
                         {(
@@ -837,9 +854,10 @@ export function ProfileView({ personId: personIdProp }: { personId?: string } = 
                       </datalist>
                     </Field>
                     <Field label={t('person.callName')}>
-                      <Input
+                      <SuggestInput
+                        kind="given"
                         value={person.callName ?? ''}
-                        onChange={(e) => patch('callName', e.target.value)}
+                        onValueChange={(v) => patch('callName', v)}
                         onBlur={() => save()}
                         placeholder={t('person.callNameHint')}
                       />
@@ -1047,6 +1065,10 @@ export function ProfileView({ personId: personIdProp }: { personId?: string } = 
                       onSave={() => save()}
                     />
                   </Field>
+                </Card>
+
+                <Card>
+                  <PersonVoiceNotes personId={person.id} />
                 </Card>
 
                 <PersonQualityCard person={person} />

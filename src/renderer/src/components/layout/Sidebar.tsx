@@ -1,32 +1,17 @@
 import { useEffect, useState } from 'react'
 import {
   Accessibility,
-  ClipboardList,
-  Calendar,
   Code2,
-  Filter,
-  Frame,
   Heart,
   HelpCircle,
-  History,
-  Images,
-  LayoutDashboard,
-  ListChecks,
-  MapPin,
   MessageCircle,
-  Network,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
   Puzzle,
-  Route,
-  Search,
   Settings,
-  ShieldAlert,
   SlidersHorizontal,
-  Users,
-  HeartHandshake,
-  GitMerge
+  type LucideIcon
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -34,6 +19,7 @@ import { cn } from '@/lib/utils'
 import { useAppStore, type View } from '@/store/useAppStore'
 import { useSettings } from '@/store/useSettings'
 import { isDemo } from '@/lib/demo'
+import { NAV_VIEWS, VIEW_META } from '@/lib/viewMeta'
 import { localizedPluginText } from '@/lib/plugins'
 import { PluginIcon } from '@/components/plugins/PluginIcon'
 import type { InstalledPlugin } from '@shared/types'
@@ -101,25 +87,9 @@ function A11ySeg<T extends string>({
   )
 }
 
-const ITEMS: { view: View; icon: typeof Search; labelKey: string }[] = [
-  { view: 'board', icon: Search, labelKey: 'nav.board' },
-  { view: 'dashboard', icon: LayoutDashboard, labelKey: 'nav.dashboard' },
-  { view: 'tree', icon: Network, labelKey: 'nav.tree' },
-  { view: 'templates', icon: Frame, labelKey: 'nav.templates' },
-  { view: 'map', icon: MapPin, labelKey: 'nav.map' },
-  { view: 'people', icon: Users, labelKey: 'nav.people' },
-  { view: 'families', icon: HeartHandshake, labelKey: 'nav.families' },
-  { view: 'documents', icon: Images, labelKey: 'nav.documents' },
-  { view: 'issues', icon: ShieldAlert, labelKey: 'nav.issues' },
-  { view: 'query', icon: Filter, labelKey: 'nav.query' },
-  { view: 'kinship', icon: Route, labelKey: 'nav.kinship' },
-  { view: 'collapse', icon: GitMerge, labelKey: 'nav.collapse' },
-  { view: 'research', icon: ClipboardList, labelKey: 'nav.research' },
-  { view: 'todos', icon: ListChecks, labelKey: 'nav.todos' },
-  { view: 'calendar', icon: Calendar, labelKey: 'nav.calendar' },
-  // 'changelog' ("What's new") moved into Settings → a tab there, not a nav item.
-  { view: 'audit', icon: History, labelKey: 'nav.audit' }
-]
+// The main list comes from the shared page table, so the sidebar, the command
+// palette and every page header agree on each page's icon and name.
+const ITEMS = NAV_VIEWS.map((view) => ({ view, ...VIEW_META[view] }))
 
 export function Sidebar(): JSX.Element {
   const { t, i18n } = useTranslation()
@@ -231,7 +201,7 @@ export function Sidebar(): JSX.Element {
       node
     )
 
-  const navBtn = (v: View, Icon: typeof Search, labelKey: string, badge?: number): JSX.Element => {
+  const navBtn = (v: View, Icon: LucideIcon, labelKey: string, badge?: number): JSX.Element => {
     const active = view === v
     // The family tree is the app's centrepiece — tint it green so it stands out.
     const tree = v === 'tree'

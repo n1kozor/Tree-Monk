@@ -5,6 +5,7 @@ import { AppSettings, Aliases, Families, People } from './repo'
 import { norm, sameNameForDup } from '@shared/nameMatch'
 import { birthDateRelation } from './dupDate'
 import type { DuplicateCandidate, MergeResolution, MergeResult, Person } from '@shared/types'
+import { displayName, patronymicsDiffer } from '@shared/personName'
 
 /**
  * Duplicate-person detection + merge. Detection blocks by surname prefix to stay
@@ -17,7 +18,7 @@ const yearNum = (d: string | null): number | null => {
   const m = d?.match(/\b(\d{4})\b/)
   return m ? Number(m[1]) : null
 }
-const name = (p: Person): string => `${p.givenName} ${p.surname}`.trim() || '—'
+const name = (p: Person): string => displayName(p) || '—'
 const pairKey = (a: string, b: string): string => [a, b].sort().join('|')
 
 /**
@@ -78,6 +79,9 @@ export function scanDuplicates(): DuplicateCandidate[] {
     // group / accent-folded), not a loose edit-distance neighbour — so "Margit"
     // and "Mária" are NOT the same person.
     if (!sameNameForDup(a.givenName, a.surname, b.givenName, b.surname)) return null
+    // Two different recorded patronymics (Петрович ≠ Сергеевич) mean two
+    // different fathers, so the pair is never a duplicate.
+    if (patronymicsDiffer(a.patronymic, b.patronymic)) return null
 
     // A duplicate is decided by FOUR things only: the name, the birth date, a
     // shared parent and a shared spouse — nothing else (no birthplace, no GEDCOM/FS
@@ -211,6 +215,7 @@ function captureSnapshot(db: Database.Database, S: string, V: string): Row {
     godparents: grab('SELECT * FROM godparents WHERE person_id IN (?,?) OR godparent_id IN (?,?)', S, V, S, V),
     events: grab("SELECT * FROM events WHERE owner_type='person' AND owner_id IN (?,?)", S, V),
     researchLogs: grab('SELECT * FROM research_logs WHERE person_id IN (?,?)', S, V),
+    voiceNotes: grab('SELECT * FROM voice_notes WHERE person_id IN (?,?)', S, V),
     famousVerdicts: grab('SELECT * FROM famous_verdicts WHERE person_id IN (?,?)', S, V),
     boardNodes: grab('SELECT * FROM board_nodes WHERE ref_id IN (?,?)', S, V),
     defaultRoot: AppSettings.get('default_root_person_id')
@@ -264,6 +269,8 @@ export function mergePeople(survivorId: string, victimId: string, resolution: Me
       db.prepare('DELETE FROM godparents WHERE person_id=? OR godparent_id=? OR person_id=godparent_id').run(victimId, victimId)
       moved.events += db.prepare("UPDATE events SET owner_id=? WHERE owner_type='person' AND owner_id=?").run(survivorId, victimId).changes
       db.prepare('UPDATE research_logs SET person_id=? WHERE person_id=?').run(survivorId, victimId)
+      // Recordings follow the survivor (the victim row's delete would cascade them away).
+      db.prepare('UPDATE voice_notes SET person_id=? WHERE person_id=?').run(survivorId, victimId)
       db.prepare('UPDATE OR IGNORE famous_verdicts SET person_id=? WHERE person_id=?').run(survivorId, victimId)
       db.prepare('DELETE FROM famous_verdicts WHERE person_id=?').run(victimId)
       db.prepare('UPDATE board_nodes SET ref_id=? WHERE ref_id=?').run(survivorId, victimId)
@@ -336,6 +343,12 @@ export function undoMerge(snapshot: Row): void {
 
       db.prepare('DELETE FROM research_logs WHERE person_id IN (?,?)').run(S, V)
       for (const r of list('researchLogs')) insertRow(db, 'research_logs', r)
+
+      // Older merge snapshots carry no voice notes — leave the table alone then.
+      if (Array.isArray(snapshot.voiceNotes)) {
+        db.prepare('DELETE FROM voice_notes WHERE person_id IN (?,?)').run(S, V)
+        for (const r of list('voiceNotes')) insertRow(db, 'voice_notes', r)
+      }
 
       db.prepare('DELETE FROM famous_verdicts WHERE person_id IN (?,?)').run(S, V)
       for (const r of list('famousVerdicts')) insertRow(db, 'famous_verdicts', r)

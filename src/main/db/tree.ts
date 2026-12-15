@@ -2,6 +2,7 @@ import { Families, People, Places, type PlaceRow } from './repo'
 import { documentCountsByPerson } from './documentCounts'
 import type { Family, Person, TreeNodeDatum } from '@shared/types'
 import { canonicalCountryName, knownCountryAlias, lastPlacePart } from '@shared/placeNormalize'
+import { displayName as joinName, givenWithPatronymic } from '@shared/personName'
 
 export type TreeMode = 'ancestors' | 'descendants'
 
@@ -22,7 +23,7 @@ function lifespan(p: Person): string {
 }
 
 function displayName(p: Person): string {
-  return `${p.givenName} ${p.surname}`.trim() || '—'
+  return joinName(p) || '—'
 }
 
 function attributesFor(
@@ -125,7 +126,7 @@ export function buildTree(rootId?: string, mode: TreeMode = 'ancestors'): TreeNo
     }
     return {
       name: displayName(person),
-      given: person.givenName,
+      given: givenWithPatronymic(person.givenName, person.patronymic),
       surname: person.surname,
       personId: person.id,
       sex: person.sex,
@@ -157,7 +158,7 @@ export function buildTree(rootId?: string, mode: TreeMode = 'ancestors'): TreeNo
     }
     return {
       name: displayName(person),
-      given: person.givenName,
+      given: givenWithPatronymic(person.givenName, person.patronymic),
       surname: person.surname,
       personId: person.id,
       sex: person.sex,

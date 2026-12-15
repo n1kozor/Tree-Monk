@@ -1,58 +1,362 @@
-import { useEffect, useMemo, useState } from 'react'
-import { motion, type Transition } from 'framer-motion'
+import { useEffect, useState, type CSSProperties } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import { BRAND, BRAND_GRADIENT } from '@/lib/brand'
-import { PRODUCT_EDITION } from '@shared/product'
+import { cn } from '@/lib/utils'
+import { PRODUCT_BRAND, PRODUCT_EDITION } from '@shared/product'
 import { FsSolutionBadge } from '@/components/common/FsBrand'
+import { useSettings } from '@/store/useSettings'
+import './preloader.css'
 
 /**
- * The launch splash — calm, premium, and it opens.
+ * The launch splash: one tree, grown from a seed, roots to canopy.
  *
- * A soft cream backdrop with a barely-there teal glow. A refined sprout unfurls
- * and gently pulses (a short "waiting" beat), then leaf by leaf it opens into a
- * full crown that quietly breathes. The TreeMonk wordmark rises with a clip-
- * reveal, a tagline fades up, and a slim teal bar shimmers. Flat, gentle, on
- * brand. Shown until the first data refresh completes, then it fades + lifts.
+ * A seed settles on a hairline of soil. Roots reach down while the trunk
+ * rises; the trunk forks, and forks again, 1 → 2 → 4 → 8 → 16, the way a
+ * pedigree doubles with every generation back; and leaves open just behind
+ * each growing tip. Once the crown is full it sways, slowly, around the foot of
+ * the trunk. The wordmark rises underneath, then the edition and the tagline.
+ *
+ * The growth is done by ~3 s. App.tsx keeps the splash up for at least 5.5 s
+ * (and drops it after 20 s at the latest), so the grown tree stands for a
+ * moment before the splash fades out.
+ *
+ * Everything is SVG + CSS animation (preloader.css). The geometry below is
+ * computed once, when the module loads, from a few small tables.
  */
 
-const BASE_X = 60
-const BASE_Y = 60 // the stem tip — every leaf grows from here
-const BLOOM_AT = 1.55 // s: sprout waits & pulses, then the crown opens
+type Pt = readonly [number, number]
+type Cubic = readonly [Pt, Pt, Pt, Pt]
 
-type Leaf = {
-  fill: string
-  veinX: number
-  veinY: number
-  color: string
-  origin: string
-  delay: number
-  kind: 'sprout' | 'crown'
+/** The foot of the trunk, on the soil line: everything grows from here. */
+const FOOT: Pt = [100, 150]
+/** The emblem's viewBox: crown, soil and roots, with a little air. */
+const VIEW = { x: 0, y: 12, w: 200, h: 184 } as const
+/** Half the width of the soil hairline. */
+const SOIL_HALF = 58
+
+const toRad = (deg: number): number => (deg * Math.PI) / 180
+/** Unit vector for a compass angle: 0° up, 90° right, 180° down. */
+const heading = (deg: number): Pt => [Math.sin(toRad(deg)), -Math.cos(toRad(deg))]
+const unit = (x: number, y: number): Pt => {
+  const l = Math.hypot(x, y) || 1
+  return [x / l, y / l]
+}
+const r1 = (v: number): number => Math.round(v * 10) / 10
+const r2 = (v: number): number => Math.round(v * 100) / 100
+
+/** Deterministic noise in [-0.5, 0.5): irregular, yet the same tree every launch. */
+function noise(i: number, k: number): number {
+  const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453
+  return v - Math.floor(v) - 0.5
 }
 
-/** Build one symmetric, pointed leaf that grows from (BASE_X, BASE_Y) at a
- *  given angle (0 = straight up), plus its central vein endpoint. */
-function makeLeaf(angleDeg: number, len: number, w: number): { fill: string; veinX: number; veinY: number } {
-  const rad = (angleDeg * Math.PI) / 180
-  const dx = Math.sin(rad)
-  const dy = -Math.cos(rad) // leaf axis (up at 0°)
-  const px = Math.cos(rad)
-  const py = Math.sin(rad) // perpendicular
-  const n = (v: number): number => Math.round(v * 10) / 10
-  const at = (t: number, off: number): [number, number] => [
-    n(BASE_X + dx * len * t + px * off),
-    n(BASE_Y + dy * len * t + py * off)
-  ]
-  const tip = at(1, 0)
-  const c1 = at(0.28, w)
-  const c2 = at(0.8, w * 0.42)
-  const c3 = at(0.8, -w * 0.42)
-  const c4 = at(0.28, -w)
-  const vein = at(0.62, 0)
-  return {
-    fill: `M ${BASE_X} ${BASE_Y} C ${c1[0]} ${c1[1]} ${c2[0]} ${c2[1]} ${tip[0]} ${tip[1]} C ${c3[0]} ${c3[1]} ${c4[0]} ${c4[1]} ${BASE_X} ${BASE_Y} Z`,
-    veinX: vein[0],
-    veinY: vein[1]
+/** The draw easing (--tm-ease-grow in preloader.css). */
+const GROW_EASE = [0.37, 0, 0.18, 1] as const
+
+/** The share of a draw's duration after which its tip has covered `p` of the
+ *  path, under GROW_EASE: a leaf opens just as the growing tip passes it. */
+function timeToReach(p: number): number {
+  const [x1, y1, x2, y2] = GROW_EASE
+  const at = (a: number, b: number, s: number): number =>
+    3 * (1 - s) * (1 - s) * s * a + 3 * (1 - s) * s * s * b + s * s * s
+  let lo = 0
+  let hi = 1
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2
+    if (at(y1, y2, mid) < p) lo = mid
+    else hi = mid
   }
+  return at(x1, x2, (lo + hi) / 2)
+}
+
+/** A point on a cubic, and the compass angle of the curve there. */
+function pointOn(c: Cubic, t: number): { x: number; y: number; angle: number } {
+  const u = 1 - t
+  const w = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]
+  const dw = [-3 * u * u, 3 * u * u - 6 * u * t, 6 * u * t - 3 * t * t, 3 * t * t]
+  let x = 0
+  let y = 0
+  let dx = 0
+  let dy = 0
+  for (let k = 0; k < 4; k++) {
+    x += w[k] * c[k][0]
+    y += w[k] * c[k][1]
+    dx += dw[k] * c[k][0]
+    dy += dw[k] * c[k][1]
+  }
+  return { x, y, angle: (Math.atan2(dx, -dy) * 180) / Math.PI }
+}
+
+/** One stroke of the tree, drawn in over [delay, delay + dur] seconds. */
+interface Limb {
+  d: string
+  width: number
+  delay: number
+  dur: number
+  gen: number
+  /** Which side of its parent it leaves on (-1 left, 1 right): leaves alternate by it. */
+  side: number
+  curve: Cubic
+}
+
+/** A cubic from s to e, leaving along t0 and arriving along t1 (unit vectors). */
+function limb(s: Pt, e: Pt, t0: Pt, t1: Pt, rest: Omit<Limb, 'd' | 'curve'>): Limb {
+  const k = Math.hypot(e[0] - s[0], e[1] - s[1]) * 0.38
+  const c1: Pt = [s[0] + t0[0] * k, s[1] + t0[1] * k]
+  const c2: Pt = [e[0] - t1[0] * k, e[1] - t1[1] * k]
+  return {
+    ...rest,
+    delay: r2(rest.delay),
+    d: `M${r1(s[0])} ${r1(s[1])}C${r1(c1[0])} ${r1(c1[1])} ${r1(c2[0])} ${r1(c2[1])} ${r1(e[0])} ${r1(e[1])}`,
+    curve: [s, c1, c2, e]
+  }
+}
+
+/**
+ * The crown is laid out like a fan chart. The trunk forks four times — 1, 2,
+ * 4, 8, 16, the way a pedigree doubles with every generation back — and each
+ * generation ends on its own arc around the fork, every limb in the middle of
+ * the angle its descendants fan over. The sixteen twigs close the dome.
+ */
+const FORK: Pt = [100, 115]
+/** The angle the outermost twigs fan over, left to right. */
+const FAN = 156
+/** Per generation: distance of the limb ends from the fork, stroke width, draw time. */
+const RADII = [0, 24, 44, 61, 75]
+const WIDTHS = [5.2, 3.7, 2.5, 1.6, 1.05]
+const DURS = [0.66, 0.5, 0.46, 0.42, 0.38]
+/** How far a limb may stray from its place in the fan (share of its angle):
+ *  the main limbs keep the crown balanced, the twigs are free to wander. */
+const WANDER = [0, 0.06, 0.12, 0.2, 0.26]
+const GENERATIONS = 4
+
+function growCrown(): Limb[] {
+  const out: Limb[] = []
+  const up = heading(0)
+  // The trunk leans a hair to the left at both ends: a soft S, not a post.
+  const trunk = limb(FOOT, FORK, heading(-4), heading(-4), {
+    width: WIDTHS[0],
+    delay: 0.38,
+    dur: DURS[0],
+    gen: 0,
+    side: 0
+  })
+  out.push(trunk)
+
+  const fork = (parent: Limb, parentAngle: number, inDir: Pt, gen: number, n: number): void => {
+    const span = FAN / 2 ** gen
+    for (const side of [-1, 1]) {
+      const id = gen * 97 + n * 2 + (side > 0 ? 1 : 0)
+      const angle = parentAngle + (side * span) / 2 + noise(id, 7) * span * WANDER[gen]
+      const radius = RADII[gen] * (1 + noise(id, 8) * WANDER[gen] * 0.4)
+      const radial = heading(angle)
+      // A touch wider than tall at the sides, a touch taller at the crown.
+      const end: Pt = [FORK[0] + radial[0] * radius * 0.98, FORK[1] + radial[1] * radius * 1.05]
+      const start = parent.curve[3]
+      const chord = unit(end[0] - start[0], end[1] - start[1])
+      // Leave in the parent's direction, arrive pointing outward from the fork.
+      const t0 = unit(inDir[0] * 0.55 + chord[0] * 0.45, inDir[1] * 0.55 + chord[1] * 0.45)
+      const t1 = unit(chord[0] * 0.5 + radial[0] * 0.5, chord[1] * 0.5 + radial[1] * 0.5)
+      // Start once the parent's tip nears the fork (78 % of its draw ≈ 97 % of
+      // its length): the growth flows on without a gap. A little noise keeps
+      // the limbs from marching in step.
+      const delay = parent.delay + parent.dur * 0.78 + (noise(id, 9) + 0.5) * 0.06
+      const child = limb(start, end, t0, t1, { width: WIDTHS[gen], delay, dur: DURS[gen], gen, side })
+      out.push(child)
+      if (gen < GENERATIONS) fork(child, angle, t1, gen + 1, n * 2 + (side > 0 ? 1 : 0))
+    }
+  }
+  fork(trunk, 0, up, 1, 0)
+  return out
+}
+
+/**
+ * [parent row (-1 = the foot), chord°, length, start tilt°, end tilt°, width]
+ *
+ * The chord is the straight line from a root's start to its end; the tilts
+ * turn its tangents off that line at either end. 180° is straight down.
+ */
+type RootRow = readonly [number, number, number, number, number, number]
+
+/** Two deep roots that fork, two shallow ones, and a tap root. */
+const ROOT_ROWS: readonly RootRow[] = [
+  [-1, 212, 29, -12, 10, 2],
+  [-1, 148, 29, 12, -10, 2],
+  [-1, 252, 30, -6, 10, 1.3],
+  [-1, 108, 30, 6, -10, 1.3],
+  [-1, 181, 33, -3, 3, 1.2],
+  [0, 236, 17, -6, 8, 0.85],
+  [0, 196, 17, -4, 4, 0.8],
+  [1, 124, 17, 6, -8, 0.85],
+  [1, 164, 17, 4, -4, 0.8]
+]
+
+function growRoots(): Limb[] {
+  const out: Limb[] = []
+  ROOT_ROWS.forEach(([parentRow, chord, len, tilt0, tilt1, width], row) => {
+    const parent = parentRow < 0 ? undefined : out[parentRow]
+    const s = parent ? parent.curve[3] : FOOT
+    const c = heading(chord)
+    const end: Pt = [s[0] + c[0] * len, s[1] + c[1] * len]
+    const delay = parent ? parent.delay + parent.dur * 0.78 : 0.3 + (noise(row, 2) + 0.5) * 0.1
+    out.push(
+      limb(s, end, heading(chord + tilt0), heading(chord + tilt1), {
+        width,
+        delay,
+        dur: parent ? 0.5 : 0.7,
+        gen: parent ? 1 : 0,
+        side: 0
+      })
+    )
+  })
+  return out
+}
+
+const CROWN = growCrown()
+const ROOTS = growRoots()
+
+/** One leaf, 10 units long, its stalk at (0, 0), pointing up; and its midrib. */
+const LEAF_PATH = 'M0 0C2.6-1.6 3.4-5.6 0-10C-3.3-5.9-2.5-1.8 0 0Z'
+const VEIN_PATH = 'M0-.9Q.5-4.6.2-7.4'
+
+/** Leaves along a limb, by generation: [where along it, side, angle off it°, size].
+ *  Side 1 is the limb's outer side (the side it forked off to), -1 the inner
+ *  one, 0 its tip. The trunk and the two main limbs stay bare. */
+const LEAF_PLAN: Record<number, readonly (readonly [number, number, number, number])[]> = {
+  2: [[0.7, 1, 48, 1.2]],
+  3: [
+    [0.55, 1, 50, 1.15],
+    [0.85, -1, 44, 1.2]
+  ],
+  4: [
+    [0.45, -1, 50, 1.1],
+    [0.75, 1, 44, 1.2],
+    [1, 0, 0, 1.35]
+  ]
+}
+
+interface Leaf {
+  x: number
+  y: number
+  angle: number
+  size: number
+  tone: number
+  delay: number
+  /** The angle the leaf opens from, relative to where it settles. */
+  twist: number
+}
+
+function sprout(limbs: readonly Limb[]): Leaf[] {
+  const leaves: Leaf[] = []
+  for (const branch of limbs) {
+    const plan = LEAF_PLAN[branch.gen]
+    if (!plan) continue
+    for (const [t, side, spread, size] of plan) {
+      const n = leaves.length
+      const at = pointOn(branch.curve, t)
+      const turn = branch.side * side
+      // Light from above: the top of the crown palest, its underside darkest.
+      let tone = at.y < 52 ? 1 : at.y < 80 ? 2 : 3
+      const shade = noise(n, 4)
+      if (shade > 0.3) tone = Math.min(3, tone + 1)
+      else if (shade < -0.36) tone = Math.max(1, tone - 1)
+      leaves.push({
+        x: r1(at.x),
+        y: r1(at.y),
+        angle: r1(at.angle + turn * spread + noise(n, 3) * 14),
+        size: r2(size * (1 + noise(n, 5) * 0.14)),
+        tone,
+        // The tip leaf opens a touch before its twig is quite finished.
+        delay: r2(branch.delay + branch.dur * timeToReach(Math.min(t, 0.96)) + 0.03),
+        twist: turn === 0 ? (noise(n, 6) > 0 ? 16 : -16) : -turn * 22
+      })
+    }
+  }
+  // Darker leaves first, so the pale ones lie on top: depth without shading.
+  return leaves.sort((a, b) => b.tone - a.tone)
+}
+
+const LEAVES = sprout(CROWN)
+
+const VIEWBOX = `${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}`
+/** The sway pivots on the foot of the trunk. */
+const PIVOT = `${r1(((FOOT[0] - VIEW.x) / VIEW.w) * 100)}% ${r1(((FOOT[1] - VIEW.y) / VIEW.h) * 100)}%`
+
+const drawn = (delay: number, dur: number): CSSProperties => ({
+  animationDelay: `${delay}s`,
+  animationDuration: `${dur}s`
+})
+
+/** "TreeMonk" → "Tree" + "Monk": the wordmark's two tones split at the inner capital. */
+const BRAND_SPLIT = /^(.+?)([A-Z].*)$/.exec(PRODUCT_BRAND)
+/** "2027 Essentials" → the year joins the wordmark ("TreeMonk 2027"), the
+ *  edition sits under it. An edition of any other shape is shown whole. */
+const EDITION_SPLIT = /^(\d{4})\s+(.+)$/.exec(PRODUCT_EDITION)
+const YEAR = EDITION_SPLIT ? EDITION_SPLIT[1] : null
+const EDITION = EDITION_SPLIT ? EDITION_SPLIT[2] : PRODUCT_EDITION
+
+function Emblem(): JSX.Element {
+  return (
+    <div className="tm-emblem" style={{ aspectRatio: `${VIEW.w} / ${VIEW.h}` }} aria-hidden="true">
+      {/* Still layer: soil, seed and roots. */}
+      <svg className="tm-layer" viewBox={VIEWBOX}>
+        <defs>
+          <linearGradient
+            id="tm-soil-fade"
+            className="tm-soil-grad"
+            gradientUnits="userSpaceOnUse"
+            x1={FOOT[0] - SOIL_HALF}
+            y1={0}
+            x2={FOOT[0] + SOIL_HALF}
+            y2={0}
+          >
+            <stop offset="0" stopColor="currentColor" stopOpacity="0" />
+            <stop offset="0.32" stopColor="currentColor" />
+            <stop offset="0.68" stopColor="currentColor" />
+            <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {[-1, 1].map((side) => (
+          <path
+            key={side}
+            className="tm-draw tm-soil"
+            d={`M${FOOT[0]} ${FOOT[1]}H${FOOT[0] + side * SOIL_HALF}`}
+            pathLength={1}
+            style={drawn(0.16, 0.9)}
+          />
+        ))}
+        {/* One group, one opacity: where roots overlap at a fork they must not
+            add up to a darker knot. */}
+        <g className="tm-roots">
+          {ROOTS.map((l, i) => (
+            <path key={i} className="tm-draw tm-wood" d={l.d} pathLength={1} strokeWidth={l.width} style={drawn(l.delay, l.dur)} />
+          ))}
+        </g>
+        <circle className="tm-seed" cx={FOOT[0]} cy={FOOT[1]} r={2.2} />
+      </svg>
+
+      {/* Swaying layer: trunk, limbs and leaves. */}
+      <div className="tm-layer tm-sway" style={{ transformOrigin: PIVOT }}>
+        <svg className="tm-layer" viewBox={VIEWBOX}>
+          {CROWN.map((l, i) => (
+            <path key={i} className="tm-draw tm-wood" d={l.d} pathLength={1} strokeWidth={l.width} style={drawn(l.delay, l.dur)} />
+          ))}
+          {LEAVES.map((leaf, i) => (
+            <g key={i} transform={`translate(${leaf.x} ${leaf.y}) rotate(${leaf.angle}) scale(${leaf.size})`}>
+              <g
+                className="tm-leaf"
+                style={{ animationDelay: `${leaf.delay}s`, '--tm-twist': `${leaf.twist}deg` } as CSSProperties}
+              >
+                <path className={`tm-tone-${leaf.tone}`} d={LEAF_PATH} />
+                <path className="tm-vein" d={VEIN_PATH} />
+              </g>
+            </g>
+          ))}
+        </svg>
+      </div>
+    </div>
+  )
 }
 
 export function Preloader(): JSX.Element {
@@ -74,169 +378,75 @@ export function Preloader(): JSX.Element {
 
   const { t } = useTranslation()
 
-  const { sprout, crown } = useMemo(() => {
-    const T = BRAND.teal
-    const L = BRAND.tealLight
-    const D = BRAND.deep
-    // angle, length, width, colour, bloom-order (crown only)
-    const spec: [number, number, number, string, 'sprout' | 'crown', number][] = [
-      [-22, 40, 14, T, 'sprout', 0],
-      [22, 40, 14, D, 'sprout', 0],
-      [0, 45, 15, L, 'crown', 0],
-      [-42, 35, 13, L, 'crown', 1],
-      [42, 35, 13, T, 'crown', 1],
-      [-62, 28, 11, D, 'crown', 2],
-      [62, 28, 11, D, 'crown', 2],
-      [-82, 21, 10, T, 'crown', 3],
-      [82, 21, 10, L, 'crown', 3],
-      [-101, 16, 8, D, 'crown', 4],
-      [101, 16, 8, T, 'crown', 4]
-    ]
-    const leaves: Leaf[] = spec.map(([a, len, w, color, kind, order]) => {
-      const geo = makeLeaf(a, len, w)
-      return {
-        ...geo,
-        color,
-        origin: `${BASE_X}px ${BASE_Y}px`,
-        kind,
-        delay: kind === 'sprout' ? (a < 0 ? 0.5 : 0.62) : BLOOM_AT + order * 0.11
-      }
-    })
-    return { sprout: leaves.filter((l) => l.kind === 'sprout'), crown: leaves.filter((l) => l.kind === 'crown') }
-  }, [])
+  // Motion off — the OS "reduce motion" setting or the app's own Animations
+  // toggle — shows the grown tree at once. (MotionConfig in App.tsx follows the
+  // app toggle only, so the OS setting is checked here as well.)
+  const osReduce = useReducedMotion()
+  const animations = useSettings((s) => s.animations)
+  const still = osReduce === true || !animations
 
-  const grow: Transition = { type: 'spring', stiffness: 240, damping: 18 }
-  const renderLeaf = (l: Leaf, key: number): JSX.Element => (
-    <motion.g
-      key={key}
-      initial={{ scale: 0, opacity: 0 }}
-      animate={{ scale: 1, opacity: 1 }}
-      style={{ transformOrigin: l.origin }}
-      transition={{ ...grow, delay: l.delay }}
-    >
-      <path d={l.fill} fill={l.color} fillOpacity={0.96} />
-      <line x1={BASE_X} y1={BASE_Y} x2={l.veinX} y2={l.veinY} stroke="#ffffff" strokeOpacity={0.22} strokeWidth={1.4} strokeLinecap="round" />
-    </motion.g>
-  )
+  const brandVars = {
+    '--tm-teal': BRAND.teal,
+    '--tm-teal-light': BRAND.tealLight,
+    '--tm-deep': BRAND.deep,
+    '--tm-brand-ink': BRAND.ink
+  } as CSSProperties
 
   return (
     <motion.div
-      className="fixed inset-0 z-[200] flex flex-col items-center justify-center overflow-hidden"
-      style={{ background: 'linear-gradient(180deg, #fbfaf6 0%, #f2f7f4 100%)' }}
+      className="fixed inset-0 z-[200]"
       initial={{ opacity: 1 }}
-      exit={{ opacity: 0, y: -12 }}
+      exit={still ? { opacity: 0 } : { opacity: 0, y: -10 }}
       transition={{ duration: 0.7, ease: [0.4, 0, 0.2, 1] }}
     >
-      {/* Barely-there teal glow, slowly breathing. */}
-      <motion.div
-        className="pointer-events-none absolute inset-0"
-        style={{ background: 'radial-gradient(42vw 42vw at 50% 42%, rgba(22,194,173,0.10), transparent 70%)' }}
-        animate={{ opacity: [0.6, 1, 0.6], scale: [1, 1.06, 1] }}
-        transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
-      />
+      <div
+        className={cn('tm-splash absolute inset-0 flex flex-col items-center justify-center overflow-hidden', still && 'tm-still')}
+        style={brandVars}
+      >
+        <div className="relative flex flex-col items-center">
+          <Emblem />
 
-      <div className="relative flex flex-col items-center">
-        <svg width="150" height="150" viewBox="0 0 120 120" fill="none" className="mb-2">
-          {/* Stem */}
-          <motion.path
-            d="M60 112 L60 60"
-            stroke={BRAND.deep}
-            strokeWidth="4"
-            strokeLinecap="round"
-            initial={{ pathLength: 0, opacity: 0 }}
-            animate={{ pathLength: 1, opacity: 1 }}
-            transition={{ delay: 0.15, duration: 0.55, ease: 'easeOut' }}
-          />
+          {/* Wordmark: rises from behind its own edge. The year joins it. */}
+          <div className="tm-mark-clip mt-4">
+            <div className="tm-mark" style={{ animationDelay: '1.45s' }}>
+              {BRAND_SPLIT ? (
+                <>
+                  <span className="tm-mark-tree" style={{ backgroundImage: BRAND_GRADIENT }}>
+                    {BRAND_SPLIT[1]}
+                  </span>
+                  <span>{BRAND_SPLIT[2]}</span>
+                </>
+              ) : (
+                <span>{PRODUCT_BRAND}</span>
+              )}
+              {YEAR && (
+                <span className="tm-year" style={{ animationDelay: '1.85s' }}>
+                  {YEAR}
+                </span>
+              )}
+            </div>
+          </div>
 
-          {/* Whole crown — slow breathe + a whisper of sway once open. */}
-          <motion.g
-            initial={{ scale: 1, rotate: 0 }}
-            animate={{ scale: [1, 1.03, 1], rotate: [0, 1.2, 0, -1.2, 0] }}
-            transition={{
-              scale: { delay: BLOOM_AT + 0.4, duration: 4.5, repeat: Infinity, ease: 'easeInOut' },
-              rotate: { delay: BLOOM_AT + 0.4, duration: 9, repeat: Infinity, ease: 'easeInOut' }
-            }}
-            style={{ transformOrigin: `${BASE_X}px ${BASE_Y}px` }}
-          >
-            {/* Sprout leaves appear first, then pulse gently during the wait. */}
-            <motion.g
-              initial={{ scale: 1 }}
-              animate={{ scale: [1, 1.07, 1, 1.05, 1] }}
-              transition={{ delay: 0.72, duration: BLOOM_AT - 0.72, times: [0, 0.28, 0.5, 0.76, 1], ease: 'easeInOut' }}
-              style={{ transformOrigin: `${BASE_X}px ${BASE_Y}px` }}
-            >
-              {sprout.map(renderLeaf)}
-            </motion.g>
-            {crown.map((l, i) => renderLeaf(l, 100 + i))}
-          </motion.g>
-        </svg>
+          {/* Edition: quieter, under the wordmark, so the two builds are told
+              apart at a glance. */}
+          <div className="tm-edition" style={{ animationDelay: '2.1s' }}>
+            {EDITION}
+          </div>
 
-        {/* Wordmark — clip-reveal (rises from a mask). */}
-        <div className="overflow-hidden">
-          <motion.div
-            className="flex items-baseline text-[44px] font-extrabold leading-none tracking-tight"
-            initial={{ y: '110%' }}
-            animate={{ y: '0%' }}
-            transition={{ delay: 0.4, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <span style={{ background: BRAND_GRADIENT, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>
-              Tree
-            </span>
-            <span style={{ color: BRAND.ink }}>Monk</span>
-          </motion.div>
+          <p className="tm-tagline" style={{ animationDelay: '2.35s' }}>
+            {t('preloader.tagline')}
+          </p>
+
+          {/* The official FamilySearch Solutions Program logo. The artwork carries
+              its own wording, so no label is added; it sits below and smaller than
+              the TreeMonk wordmark, which stays dominant. Shown only when the build
+              actually has an AppKey — a keyless build must not display FS branding. */}
+          {fsOn && (
+            <div className="tm-badge" style={{ animationDelay: '2.6s' }}>
+              <FsSolutionBadge height={52} />
+            </div>
+          )}
         </div>
-
-        {/* Edition line. The wordmark stays the brand; the edition sits under it,
-            quieter, so the two builds are told apart at a glance. */}
-        <motion.div
-          className="mt-1 text-[15px] font-semibold tracking-[0.18em] text-[#0d7a6e]/70"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.9, duration: 0.6 }}
-        >
-          {PRODUCT_EDITION.toUpperCase()}
-        </motion.div>
-
-        {/* Tagline. */}
-        <motion.p
-          className="mt-2 text-[13px] font-medium tracking-wide text-[#6b7a75]"
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 1.0, duration: 0.6 }}
-        >
-          {t('preloader.tagline')}
-        </motion.p>
-
-        {/* Slim shimmer progress bar. */}
-        <motion.div
-          className="mt-7 h-[3px] w-44 overflow-hidden rounded-full"
-          style={{ background: 'rgba(22,194,173,0.15)' }}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1.15, duration: 0.4 }}
-        >
-          <motion.div
-            className="h-full w-1/2 rounded-full"
-            style={{ background: `linear-gradient(90deg, transparent, ${BRAND.teal}, transparent)` }}
-            animate={{ x: ['-120%', '340%'] }}
-            transition={{ delay: 1.25, duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
-          />
-        </motion.div>
-
-        {/* The official FamilySearch Solutions Program logo. The artwork carries
-            its own wording, so no label is added; it sits below and smaller than
-            the TreeMonk wordmark, which stays dominant. Shown only when the build
-            actually has an AppKey — a keyless build must not display FS branding. */}
-        {fsOn && (
-          <motion.div
-            className="mt-8"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 1.45, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <FsSolutionBadge height={52} />
-          </motion.div>
-        )}
       </div>
     </motion.div>
   )

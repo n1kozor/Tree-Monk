@@ -2,19 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isFsMode } from '@/lib/fsMode'
 import {
-  AlertTriangle,
   CornerDownLeft,
   Download,
-  FileText,
-  Filter,
-  HeartHandshake,
-  LayoutDashboard,
   type LucideIcon,
-  Map as MapIcon,
-  Network,
   Save,
   Search,
-  Settings,
   Upload,
   UserPlus,
   Users
@@ -26,6 +18,8 @@ import { aliasMap, personScore } from '@/lib/personSearch'
 import { importGedcomWithToast } from '@/lib/importGedcom'
 import { useAppStore, type View } from '@/store/useAppStore'
 import { PersonAvatar } from '@/components/common/PersonAvatar'
+import { NAV_VIEWS, VIEW_META } from '@/lib/viewMeta'
+import { requestSettingsSection } from '@/lib/settingsNav'
 
 interface CmdItem {
   id: string
@@ -118,23 +112,23 @@ export function CommandPalette(): JSX.Element | null {
     const q = query.trim()
     const out: CmdItem[] = []
 
-    const NAV: { view: View; label: string; icon: LucideIcon }[] = [
-      { view: 'board', label: t('nav.board'), icon: LayoutDashboard },
-      { view: 'dashboard', label: t('nav.dashboard'), icon: LayoutDashboard },
-      { view: 'tree', label: t('nav.tree'), icon: Network },
-      { view: 'templates', label: t('nav.templates'), icon: FileText },
-      { view: 'map', label: t('nav.map'), icon: MapIcon },
-      { view: 'people', label: t('nav.people'), icon: Users },
-      { view: 'families', label: t('nav.families'), icon: HeartHandshake },
-      { view: 'documents', label: t('nav.documents'), icon: FileText },
-      { view: 'issues', label: t('nav.issues'), icon: AlertTriangle },
-      { view: 'query', label: t('nav.query'), icon: Filter },
-      { view: 'settings', label: t('nav.settings'), icon: Settings }
-    ]
+    // Every page in the sidebar, plus Settings and What's new — with the same
+    // icon and name as the sidebar and the page's own header.
+    const NAV: { view: View; label: string; icon: LucideIcon }[] = ([...NAV_VIEWS, 'settings', 'changelog'] as View[]).map(
+      (view) => ({ view, label: t(VIEW_META[view].labelKey), icon: VIEW_META[view].icon })
+    )
     for (const n of NAV) {
       const label = t('cmd.goTo', { name: n.label })
       const s = fuzzy(q, `${n.label} ${label}`)
-      if (s) out.push({ id: `nav_${n.view}`, label, category: t('cmd.navigate'), icon: n.icon, score: s + 0.4, run: () => go(() => setView(n.view)) })
+      if (s) out.push({ id: `nav_${n.view}`, label, category: t('cmd.navigate'), icon: n.icon, score: s + 0.4, run: () =>
+            go(() => {
+              // "What's new" is a section of Settings, not a page of its own.
+              if (n.view === 'changelog') {
+                requestSettingsSection('news')
+                setView('settings')
+              } else setView(n.view)
+            })
+        })
     }
 
     const ACTIONS: { id: string; label: string; icon: LucideIcon; disabled?: boolean; hidden?: boolean; run: () => void }[] = [

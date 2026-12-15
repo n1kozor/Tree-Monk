@@ -9,7 +9,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { SuggestInput } from '@/components/common/SuggestInput'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 import { ExistingPersonPicker } from '@/components/common/ExistingPersonPicker'
@@ -122,10 +122,12 @@ export function TreePersonDialog({
                 (k, idx) => (
                   <div key={k} className="space-y-1">
                     <Label>{t(k === 'surname' ? 'person.surname' : 'person.givenName')}</Label>
-                    <Input
+                    <SuggestInput
+                      kind={k === 'surname' ? 'surname' : 'given'}
+                      lastWord={k !== 'surname'}
                       autoFocus={idx === 0}
                       value={k === 'surname' ? surname : given}
-                      onChange={(e) => (k === 'surname' ? setSurname : setGiven)(e.target.value)}
+                      onValueChange={(v) => (k === 'surname' ? setSurname : setGiven)(v)}
                     />
                   </div>
                 )

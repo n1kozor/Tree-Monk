@@ -2,6 +2,7 @@ import { writeFileSync } from 'fs'
 import { Attributes, Events, Families, Godparents, Occupations, People, Witnesses } from './db/repo'
 import type { Family, Person } from '@shared/types'
 import { resolveAppLanguage } from '@shared/languages'
+import { orderedDisplayName } from '@shared/personName'
 
 /**
  * Static-website export: ONE self-contained HTML file with a searchable person
@@ -379,10 +380,7 @@ function fmtDate(raw: string | null | undefined, l: Record<string, string>, lang
 }
 
 function fullName(p: Person, lang: Lang): string {
-  const name =
-    lang === 'hu'
-      ? `${p.surname} ${p.givenName}`.trim()
-      : `${p.givenName} ${p.surname}`.trim()
+  const name = orderedDisplayName(p, lang === 'hu')
   return [p.namePrefix, name, p.nameSuffix].filter(Boolean).join(' ') || '—'
 }
 

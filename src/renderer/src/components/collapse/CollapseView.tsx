@@ -10,9 +10,10 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { FileDown, GitMerge, Route } from 'lucide-react'
+import { FileDown, Route } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Page, PageHeader, PageToolbar } from '@/components/layout/Page'
 import { PersonAvatar } from '@/components/common/PersonAvatar'
 import { PersonSelect } from '@/components/kinship/RelationshipView'
 import { PanZoom } from '@/components/tree/PanZoom'
@@ -235,25 +236,22 @@ export function CollapseView(): JSX.Element {
   }
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden">
-      <header className="flex items-center gap-3 border-b border-border/40 px-6 py-4">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary">
-          <GitMerge className="h-5 w-5" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-lg font-semibold leading-tight">{t('collapse.title')}</h1>
-          <p className="truncate text-xs text-muted-foreground">{t('collapse.subtitle')}</p>
-        </div>
-        {result && result.collapsed.length > 0 && (
-          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => void exportPdf()}>
-            <FileDown className="h-4 w-4" />
-            PDF
-          </Button>
-        )}
-      </header>
+    <Page>
+      <PageHeader
+        view="collapse"
+        subtitle={t('collapse.subtitle')}
+        actions={
+          result && result.collapsed.length > 0 ? (
+            <Button size="sm" variant="outline" className="h-9 gap-2" onClick={() => void exportPdf()}>
+              <FileDown className="h-4 w-4" />
+              PDF
+            </Button>
+          ) : undefined
+        }
+      />
 
       {/* Toolbar: person picker + compact stats */}
-      <div className="glass-subtle relative z-20 flex flex-wrap items-center gap-2.5 border-b border-border/40 p-3">
+      <PageToolbar className="flex flex-wrap items-center gap-2.5 space-y-0">
         <div className="flex min-w-[260px] max-w-md flex-1 items-center gap-2">
           <Route className="h-4 w-4 shrink-0 text-muted-foreground" />
           <PersonSelect value={rootId} onChange={setRootId} placeholder={t('collapse.pickPerson')} />
@@ -274,7 +272,7 @@ export function CollapseView(): JSX.Element {
             </span>
           </div>
         )}
-      </div>
+      </PageToolbar>
 
       {!result && (
         <div className="flex flex-1 items-center justify-center p-8 text-center text-sm text-muted-foreground">
@@ -409,6 +407,6 @@ export function CollapseView(): JSX.Element {
           </main>
         </div>
       )}
-    </div>
+    </Page>
   )
 }

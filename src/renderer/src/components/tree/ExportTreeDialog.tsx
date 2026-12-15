@@ -23,6 +23,7 @@ import type {
 import { PRINT, wrapPoster, type ExportContent } from './export/svgKit'
 import { buildPedigreeTreeSvg } from './export/pedigree'
 import { buildFanTreeSvg } from './export/fan'
+import { Segmented } from '@/components/ui/segmented'
 
 type Mode = 'pedigree' | 'fan'
 type Format = 'pdf' | 'svg'
@@ -323,7 +324,7 @@ export function ExportTreeDialog({
         <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-1">
           {/* Mode */}
           <Field label={t('export.mode')}>
-            <Segmented
+            <Segmented tone="raised" className="flex-wrap"
               value={mode}
               onChange={(v) => setMode(v as Mode)}
               options={[
@@ -411,7 +412,7 @@ export function ExportTreeDialog({
 
           {/* Format */}
           <Field label={t('export.format')}>
-            <Segmented
+            <Segmented tone="raised" className="flex-wrap"
               value={format}
               onChange={(v) => setFormat(v as Format)}
               options={[
@@ -425,7 +426,7 @@ export function ExportTreeDialog({
           {format === 'pdf' && (
             <>
               <Field label={t('export.pdfLayout')}>
-                <Segmented
+                <Segmented tone="raised" className="flex-wrap"
                   value={pdfLayout}
                   onChange={(v) => setPdfLayout(v as PdfLayout)}
                   options={[
@@ -437,14 +438,14 @@ export function ExportTreeDialog({
               {pdfLayout === 'tiled' && (
                 <div className="grid grid-cols-2 gap-3">
                   <Field label={t('export.paper')}>
-                    <Segmented
+                    <Segmented tone="raised" className="flex-wrap"
                       value={paper}
                       onChange={(v) => setPaper(v as ExportPaper)}
                       options={PAPERS.map((p) => ({ value: p, label: p }))}
                     />
                   </Field>
                   <Field label={t('export.orientation')}>
-                    <Segmented
+                    <Segmented tone="raised" className="flex-wrap"
                       value={orientation}
                       onChange={(v) => setOrientation(v as 'portrait' | 'landscape')}
                       options={[
@@ -502,36 +503,6 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</span>
       {children}
     </label>
-  )
-}
-
-function Segmented({
-  value,
-  onChange,
-  options
-}: {
-  value: string
-  onChange: (v: string) => void
-  options: { value: string; label: string; icon?: React.ReactNode }[]
-}): JSX.Element {
-  return (
-    <div className="flex flex-wrap gap-1 rounded-xl border border-border/40 bg-secondary/40 p-1">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          onClick={() => onChange(o.value)}
-          className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
-            value === o.value
-              ? 'bg-primary/20 text-primary ring-1 ring-primary/20'
-              : 'text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          {o.icon}
-          {o.label}
-        </button>
-      ))}
-    </div>
   )
 }
 

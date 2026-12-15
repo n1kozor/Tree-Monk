@@ -23,6 +23,7 @@ import {
   Sources
 } from '../db/repo'
 import { getDb, resolveMediaPath } from '../db/connection'
+import { trashVoiceFiles } from '../voice'
 import { buildPedigree } from '../db/pedigree'
 import { buildAtlasPoints } from '../db/atlasData'
 import { exportGedcom } from '../gedcom/export'
@@ -402,7 +403,7 @@ const routes: Route[] = [
       let list = People.list()
       if (q)
         list = list.filter((p) =>
-          `${p.givenName} ${p.surname} ${p.surname} ${p.givenName}`.toLowerCase().includes(q)
+          `${p.givenName} ${p.patronymic ?? ''} ${p.surname} ${p.surname} ${p.givenName} ${p.patronymic ?? ''}`.toLowerCase().includes(q)
         )
       return { total: list.length, offset, items: list.slice(offset, offset + limit) }
     }
@@ -429,7 +430,9 @@ const routes: Route[] = [
     write: true,
     handler: (_r, [id]) => {
       if (!People.get(id)) throw new ApiError(404, 'Person not found')
-      People.remove(id)
+      const snap = People.remove(id)
+      // Their recordings go to the voice trash (emptied at the next start).
+      if (snap?.voiceNotes?.length) trashVoiceFiles(snap.voiceNotes)
       return { deleted: id }
     }
   },

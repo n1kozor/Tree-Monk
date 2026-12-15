@@ -2,6 +2,57 @@
 
 All notable changes to TreeMonk are documented here.
 
+## [2.0.0]
+
+### Added
+- Voice notes on people: record with a live level meter, pause and resume,
+  discard or save, then play, rename and delete. A recording stops and saves
+  itself after one hour; the audio lives in the data folder (so backups include
+  it) and moves to the surviving person when two people are merged.
+- Settings → Sound & voice notes: microphone permission, input device with a
+  level test and output device with a test sound.
+- Patronymic name field. It follows the given name wherever names appear, is
+  searchable, available in Query, handled by GEDCOM export/import (`_PATR`) and
+  CSV import, and different patronymics rule out a duplicate match.
+- Type-ahead suggestions from the open family tree for surnames, given names,
+  patronymics, places and occupations: accent- and case-insensitive, most
+  frequent first, with keyboard navigation.
+
+### Changed
+- The product is now called "TreeMonk 2027 Essentials" (version 2.0.0) in the
+  window title, About and copyright. The app's internal name and data folder
+  are unchanged, so existing family trees stay where they are.
+- New loading screen with a growing tree; it stays still when reduced motion
+  or the Animations setting is off.
+- Every page except the family tree, map, investigation board and profile uses
+  one layout: a header with the sidebar icon and name, a toolbar row, a single
+  search box and consistent segmented controls.
+- The command palette reaches every sidebar page, Settings and What's new.
+- Given-name chips can be edited in place; two words typed into one chip split
+  into two given names.
+
+### Fixed
+- FamilySearch mode is stored per family tree: a local tree next to a
+  FamilySearch tree no longer asks for an expired FamilySearch session, and
+  FamilySearch IDs (`_FSFTID`) in an imported GEDCOM file no longer switch the
+  tree to FamilySearch mode.
+- Fan chart and complete family tree SVG files no longer fail to open
+  ("xmlParseEntityRef") when the embedded font's licence contains `&` or `<`.
+- Complete family tree SVG export has no upper size limit; a page width that
+  is too narrow gets its own message about the 100 mm minimum.
+- Undoing a person's deletion restores all of their data, including voice
+  notes, call name, name prefix and suffix, FamilySearch ID, event notes and
+  the private, stillborn and verified flags.
+- Undoing an older History entry no longer clears columns added since.
+
+### Technical
+- New `people.patronymic` column and `voice_notes` table, created
+  automatically on existing databases.
+- New `voice:*` IPC channels (`window.api.voice`); person objects in the local
+  API include `patronymic` (read-only).
+- The content security policy allows `media-src blob: data:` for playback;
+  macOS builds carry the microphone usage description.
+
 ## [1.10.10]
 
 ### Added

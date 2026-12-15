@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useAppStore } from '@/store/useAppStore'
-import { isFsMode } from '@/lib/fsMode'
+import { useFsMode } from './useFsMode'
 import { isFamilySearchId } from '@/lib/familySearchSearch'
 
 const SWEEP_INTERVAL_MS = 90 * 1000 // full re-sweep every 90 seconds
@@ -13,9 +13,12 @@ const SWEEP_INTERVAL_MS = 90 * 1000 // full re-sweep every 90 seconds
  */
 export function useFsChangeWatcher(active: boolean): void {
   const running = useRef(false)
+  // Reactive: the mode is bound to the open tree a moment after start-up, so
+  // a one-off read at mount could miss an FS tree.
+  const fsMode = useFsMode()
 
   useEffect(() => {
-    if (!active || !isFsMode()) return
+    if (!active || !fsMode) return
     let cancelled = false
 
     const sweep = async (): Promise<void> => {
@@ -63,5 +66,5 @@ export function useFsChangeWatcher(active: boolean): void {
       cancelled = true
       clearInterval(timer)
     }
-  }, [active])
+  }, [active, fsMode])
 }

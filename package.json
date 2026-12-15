@@ -1,6 +1,6 @@
 {
   "name": "treemonk",
-  "version": "1.10.10",
+  "version": "2.0.0",
   "description": "TreeMonk - a local-first genealogy and historical research workbench",
   "type": "module",
   "main": "./out/main/index.js",
@@ -59,6 +59,7 @@
   },
   "devDependencies": {
     "@electron/rebuild": "^4.2.0",
+    "@fontsource/pixelify-sans": "^5.3.0",
     "@playwright/test": "^1.61.0",
     "@radix-ui/react-dialog": "^1.1.2",
     "@radix-ui/react-dropdown-menu": "^2.1.2",

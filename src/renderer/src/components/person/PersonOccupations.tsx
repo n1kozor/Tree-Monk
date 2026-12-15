@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Briefcase, GripVertical, Plus, X } from 'lucide-react'
-import { Input } from '@/components/ui/input'
+import { SuggestInput } from '@/components/common/SuggestInput'
 import { DateInput } from '@/components/common/DateInput'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -70,7 +70,7 @@ function OccupationEditDialog({
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-2">
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('person.occupation')} />
+          <SuggestInput kind="occupation" value={title} onValueChange={setTitle} placeholder={t('person.occupation')} />
           <div className="flex items-center gap-2">
             <DateInput value={from} onValueChange={setFrom} placeholder={t('person.fromOpt')} className="flex-1" />
             <DateInput value={to} onValueChange={setTo} placeholder={t('person.toOpt')} className="flex-1" />
@@ -205,9 +205,10 @@ export function PersonOccupations({ personId }: { personId: string }): JSX.Eleme
         </div>
       )}
       <div className="space-y-1.5">
-        <Input
+        <SuggestInput
+          kind="occupation"
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onValueChange={setTitle}
           placeholder={t('person.occupation')}
           className="h-8 w-full text-xs"
         />

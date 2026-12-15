@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, MapPin, Search } from 'lucide-react'
 import { Input } from '@/components/ui/input'
+import { SuggestList, useSuggestList } from '@/components/common/SuggestInput'
 import { cn } from '@/lib/utils'
 import type { GeoResult } from '@shared/types'
 
@@ -12,6 +13,9 @@ import type { GeoResult } from '@shared/types'
  * the suggestions then pop up and stay clickable even though the field lost
  * focus. Picking a suggestion stores the canonical name AND persists its
  * lat/lon into the gazetteer (for the map).
+ *
+ * While typing, the places ALREADY in the tree are suggested (local, no
+ * request) — so the same village is spelled the same way everywhere.
  */
 export function PlaceInput({
   value,
@@ -65,6 +69,21 @@ export function PlaceInput({
     setOpen(r.length > 0)
   }
 
+  // Places already used in the tree — picking one is final (it is known; the
+  // background geocoder takes care of its coordinates), so no lookup follows.
+  const local = useSuggestList({
+    kind: 'place',
+    query,
+    onPick: (name) => {
+      setQuery(name)
+      onChange(name)
+      dirtyRef.current = false
+      lastSearchedRef.current = name.trim()
+      setOpen(false)
+      onCommit?.()
+    }
+  })
+
   const pick = (r: GeoResult): void => {
     setQuery(r.name)
     onChange(r.name)
@@ -84,14 +103,19 @@ export function PlaceInput({
         placeholder={placeholder}
         title={t('geo.searchHint')}
         className={cn('pr-9', className)}
+        autoComplete="off"
         onChange={(e) => {
           setQuery(e.target.value)
           onChange(e.target.value)
           dirtyRef.current = true
+          setOpen(false)
+          local.show()
         }}
         onKeyDown={(e) => {
+          if (!open && local.onKeyDown(e)) return
           if (e.key === 'Enter') {
             e.preventDefault()
+            local.hide()
             void runSearch(query)
           } else if (e.key === 'Escape') {
             setOpen(false)
@@ -101,6 +125,7 @@ export function PlaceInput({
           if (results.length) setOpen(true)
         }}
         onBlur={() => {
+          local.hide()
           // Delay so a suggestion click registers first.
           setTimeout(() => {
             onCommit?.()
@@ -117,11 +142,15 @@ export function PlaceInput({
         aria-label={t('geo.searchBtn')}
         disabled={loading}
         onMouseDown={(e) => e.preventDefault()}
-        onClick={() => void runSearch(query)}
+        onClick={() => {
+          local.hide()
+          void runSearch(query)
+        }}
         className="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-primary"
       >
         {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
       </button>
+      {!open && <SuggestList list={local} />}
       {open && results.length > 0 && (
         <div className="glass-strong absolute z-50 mt-1 max-h-52 w-full overflow-y-auto rounded-2xl p-1">
           {results.map((r, i) => (

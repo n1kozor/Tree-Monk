@@ -1,5 +1,5 @@
 import type { Family, Person, TreeExportPiece } from '@shared/types'
-import { escapeXml, fitLabel, type MeasureText } from './familyTemplates'
+import { escapeXml, fitLabel, svgStyle, type MeasureText } from './familyTemplates'
 import { fullName, yearOf } from './utils'
 import type { WholeLayout } from './wholeTree'
 
@@ -72,7 +72,7 @@ export function wholeTreeSvg(layout: WholeLayout, people: Person[], families: Fa
       add(x, y, w, h, `<g data-union="${esc(family.id)}"><title>${esc(label)}</title><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="16" fill="#edf4ed" stroke="#91aaa0"/>` + text(label, x + 10, y + 8, w - 20, 28, 11, true, 2) + text(date, x + 10, y + 42, w - 20, 16, 10) + '</g>')
     }
   }
-  const defs = `<style>${options.fontCss}</style>`
+  const defs = svgStyle(options.fontCss)
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${layout.width}" height="${layout.height}" viewBox="0 0 ${layout.width} ${layout.height}"><defs>${defs}</defs><rect width="100%" height="100%" fill="white"/>${pieces.map(p => p.svg).join('')}</svg>`
   return { defs, pieces, svg, minNameSize }
 }

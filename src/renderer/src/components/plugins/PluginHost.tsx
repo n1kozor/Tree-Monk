@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RotateCw, ShieldCheck } from 'lucide-react'
 import { PluginIcon } from '@/components/plugins/PluginIcon'
+import { Button } from '@/components/ui/button'
+import { Page, PageHeader, PageMeta } from '@/components/layout/Page'
 import { useAppStore } from '@/store/useAppStore'
 import { useTheme } from '@/store/useTheme'
 import type { InstalledPlugin, PluginPanelInfo } from '@shared/types'
@@ -65,25 +67,31 @@ export function PluginHost(): JSX.Element {
   }, [plugin, active, i18n.language])
 
   return (
-    <div className="flex h-full flex-col" data-testid="plugin-host">
-      <div className="glass-subtle flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
-        {plugin ? <PluginIcon pluginId={plugin.id} icon={plugin.icon} className="h-4 w-4" /> : null}
-        <span className="truncate text-sm font-semibold">
-          {plugin ? `${plugin.name} — ${menuTitle}` : t('plugins.title')}
-        </span>
-        <span className="ml-auto flex items-center gap-1 text-[11px] text-muted-foreground">
-          <ShieldCheck className="h-3.5 w-3.5" />
-          {t('plugins.sandboxBadge')}
-        </span>
-        <button
-          type="button"
-          title={t('plugins.reload')}
-          onClick={() => setReloadNonce((n) => n + 1)}
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-        >
-          <RotateCw className="h-3.5 w-3.5" />
-        </button>
-      </div>
+    <Page data-testid="plugin-host">
+      <PageHeader
+        view="plugin"
+        iconNode={plugin ? <PluginIcon pluginId={plugin.id} icon={plugin.icon} className="h-[18px] w-[18px]" /> : undefined}
+        title={plugin ? plugin.name : t('plugins.title')}
+        subtitle={menuTitle || undefined}
+        meta={
+          <PageMeta className="flex items-center gap-1">
+            <ShieldCheck className="h-3 w-3" />
+            {t('plugins.sandboxBadge')}
+          </PageMeta>
+        }
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9 w-9 p-0"
+            title={t('plugins.reload')}
+            aria-label={t('plugins.reload')}
+            onClick={() => setReloadNonce((n) => n + 1)}
+          >
+            <RotateCw className="h-4 w-4" />
+          </Button>
+        }
+      />
       {src ? (
         <iframe
           key={`${src}|${reloadNonce}`}
@@ -97,6 +105,6 @@ export function PluginHost(): JSX.Element {
           {failed ? t('plugins.panelUnavailable') : '…'}
         </div>
       )}
-    </div>
+    </Page>
   )
 }

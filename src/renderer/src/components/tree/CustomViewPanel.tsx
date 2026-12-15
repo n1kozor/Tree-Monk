@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronUp, Palette, SlidersHorizontal, Wand2, X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
+import { SuggestInput } from '@/components/common/SuggestInput'
 import { cn } from '@/lib/utils'
 import type { ColorBy, ColoringLegendItem } from '@/lib/customColor'
 
@@ -111,10 +112,10 @@ export function CustomViewPanel({
             </div>
 
             <div className="grid grid-cols-2 gap-1.5">
-              <Input value={config.surname} onChange={(e) => set({ surname: e.target.value })} placeholder={t('person.surname')} className="h-8 text-xs" />
-              <Input value={config.given} onChange={(e) => set({ given: e.target.value })} placeholder={t('person.givenName')} className="h-8 text-xs" />
+              <SuggestInput kind="surname" value={config.surname} onValueChange={(v) => set({ surname: v })} placeholder={t('person.surname')} className="h-8 text-xs" />
+              <SuggestInput kind="given" lastWord value={config.given} onValueChange={(v) => set({ given: v })} placeholder={t('person.givenName')} className="h-8 text-xs" />
             </div>
-            <Input value={config.place} onChange={(e) => set({ place: e.target.value })} placeholder={t('tree.customPlace')} className="h-8 text-xs" />
+            <SuggestInput kind="place" value={config.place} onValueChange={(v) => set({ place: v })} placeholder={t('tree.customPlace')} className="h-8 text-xs" />
             <div className="grid grid-cols-2 gap-1.5">
               <Input type="number" value={config.from} onChange={(e) => set({ from: e.target.value })} placeholder={t('person.from')} className="h-8 text-xs" />
               <Input type="number" value={config.to} onChange={(e) => set({ to: e.target.value })} placeholder={t('person.to')} className="h-8 text-xs" />

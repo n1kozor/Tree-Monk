@@ -154,6 +154,16 @@ export const Channels = {
     update: 'todos:update',
     remove: 'todos:remove'
   },
+  voice: {
+    list: 'voice:list',
+    create: 'voice:create',
+    update: 'voice:update',
+    remove: 'voice:remove',
+    audio: 'voice:audio',
+    micAccess: 'voice:micAccess',
+    requestMic: 'voice:requestMic',
+    openMicSettings: 'voice:openMicSettings'
+  },
   aliases: {
     listForPerson: 'aliases:listForPerson',
     all: 'aliases:all',
@@ -486,6 +496,21 @@ export interface TreeMonkApi {
     create(input: TodoInput): Promise<Todo>
     update(id: string, input: TodoInput): Promise<Todo | null>
     remove(id: string): Promise<void>
+  }
+  /** Voice notes (recordings on a person). */
+  voice: {
+    list(personId: string): Promise<import('./types').VoiceNote[]>
+    create(input: import('./types').VoiceNoteCreate): Promise<import('./types').VoiceNote>
+    update(id: string, patch: import('./types').VoiceNotePatch): Promise<import('./types').VoiceNote | null>
+    remove(id: string): Promise<void>
+    /** The recording's bytes (null when the file is gone). */
+    audio(id: string): Promise<Uint8Array | null>
+    /** OS microphone permission (macOS / Windows; 'unknown' elsewhere). */
+    micAccess(): Promise<import('./types').MicAccess>
+    /** Shows the OS permission prompt where there is one (macOS). */
+    requestMic(): Promise<boolean>
+    /** Opens the OS microphone privacy settings; false where there are none. */
+    openMicSettings(): Promise<boolean>
   }
   aliases: {
     listForPerson(personId: string): Promise<Alias[]>

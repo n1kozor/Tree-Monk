@@ -8,7 +8,6 @@ import {
   HeartHandshake,
   LayoutGrid,
   MapPin,
-  Search,
   SlidersHorizontal,
   Table2,
   X,
@@ -16,6 +15,7 @@ import {
 } from 'lucide-react'
 import type { EventRecord } from '@shared/types'
 import { Input } from '@/components/ui/input'
+import { Page, PageHeader, PageMeta, PageToolbar, SearchField } from '@/components/layout/Page'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -45,6 +45,7 @@ import { FamilyTable } from './FamilyTable'
 import { FamilyTimeline } from './FamilyTimeline'
 import { FamilyInsights } from './FamilyInsights'
 import { FamilyDetail } from './FamilyDetail'
+import { Segmented } from '@/components/ui/segmented'
 
 type Mode = 'cards' | 'table' | 'timeline' | 'stats'
 type Kind = 'all' | 'married' | 'partner' | 'other'
@@ -77,34 +78,6 @@ function loadPrefs(): { mode: Mode; sort: FamilySort } {
 function marriageKey(r: FamilyRow): number | null {
   if (r.marriageDate) return dateSortKey(r.marriageDate)
   return r.startYear != null ? r.startYear * 10000 + 9999 : null
-}
-
-/** Segmented control in the PeopleView style. */
-function Segmented<T extends string>({
-  value,
-  options,
-  onChange
-}: {
-  value: T
-  options: [T, string][]
-  onChange: (v: T) => void
-}): JSX.Element {
-  return (
-    <div className="inline-flex rounded-lg border border-border bg-card p-0.5">
-      {options.map(([v, label]) => (
-        <button
-          key={v}
-          onClick={() => onChange(v)}
-          className={cn(
-            'rounded-md px-3 py-1 text-xs font-medium transition-colors',
-            value === v ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-          )}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  )
 }
 
 export function FamiliesView(): JSX.Element {
@@ -282,57 +255,34 @@ export function FamiliesView(): JSX.Element {
   const empty = families.length === 0
 
   return (
-    <div className="flex h-full flex-col" data-testid="families-view">
-      <div className="shrink-0 space-y-3 border-b border-border bg-background/60 px-4 py-3">
+    <Page data-testid="families-view">
+      <PageHeader
+        view="families"
+        subtitle={t('families.subtitle')}
+        meta={<PageMeta>{t('families.results', { count: rows.length })}</PageMeta>}
+      />
+      <PageToolbar>
         <div className="flex flex-wrap items-center gap-3">
-          <div className="relative w-full max-w-xs">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder={t('families.search')}
-              className="h-9 pl-9 pr-8"
-            />
-            {q && (
-              <button
-                onClick={() => setQ('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
+          <SearchField value={q} onChange={setQ} placeholder={t('families.search')} className="max-w-[16rem]" />
           <ScopePicker value={scope} onChange={setScope} />
-          <Badge variant="secondary" className="gap-1.5 font-normal tabular-nums">
-            <HeartHandshake className="h-3.5 w-3.5" />
-            {t('families.results', { count: rows.length })}
-          </Badge>
-          <div className="flex-1" />
-          <div className="inline-flex rounded-lg border border-border bg-card p-0.5" role="tablist">
-            {MODES.map(({ id, icon: Icon }) => (
-              <button
-                key={id}
-                role="tab"
-                aria-selected={mode === id}
-                data-testid={`families-mode-${id}`}
-                onClick={() => setPref({ mode: id })}
-                title={t(`families.view.${id}`)}
-                className={cn(
-                  'flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
-                  mode === id ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                <span className="hidden 2xl:inline">{t(`families.view.${id}`)}</span>
-              </button>
-            ))}
-          </div>
+          <Segmented
+            className="ml-auto"
+            value={mode}
+            onChange={(id) => setPref({ mode: id })}
+            options={MODES.map(({ id, icon: Icon }) => ({
+              value: id,
+              icon: <Icon className="h-3.5 w-3.5" />,
+              label: <span className="hidden 2xl:inline">{t(`families.view.${id}`)}</span>,
+              title: t(`families.view.${id}`),
+              testId: `families-mode-${id}`
+            }))}
+          />
           {mode !== 'stats' && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="h-9 gap-1.5">
+                <Button variant="outline" size="sm" className="h-9 gap-1.5" title={t(`families.sort.${sort}`)}>
                   <ArrowDownUp className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">{t(`families.sort.${sort}`)}</span>
+                  <span className="hidden max-w-[10rem] truncate sm:inline">{t(`families.sort.${sort}`)}</span>
                   <ChevronDown className="h-3.5 w-3.5 opacity-60" />
                 </Button>
               </DropdownMenuTrigger>
@@ -358,19 +308,19 @@ export function FamiliesView(): JSX.Element {
             value={kind}
             onChange={setKind}
             options={[
-              ['all', t('families.kind.all')],
-              ['married', t('relationship.married')],
-              ['partner', t('relationship.partner')],
-              ['other', t('families.kind.other')]
+              { value: 'all', label: t('families.kind.all') },
+              { value: 'married', label: t('relationship.married') },
+              { value: 'partner', label: t('relationship.partner') },
+              { value: 'other', label: t('families.kind.other') }
             ]}
           />
           <Segmented<Kids>
             value={kids}
             onChange={setKids}
             options={[
-              ['all', t('families.kids.all')],
-              ['with', t('families.kids.with')],
-              ['without', t('families.kids.without')]
+              { value: 'all', label: t('families.kids.all') },
+              { value: 'with', label: t('families.kids.with') },
+              { value: 'without', label: t('families.kids.without') }
             ]}
           />
           <div className="flex items-center gap-1 rounded-lg border border-border bg-card px-2 py-0.5">
@@ -435,7 +385,7 @@ export function FamiliesView(): JSX.Element {
             </Button>
           )}
         </div>
-      </div>
+      </PageToolbar>
 
       <div className="relative flex min-h-0 flex-1">
         <div className="min-w-0 flex-1">
@@ -501,6 +451,6 @@ export function FamiliesView(): JSX.Element {
           />
         )}
       </div>
-    </div>
+    </Page>
   )
 }

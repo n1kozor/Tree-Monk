@@ -1,7 +1,7 @@
 import { memo, useEffect, useState } from 'react'
 import { type NodeProps } from '@xyflow/react'
 import { motion } from 'framer-motion'
-import { Briefcase, MapPin, Search, User } from 'lucide-react'
+import { Briefcase, Search, User } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useBoardStore, type BoardNodeData } from '../useBoardStore'
 import { useAppStore } from '@/store/useAppStore'

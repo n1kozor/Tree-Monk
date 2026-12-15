@@ -7,6 +7,7 @@ import {
   type FanSweep
 } from '@/store/usePedigreeSettings'
 import { CHART_FONTS, chartFontFamily, ensureChartFont, type FontCategory } from '@/lib/chartFonts'
+import { Segmented } from '@/components/ui/segmented'
 
 const SWEEPS: FanSweep[] = [360, 270, 180]
 const COLOR_MODES: FanColorMode[] = ['sex', 'generation', 'country', 'mono']
@@ -44,7 +45,7 @@ export function FanOptions(): JSX.Element {
           <div className="glass-strong absolute left-0 top-10 z-50 w-72 space-y-3 rounded-2xl p-3 text-card-foreground">
             {/* Sweep */}
             <Field label={t('tree.fanSweep')}>
-              <Segmented
+              <Segmented tone="raised" size="sm" fill
                 options={SWEEPS.map((s) => ({ value: s, label: `${s}°` }))}
                 value={ped.fanSweep}
                 onChange={(v) => ped.set({ fanSweep: v })}
@@ -53,7 +54,7 @@ export function FanOptions(): JSX.Element {
 
             {/* Colour mode */}
             <Field label={t('tree.fanColors')}>
-              <Segmented
+              <Segmented tone="raised" size="sm" fill
                 options={COLOR_MODES.map((m) => ({ value: m, label: t(`tree.fanColor_${m}`) }))}
                 value={ped.fanColorMode}
                 onChange={(v) => ped.set({ fanColorMode: v })}
@@ -126,30 +127,3 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   )
 }
 
-function Segmented<T extends string | number>({
-  options,
-  value,
-  onChange
-}: {
-  options: { value: T; label: string }[]
-  value: T
-  onChange: (v: T) => void
-}): JSX.Element {
-  return (
-    <div className="flex gap-1 rounded-xl bg-muted/50 p-0.5">
-      {options.map((o) => (
-        <button
-          key={String(o.value)}
-          onClick={() => onChange(o.value)}
-          className={`min-w-0 flex-1 rounded-lg px-1 py-1 text-[11px] font-medium transition-colors ${
-            value === o.value
-              ? 'bg-card text-foreground shadow-[inset_0_1px_0_hsl(var(--glass-highlight)/0.4)] ring-1 ring-primary/20'
-              : 'text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  )
-}

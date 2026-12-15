@@ -57,6 +57,8 @@ function fieldValue(p: Person, field: QueryRule['field']): string | number | nul
   switch (field) {
     case 'givenName':
       return p.givenName
+    case 'patronymic':
+      return p.patronymic ?? null
     case 'surname':
       return p.surname
     case 'sex':

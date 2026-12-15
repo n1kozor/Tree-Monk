@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ensureFsSession } from '@/lib/fsSession'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { AlertTriangle, Globe2, Landmark, ArrowDownToLine, BadgeCheck, Camera, ChevronDown, ChevronRight, Copy, ExternalLink, Loader2, MapPin, Maximize2, Network, Printer, RefreshCw, Route, Search, Trash2, TreeDeciduous, X } from 'lucide-react'
+import { AlertTriangle, Globe2, Landmark, ArrowDownToLine, BadgeCheck, Camera, ChevronDown, ChevronRight, Copy, ExternalLink, MapPin, Maximize2, Network, Printer, RefreshCw, Route, Search, Trash2, TreeDeciduous, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -18,6 +18,7 @@ import { PersonSheetDialog, FamilySheetDialog } from '@/components/print/PrintSh
 import { FsIdDialog } from './FsIdDialog'
 import { NotesEditor } from '@/components/common/NotesEditor'
 import { Input } from '@/components/ui/input'
+import { SuggestInput } from '@/components/common/SuggestInput'
 import { DateInput } from '@/components/common/DateInput'
 import { useDatePlaceholder } from '@/hooks/useDateFormat'
 import { PlaceInput } from '@/components/common/PlaceInput'
@@ -49,7 +50,9 @@ import { personQuality } from '@/lib/completeness'
 import { useQualitySettings } from '@/store/useQualitySettings'
 import { PersonResearch } from './PersonResearch'
 import { PersonTodos } from './PersonTodos'
+import { PersonVoiceNotes } from '@/components/voice/PersonVoiceNotes'
 import type { CitationDetail, Person, PersonInput, SanityIssue, Sex } from '@shared/types'
+import { displayName } from '@shared/personName'
 
 export function PersonPanel(): JSX.Element | null {
   const { t, i18n } = useTranslation()
@@ -187,6 +190,7 @@ export function PersonPanel(): JSX.Element | null {
       christeningNote: next.christeningNote,
       burialNote: next.burialNote,
       callName: next.callName,
+      patronymic: next.patronymic,
       namePrefix: next.namePrefix,
       nameSuffix: next.nameSuffix,
       stillborn: next.stillborn,
@@ -599,14 +603,26 @@ export function PersonPanel(): JSX.Element | null {
                       }}
                     />
                   ) : (
-                    <Input value={person[f]} onChange={(e) => patch(f, e.target.value)} onBlur={() => save()} />
+                    <SuggestInput kind="surname" value={person[f]} onValueChange={(v) => patch(f, v)} onBlur={() => save()} />
                   )}
                 </Field>
               ))}
+              {(i18n.language.startsWith('ru') || moreNames || !!person.patronymic?.trim()) && (
+                <Field label={t('person.patronymic')}>
+                  <SuggestInput
+                    kind="patronymic"
+                    value={person.patronymic ?? ''}
+                    onValueChange={(v) => patch('patronymic', v)}
+                    onBlur={() => save()}
+                    placeholder={t('person.patronymicHint')}
+                  />
+                </Field>
+              )}
               <Field label={t('person.callName')}>
-                <Input
+                <SuggestInput
+                  kind="given"
                   value={person.callName ?? ''}
-                  onChange={(e) => patch('callName', e.target.value)}
+                  onValueChange={(v) => patch('callName', v)}
                   onBlur={() => save()}
                 />
               </Field>
@@ -857,6 +873,7 @@ export function PersonPanel(): JSX.Element | null {
                 onSave={() => save()}
               />
             </Field>
+            <PersonVoiceNotes personId={person.id} />
             <Separator />
 
             <PersonAliases personId={person.id} />
@@ -937,7 +954,7 @@ export function PersonPanel(): JSX.Element | null {
         <FsExpandDialog
           open={fsExpandOpen}
           onOpenChange={setFsExpandOpen}
-          personName={`${person.givenName ?? ''} ${person.surname ?? ''}`.trim()}
+          personName={displayName(person)}
           fid={person.fsId!}
         />
       )}

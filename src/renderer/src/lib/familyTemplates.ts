@@ -95,6 +95,17 @@ export function templateBoxes(_id: 'oak'): LabelBox[] {
 }
 
 export const escapeXml = (text: string): string => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!)
+
+/**
+ * A <style> element for an SVG that must also stand alone as an .svg (XML)
+ * file. The embedded font CSS carries the font licences, whose '&' and '<' are
+ * markup in XML — a saved .svg then failed to open ("xmlParseEntityRef: no
+ * name"). CDATA keeps the text literal both in XML and in inline SVG inside
+ * HTML (the PDF/PNG path), where the HTML parser honours CDATA in SVG.
+ */
+export function svgStyle(css: string | undefined): string {
+  return css ? `<style><![CDATA[${css.replace(/]]>/g, ']]]]><![CDATA[>')}]]></style>` : ''
+}
 const FONT = 'Georgia, "Times New Roman", serif'
 const LINE_HEIGHT = 1.25
 export type MeasureText = (text: string, size: number, bold: boolean) => number
@@ -577,7 +588,7 @@ export function renderTemplateSvg(options: TemplateRenderOptions, measure: Measu
     if (hasCount) footer += textPanel(options.subtitle, width / 2, footerCy + (hasStyle ? 22 : 0), footerWidth, 43, hasStyle ? 25 : 34, false, 'footer-subtitle')
   }
   return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeXml(options.title)}" style="font-family:${escapeXml(font)};display:block;width:100%;height:100%"><defs><style>${options.fontCss ?? ''}</style>${definitions}</defs><image href="${escapeXml(background)}" width="${width}" height="${height}"/>${geometry}${heading}${labels}${footer}</svg>`,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeXml(options.title)}" style="font-family:${escapeXml(font)};display:block;width:100%;height:100%"><defs>${svgStyle(options.fontCss)}${definitions}</defs><image href="${escapeXml(background)}" width="${width}" height="${height}"/>${geometry}${heading}${labels}${footer}</svg>`,
     smallText
   }
 }

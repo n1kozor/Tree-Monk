@@ -8,13 +8,12 @@ import {
   Image as ImageIcon,
   LayoutGrid,
   Link2,
-  Search,
   Upload,
   Users,
   X
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Page, PageHeader, PageMeta, PageToolbar, SearchField } from '@/components/layout/Page'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { ConfirmDialog, toastUndo } from '@/components/common/ConfirmDialog'
 import { useAppStore } from '@/store/useAppStore'
@@ -183,28 +182,21 @@ export function DocumentsView(): JSX.Element {
   )
 
   return (
-    <div className="flex h-full flex-col">
-      {/* ---- Toolbar ---- */}
-      <div className="glass-subtle space-y-2.5 border-b border-border/40 p-4">
-        <div className="flex items-center gap-2">
-          <div className="relative max-w-sm flex-1">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder={t('documents.search')}
-              className="pl-8"
-            />
-          </div>
-          <span className="text-xs tabular-nums text-muted-foreground">
-            {t('documents.results', { count: filtered.length })}
-          </span>
-          <div className="flex-1" />
-          <Button size="sm" className="gap-2" onClick={onImport}>
+    <Page>
+      <PageHeader
+        view="documents"
+        subtitle={t('documents.subtitle')}
+        meta={<PageMeta>{t('documents.results', { count: filtered.length })}</PageMeta>}
+        actions={
+          <Button size="sm" className="h-9 gap-2" onClick={onImport}>
             <Upload className="h-4 w-4" />
             {t('documents.import')}
           </Button>
-        </div>
+        }
+      />
+      {/* ---- Toolbar ---- */}
+      <PageToolbar>
+        <SearchField value={q} onChange={setQ} placeholder={t('documents.search')} />
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Type chips */}
@@ -257,7 +249,7 @@ export function DocumentsView(): JSX.Element {
             </Button>
           )}
         </div>
-      </div>
+      </PageToolbar>
 
       {/* ---- Results ---- */}
       {documents.length === 0 ? (
@@ -274,7 +266,7 @@ export function DocumentsView(): JSX.Element {
         </div>
       ) : (
         <ScrollArea className="min-h-0 flex-1">
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3 p-4">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3 px-6 py-4">
             {shown.map((d) => (
               <DocumentThumb
                 key={d.id}
@@ -354,6 +346,6 @@ export function DocumentsView(): JSX.Element {
           }}
         />
       )}
-    </div>
+    </Page>
   )
 }

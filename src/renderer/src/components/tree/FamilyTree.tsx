@@ -35,6 +35,7 @@ import { PedigreeSettingsPanel } from './PedigreeSettingsPanel'
 import { CustomViewPanel, EMPTY_CUSTOM, type CustomConfig } from './CustomViewPanel'
 import { buildColoring } from '@/lib/customColor'
 import type { PedigreeCouple, Sex, TreeNodeDatum } from '@shared/types'
+import { displayName } from '@shared/personName'
 
 /** A pending "quick add" awaiting the name modal. */
 type AddReq =
@@ -157,7 +158,7 @@ export function FamilyTree(): JSX.Element {
     const nameOf = (id: string | null): string => {
       if (!id) return '—'
       const p = people.find((x) => x.id === id)
-      return p ? `${p.givenName ?? ''} ${p.surname ?? ''}`.trim() || '—' : '—'
+      return p ? displayName(p) || '—' : '—'
     }
     window.api.tree
       .kinship()

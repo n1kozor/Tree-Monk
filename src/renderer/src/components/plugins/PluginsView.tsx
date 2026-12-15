@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ExternalLink, Puzzle, ShieldCheck, Trash2, Upload } from 'lucide-react'
+import { ExternalLink, ShieldCheck, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { Page, PageHeader } from '@/components/layout/Page'
 import { useAppStore } from '@/store/useAppStore'
 import { localizedPluginText } from '@/lib/plugins'
 import { PluginIcon } from '@/components/plugins/PluginIcon'
@@ -67,88 +68,86 @@ export function PluginsView(): JSX.Element {
   }
 
   return (
-    <div className="h-full overflow-y-auto" data-testid="plugins-view">
-      <div className="mx-auto max-w-3xl px-6 py-8">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="grid h-11 w-11 place-items-center rounded-2xl border border-border bg-card">
-            <Puzzle className="h-5 w-5 text-primary" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-xl font-bold leading-tight">{t('plugins.title')}</h1>
-            <p className="text-sm text-muted-foreground">{t('plugins.manageDesc')}</p>
-          </div>
-          <Button onClick={() => setPluginInstallOpen(true)} className="gap-2" data-testid="plugins-view-install">
+    <Page data-testid="plugins-view">
+      <PageHeader
+        view="plugins"
+        subtitle={t('plugins.manageDesc')}
+        actions={
+          <Button size="sm" onClick={() => setPluginInstallOpen(true)} className="h-9 gap-2" data-testid="plugins-view-install">
             <Upload className="h-4 w-4" />
             {t('plugins.menuAdd')}
           </Button>
-        </div>
-
-        <p className="mb-4 flex items-start gap-2 text-xs text-muted-foreground">
-          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-          {t('plugins.securityNote')}
-        </p>
-
-        {plugins.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground">
-            {t('plugins.none')}
+        }
+      />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-3xl px-6 py-6">
+          <p className="mb-4 flex items-start gap-2 text-xs text-muted-foreground">
+            <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            {t('plugins.securityNote')}
           </p>
-        ) : (
-          <div className="space-y-3">
-            {plugins.map((p) => (
-              <div key={p.id} className="rounded-2xl border border-border bg-card p-4" data-testid={`plugin-card-${p.id}`}>
-                <div className="flex items-center gap-3">
-                  <PluginIcon pluginId={p.id} icon={p.icon} className="h-6 w-6 text-foreground" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">
-                      {p.name}
-                      <span className="ml-2 text-xs font-normal text-muted-foreground">
-                        v{p.version}
-                        {p.author ? ` · ${p.author}` : ''}
-                      </span>
-                    </p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {localizedPluginText(p.description, i18n.language)}
-                    </p>
+
+          {plugins.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground">
+              {t('plugins.none')}
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {plugins.map((p) => (
+                <div key={p.id} className="rounded-2xl border border-border bg-card p-4" data-testid={`plugin-card-${p.id}`}>
+                  <div className="flex items-center gap-3">
+                    <PluginIcon pluginId={p.id} icon={p.icon} className="h-6 w-6 text-foreground" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">
+                        {p.name}
+                        <span className="ml-2 text-xs font-normal text-muted-foreground">
+                          v{p.version}
+                          {p.author ? ` · ${p.author}` : ''}
+                        </span>
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {localizedPluginText(p.description, i18n.language)}
+                      </p>
+                    </div>
+                    <Toggle on={p.enabled} onChange={(v) => void toggle(p, v)} />
+                    <button
+                      onClick={() => void remove(p)}
+                      title={t('plugins.remove')}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-destructive transition-colors hover:bg-destructive/15"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
-                  <Toggle on={p.enabled} onChange={(v) => void toggle(p, v)} />
-                  <button
-                    onClick={() => void remove(p)}
-                    title={t('plugins.remove')}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-destructive transition-colors hover:bg-destructive/15"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                  {p.permissions.map((s) => (
-                    <span key={s} className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold', SCOPE_TONE[s])}>
-                      {t(`plugins.scope.${s}`)}
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                    {p.permissions.map((s) => (
+                      <span key={s} className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold', SCOPE_TONE[s])}>
+                        {t(`plugins.scope.${s}`)}
+                      </span>
+                    ))}
+                    {p.permissions.length === 0 && (
+                      <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                        {t('plugins.scope.none')}
+                      </span>
+                    )}
+                    <span className="ml-auto flex flex-wrap gap-1">
+                      {p.enabled &&
+                        p.menu.map((m) => (
+                          <button
+                            key={m.id}
+                            onClick={() => openPlugin(p.id, m.id)}
+                            className="flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[11px] text-foreground transition-colors hover:bg-accent"
+                          >
+                            {localizedPluginText(m.title, i18n.language)}
+                            <ExternalLink className="h-3 w-3" />
+                          </button>
+                        ))}
                     </span>
-                  ))}
-                  {p.permissions.length === 0 && (
-                    <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                      {t('plugins.scope.none')}
-                    </span>
-                  )}
-                  <span className="ml-auto flex flex-wrap gap-1">
-                    {p.enabled &&
-                      p.menu.map((m) => (
-                        <button
-                          key={m.id}
-                          onClick={() => openPlugin(p.id, m.id)}
-                          className="flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[11px] text-foreground transition-colors hover:bg-accent"
-                        >
-                          {localizedPluginText(m.title, i18n.language)}
-                          <ExternalLink className="h-3 w-3" />
-                        </button>
-                      ))}
-                  </span>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </Page>
   )
 }

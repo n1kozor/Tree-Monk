@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowRight, ChevronDown, ChevronRight, FileDown, Heart, Loader2, Network, Route, Search, Users, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Page, PageHeader, PageMeta, PageToolbar } from '@/components/layout/Page'
 import { Input } from '@/components/ui/input'
 import { PersonAvatar } from '@/components/common/PersonAvatar'
 import { useAppStore } from '@/store/useAppStore'
@@ -10,7 +11,7 @@ import { cn, fullName } from '@/lib/utils'
 import { PanZoom } from '@/components/tree/PanZoom'
 import { relationTerm } from '@/lib/kinship'
 import { computeBloodConnections, type BloodConnection, type BloodResult } from '@/lib/bloodConnections'
-import type { Person, RelationKind, RelationshipPath } from '@shared/types'
+import type { Person, RelationshipPath } from '@shared/types'
 
 const PICK_CAP = 50
 const yr = (d: string | null): string => d?.match(/\b(\d{4})\b/)?.[1] ?? ''
@@ -361,34 +362,26 @@ export function RelationshipView(): JSX.Element {
   }, [path])
 
   return (
-    <div className="flex h-full flex-col">
-      {/* Toolbar */}
-      <div className="glass-subtle relative z-20 space-y-2.5 border-b border-border/40 p-3">
-        {/* Title row (the topbar no longer prints the page name) */}
-        <div className="flex items-center gap-2">
-          <Route className="h-4 w-4 shrink-0 text-primary" />
-          <h2 className="text-sm font-semibold leading-tight">{t('kinship.title')}</h2>
-          <span className="hidden truncate text-xs text-muted-foreground sm:inline">
-            · {t('kinship.subtitle')}
-          </span>
-          {path && path.relations.length > 0 && (
-            <span className="ml-auto shrink-0 rounded-full bg-primary/15 px-2.5 py-1 text-xs font-medium text-primary">
-              {t('kinship.steps', { count: path.relations.length })}
-            </span>
-          )}
-          {path && (
-            <Button
-              size="sm"
-              variant="outline"
-              className={cn('h-7 gap-1.5 px-2.5', !(path.relations.length > 0) && 'ml-auto')}
-              onClick={() => void exportPdf()}
-            >
-              <FileDown className="h-3.5 w-3.5" />
+    <Page>
+      <PageHeader
+        view="kinship"
+        subtitle={t('kinship.subtitle')}
+        meta={
+          path && path.relations.length > 0 ? (
+            <PageMeta>{t('kinship.steps', { count: path.relations.length })}</PageMeta>
+          ) : undefined
+        }
+        actions={
+          path ? (
+            <Button size="sm" variant="outline" className="h-9 gap-2" onClick={() => void exportPdf()}>
+              <FileDown className="h-4 w-4" />
               PDF
             </Button>
-          )}
-        </div>
-
+          ) : undefined
+        }
+      />
+      {/* Toolbar */}
+      <PageToolbar>
         {/* Aligned From → To → Find row */}
         <div className="flex flex-wrap items-end gap-2.5">
           <div className="min-w-[180px] flex-1 space-y-1">
@@ -451,7 +444,7 @@ export function RelationshipView(): JSX.Element {
             )}
           </div>
         )}
-      </div>
+      </PageToolbar>
 
       {/* Canvas */}
       <div className="relative min-h-0 flex-1">
@@ -631,6 +624,6 @@ export function RelationshipView(): JSX.Element {
           </PanZoom>
         )}
       </div>
-    </div>
+    </Page>
   )
 }

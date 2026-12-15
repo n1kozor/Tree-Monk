@@ -23,12 +23,15 @@ type Col =
   | 'occupation'
   | 'notes'
   | 'callName'
+  | 'patronymic'
   | 'religion'
 
 /** Header → column key, tried in order (first match wins). */
 const HEADER_PATTERNS: [Col, RegExp][] = [
   ['surname', /vezet[ée]kn[ée]v|csal[áa]dn[ée]v|(?:^nom$)|nom\s+de\s+famille|cognome|apellidos?|фамилия|(?:^nazwisko$)|nazwisko\s+rodowe|sobrenome|apelidos?|nachname|familienname|surname|last\s*name|lastname|family\s*name/i],
   ['callName', /h[íi]v[óo]n[ée]v|rufname|pr[ée]nom\s+usuel|nom\s+d['’]usage|call\s*name/i],
+  // Patronymic before `given`, so an "отчество" column is never read as a first name.
+  ['patronymic', /отчество|patronym|patron[íi]mi[ck]o|patronimik|imi[ęe]\s+odojcowskie|apai\s*n[ée]v/i],
   ['given', /keresztn[ée]v|ut[óo]n[ée]v|vorname|pr[ée]noms?|(?:^nome$)|nome\s+di\s+battesimo|(?:^nombres?$)|nombre\s+de\s+pila|(?:^имя$)|имя\s+при\s+рождении|(?:^imi[ęe]$)|imiona|nome\s+pr[oó]prio|given|first\s*name|firstname/i],
   ['sex', /\bnem\b|geschlecht|gender|sexe|sesso|sexo|(?:^пол$)|(?:^p[łl]e[ćc]$)|\bsex\b/i],
   ['birthPlace', /sz[üu]let[ée]si?\s*hely|geburtsort|lieu\s+de\s+naissance|luogo\s+di\s+nascita|lugar\s+de\s+nacimiento|место\s+рождения|miejsce\s+urodzenia|local\s+de\s+nascimento|lugar\s+de\s+nascimento|birth\s*place|birthplace/i],
@@ -155,6 +158,7 @@ export function importCsvText(text: string): { created: number; skipped: number 
       occupation: val('occupation') || null,
       religion: val('religion') || null,
       callName: val('callName') || null,
+      patronymic: val('patronymic') || null,
       notes: val('notes') || null
     }
     // One malformed row must not abort the whole bulk import.

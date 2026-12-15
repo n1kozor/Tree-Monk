@@ -64,6 +64,18 @@ import {
   FsIngester
 } from './db/fsIngest'
 import { removeDisconnectedImports, removeEmptyPeople, removeNamelessStubs, wipeDatabase } from './db/admin'
+import { VoiceNotes } from './db/voiceNotes'
+import {
+  createVoiceNote,
+  micAccess,
+  openMicSettings,
+  readVoiceAudio,
+  removeVoiceNote,
+  requestMicAccess,
+  trashVoiceFiles,
+  untrashVoiceFiles
+} from './voice'
+import type { PersonSnapshot, VoiceNoteCreate, VoiceNotePatch } from '@shared/types'
 import { closeDb } from './db/connection'
 import { Audit } from './db/audit'
 import { scanDuplicates, mergePeople, dismissMerge } from './db/duplicates'
@@ -149,8 +161,16 @@ export function registerIpc(): void {
   ipcMain.handle(Channels.people.update, (_e, id: string, input: PersonInput) =>
     People.update(id, input)
   )
-  ipcMain.handle(Channels.people.remove, (_e, id: string) => People.remove(id))
-  ipcMain.handle(Channels.people.restore, (_e, snap) => People.restore(snap))
+  ipcMain.handle(Channels.people.remove, (_e, id: string) => {
+    const snap = People.remove(id)
+    // The voice-note rows cascade with the person; the audio waits in the trash
+    // until the next start, so "Undo" can bring the recordings back.
+    if (snap?.voiceNotes?.length) trashVoiceFiles(snap.voiceNotes)
+    return snap
+  })
+  ipcMain.handle(Channels.people.restore, (_e, snap: PersonSnapshot) =>
+    People.restore({ ...snap, voiceNotes: untrashVoiceFiles(snap.voiceNotes ?? []) })
+  )
   ipcMain.handle(Channels.people.setAvatar, (e, id: string) =>
     setPersonAvatar(BrowserWindow.fromWebContents(e.sender), id)
   )
@@ -323,6 +343,16 @@ export function registerIpc(): void {
   ipcMain.handle(Channels.todos.create, (_e, input) => Todos.create(input))
   ipcMain.handle(Channels.todos.update, (_e, id: string, input) => Todos.update(id, input))
   ipcMain.handle(Channels.todos.remove, (_e, id: string) => Todos.remove(id))
+
+  // Voice notes
+  ipcMain.handle(Channels.voice.list, (_e, pid: string) => VoiceNotes.forPerson(pid))
+  ipcMain.handle(Channels.voice.create, (_e, input: VoiceNoteCreate) => createVoiceNote(input))
+  ipcMain.handle(Channels.voice.update, (_e, id: string, patch: VoiceNotePatch) => VoiceNotes.update(id, patch))
+  ipcMain.handle(Channels.voice.remove, (_e, id: string) => removeVoiceNote(id))
+  ipcMain.handle(Channels.voice.audio, (_e, id: string) => readVoiceAudio(id))
+  ipcMain.handle(Channels.voice.micAccess, () => micAccess())
+  ipcMain.handle(Channels.voice.requestMic, () => requestMicAccess())
+  ipcMain.handle(Channels.voice.openMicSettings, () => openMicSettings())
 
   // Aliases
   ipcMain.handle(Channels.aliases.listForPerson, (_e, pid: string) => Aliases.forPerson(pid))

@@ -5,6 +5,7 @@ import { arc as d3arc } from 'd3-shape'
 import type { TreeNodeDatum } from '@shared/types'
 import { canonicalCountryName } from '@shared/placeNormalize'
 import { formatName } from '@/lib/utils'
+import { svgStyle } from '@/lib/familyTemplates'
 import { PRINT, esc, truncate, type ExportContent, type TreeSvg } from './svgKit'
 
 const TAU = Math.PI * 2
@@ -102,7 +103,7 @@ export function buildFanTreeSvg(
 
   const defsParts: string[] = []
   // Embed the chosen (self-hosted) font so the standalone export renders it.
-  if (content.fanFontFaceCss) defsParts.push(`<style>${content.fanFontFaceCss}</style>`)
+  if (content.fanFontFaceCss) defsParts.push(svgStyle(content.fanFontFaceCss))
   const fills: string[] = []
   const labels: string[] = []
 

@@ -1,6 +1,7 @@
 import { matchesName, nameScore } from './nameMatch'
 import { fullName } from './utils'
 import type { Alias, Person } from '@shared/types'
+import { givenWithPatronymic } from '@shared/personName'
 
 /** Group alias display-names by person id. */
 export function aliasMap(aliases: Alias[]): Map<string, string[]> {
@@ -25,11 +26,16 @@ function exactQuery(query: string): string | null {
 }
 
 /** Case-insensitive but accent-SENSITIVE substring over both name orders. */
-function exactHit(person: { givenName: string; surname: string }, aliasNames: string[], needle: string): boolean {
+function exactHit(
+  person: { givenName: string; surname: string; patronymic?: string | null },
+  aliasNames: string[],
+  needle: string
+): boolean {
   const n = needle.toLowerCase()
+  const given = givenWithPatronymic(person.givenName, person.patronymic)
   const forms = [
-    `${person.givenName} ${person.surname}`,
-    `${person.surname} ${person.givenName}`,
+    `${given} ${person.surname}`,
+    `${person.surname} ${given}`,
     ...aliasNames
   ]
   return forms.some((f) => f.trim().toLowerCase().includes(n))

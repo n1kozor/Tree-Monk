@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { motion } from 'framer-motion'
 import {
@@ -34,7 +34,9 @@ import { DrillDownDialog } from './DrillDownDialog'
 import { RootPicker } from '@/components/tree/RootPicker'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { PageHeader, PageMeta } from '@/components/layout/Page'
 import { cn } from '@/lib/utils'
+import { Segmented } from '@/components/ui/segmented'
 
 const RECORD_ICONS: Record<string, LucideIcon> = {
   users: Users, heart: Heart, crown: Crown, hourglass: Hourglass,
@@ -304,20 +306,27 @@ export function DashboardView(): JSX.Element {
   ]
 
   return (
-    <Tabs value={tab} onValueChange={setTab} className="flex h-full flex-col">
-      {/* Header: scope + analyzed banner + tab bar */}
-      <div className="shrink-0 space-y-3 border-b border-border bg-background/60 px-4 pt-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <RootPicker rootId={effectiveRootId} onPick={(id) => setRootOverride(id)} flat />
-          <ScopeSelect value={cfg.scope} onChange={(scope) => cfg.set({ scope })} t={t} />
-          <div className="flex-1" />
-          <div className="flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs">
-            <Sparkles className="h-3.5 w-3.5 text-primary" />
-            <span className="text-foreground">
-              {t('dashboard.analyzed', { people: scoped.people.length.toLocaleString(), families: scoped.families.length.toLocaleString() })}
-            </span>
-          </div>
-        </div>
+    <Tabs value={tab} onValueChange={setTab} className="flex h-full min-h-0 w-full flex-col overflow-hidden">
+      <PageHeader
+        view="dashboard"
+        subtitle={t('dashboard.subtitle')}
+        meta={
+          <PageMeta>
+            {t('dashboard.analyzed', {
+              people: scoped.people.length.toLocaleString(),
+              families: scoped.families.length.toLocaleString()
+            })}
+          </PageMeta>
+        }
+        actions={
+          <>
+            <RootPicker rootId={effectiveRootId} onPick={(id) => setRootOverride(id)} flat />
+            <ScopeSelect value={cfg.scope} onChange={(scope) => cfg.set({ scope })} t={t} />
+          </>
+        }
+      />
+      {/* Tab bar */}
+      <div className="shrink-0 border-b border-border/40 px-3">
         <TabsList className="h-auto w-full justify-start gap-0.5 overflow-x-auto rounded-none border-b-0 bg-transparent p-0">
           {TABS.map(([v, label, Icon]) => (
             <TabsTrigger
@@ -502,22 +511,7 @@ function ScopeSelect({
     ['ancestors', t('dashboard.scopeAncestors')],
     ['descendants', t('dashboard.scopeDescendants')]
   ]
-  return (
-    <div className="inline-flex rounded-lg border border-border bg-card p-0.5">
-      {OPTS.map(([v, label]) => (
-        <button
-          key={v}
-          onClick={() => onChange(v)}
-          className={cn(
-            'rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
-            value === v ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-          )}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  )
+  return <Segmented value={value} onChange={onChange} options={OPTS.map(([v, label]) => ({ value: v, label }))} />
 }
 
 function GenderPanel({

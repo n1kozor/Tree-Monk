@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BookOpen, Copy, Eye, EyeOff, Plug, RefreshCw, Bot } from 'lucide-react'
+import { BookOpen, Copy, Eye, EyeOff, Plug, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import type { ApiServerConfig, ApiServerStatus } from '@shared/types'

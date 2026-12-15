@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { layoutWholeTree } from '../wholeTree'
 import { wholeTreeSvg } from '../wholeTreeSvg'
-import { plotterSize } from '@shared/treeExportSize'
+import { plotterSize, plotterSizeProblem } from '@shared/treeExportSize'
 import type { Family, Person } from '@shared/types'
 const person = (id: string): Person => ({ id, surname: 'Family', givenName: id, birthDate: '1900', deceased: true } as Person)
 const family = (id: string, a: string | null, b: string | null, children: string[]): Family => ({ id, husbandId: a, wifeId: b, childIds: children } as Family)
@@ -68,6 +68,16 @@ describe('complete family graph', () => {
     expect(doc.documentElement.textContent).not.toContain('SECRET-')
     expect(art.svg).toContain('Family &lt;tree&gt;')
   })
+  it('keeps the embedded font licence literal, so the saved .svg is valid XML', () => {
+    // The OFL text has '&' (and some licences '<url>'): unescaped they broke the
+    // standalone file with "xmlParseEntityRef: no name".
+    const fontCss = "/*\nCopyright 2017 The EB Garamond Project Authors & contributors <https://example.org> ]]> x\n*/\n@font-face{font-family:'Test'}"
+    const graph = layoutWholeTree(people, families)
+    const art = wholeTreeSvg(graph, people, families, { ...options, fontCss })
+    const doc = new DOMParser().parseFromString(art.svg, 'image/svg+xml')
+    expect(doc.querySelector('parsererror')).toBeNull()
+    expect(doc.querySelector('style')?.textContent).toBe(fontCss)
+  })
   it('handles a connected tree of 2047 people across eleven generations', () => {
     const many = Array.from({ length: 2047 }, (_, i) => person(String(i)))
     const unions = Array.from({ length: 1023 }, (_, i) => family(String(i), String(i * 2 + 1), String(i * 2 + 2), [String(i)]))
@@ -91,4 +101,15 @@ describe('plotter physical sizes', () => {
     expect(plotterSize(1000, 6000, 914, 'svg').height).toBe(5484)
   })
   it.each([NaN, Infinity, 0, -100, 100001])('rejects invalid physical widths %s', width => { expect(() => plotterSize(1000, 2000, width, 'pdf')).toThrow() })
+  it('lets an SVG export the natural size of a huge tree (no upper limit)', () => {
+    // A ~118 m wide tree at its natural size was refused with the PDF message.
+    expect(plotterSizeProblem(447325, 3776, 118355, 'svg')).toBeNull()
+    expect(plotterSize(447325, 3776, 118355, 'svg').width).toBe(118355)
+    expect(plotterSizeProblem(447325, 3776, 118355, 'pdf')).toBe('pdfTooLarge')
+  })
+  it('names the reason a size is refused', () => {
+    expect(plotterSizeProblem(1000, 2000, 99, 'svg')).toBe('tooNarrow')
+    expect(plotterSizeProblem(1000, 2000, NaN, 'svg')).toBe('invalid')
+    expect(plotterSizeProblem(1000, 2000, 914, 'pdf')).toBeNull()
+  })
 })

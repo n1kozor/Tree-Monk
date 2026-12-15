@@ -1,5 +1,6 @@
 import { Families, People } from './repo'
 import type { Person, RelationKind, RelationshipNode, RelationshipPath } from '@shared/types'
+import { displayName } from '@shared/personName'
 
 const yearOf = (d: string | null): string => {
   const m = d?.match(/\b(\d{4})\b/)
@@ -12,7 +13,7 @@ function toNode(p: Person): RelationshipNode {
   const lifespan = b || d ? `${b || '?'}–${d || (p.deceased ? '†' : '')}` : ''
   return {
     id: p.id,
-    name: `${p.givenName} ${p.surname}`.trim() || '—',
+    name: displayName(p) || '—',
     sex: p.sex,
     lifespan
   }

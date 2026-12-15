@@ -18,6 +18,7 @@ import type { MergeResolution, Person, Sex } from '@shared/types'
 type FieldKey = keyof MergeResolution
 const FIELDS: { key: FieldKey; kind: 'text' | 'bool' | 'sex' | 'photo' }[] = [
   { key: 'givenName', kind: 'text' },
+  { key: 'patronymic', kind: 'text' },
   { key: 'surname', kind: 'text' },
   { key: 'sex', kind: 'sex' },
   { key: 'birthDate', kind: 'text' },
@@ -131,6 +132,7 @@ export function MergeDialog({
       const pick = (key: FieldKey): unknown => raw(choiceFor(key) === 's' ? survivor : victim, key)
       const resolution: MergeResolution = {
         givenName: pick('givenName') as string,
+        patronymic: pick('patronymic') as string | null,
         surname: pick('surname') as string,
         sex: pick('sex') as Sex,
         birthDate: pick('birthDate') as string | null,

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CalendarClock, GripVertical, Plus, X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
+import { SuggestInput } from '@/components/common/SuggestInput'
 import { DateInput } from '@/components/common/DateInput'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -202,7 +203,7 @@ function EventEditDialog({
           <div className="flex gap-2">
             <label className="block flex-1 space-y-1">
               <span className="text-xs font-medium text-muted-foreground">{t('person.place')}</span>
-              <Input value={place} onChange={(e) => setPlace(e.target.value)} className="h-9 text-sm" />
+              <SuggestInput kind="place" value={place} onValueChange={setPlace} className="h-9 text-sm" />
             </label>
             <label className="block w-24 space-y-1">
               <span className="text-xs font-medium text-muted-foreground">{t('events.from')}</span>

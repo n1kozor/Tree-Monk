@@ -63,7 +63,7 @@
   },
   "about": {
     "title": "Acerca de",
-    "copyright": "© 2026 TreeMonk · Todos los derechos reservados",
+    "copyright": "© 2027 TreeMonk · Todos los derechos reservados",
     "fsCredit": "TreeMonk funciona con FamilySearch:"
   },
   "feedback": {
@@ -408,6 +408,7 @@
     "todos": "Tareas"
   },
   "todos": {
+    "subtitle": "Tareas de investigación con fecha límite, vinculadas a personas",
     "title": "Tareas",
     "new": "Nueva tarea",
     "newTitle": "Nueva tarea",
@@ -503,6 +504,7 @@
     },
     "field": {
       "given_name": "Nombre",
+      "patronymic": "Patronímico",
       "surname": "Apellido",
       "sex": "Sexo",
       "birth_date": "Fecha de nacimiento",
@@ -533,6 +535,7 @@
     }
   },
   "people": {
+    "subtitle": "Todas las personas de tu árbol: busca, filtra y ordena",
     "anySex": "Todos",
     "results": "{{count}} resultados",
     "clear": "Limpiar",
@@ -555,6 +558,7 @@
     "christeningYear": "Año de bautizo — sin fecha de nacimiento registrada"
   },
   "families": {
+    "subtitle": "Matrimonios y parejas, con sus hijos",
     "search": "Buscar cónyuges, hijos o lugar…",
     "results_one": "{{count}} familia",
     "results_other": "{{count}} familias",
@@ -1080,6 +1084,7 @@
     "fields": {
       "surname": "Apellido",
       "givenName": "Nombre",
+      "patronymic": "Patronímico",
       "sex": "Sexo",
       "birthPlace": "Lugar de nacimiento",
       "deathPlace": "Lugar de defunción",
@@ -1179,6 +1184,7 @@
     "fsSignedOutDesc": "Sin sesión. Inicia sesión para sincronizar e importar."
   },
   "common": {
+    "clearSearch": "Borrar búsqueda",
     "done": "Hecho",
     "copy": "Copiar",
     "dragToReorder": "Arrastra para reordenar",
@@ -1791,6 +1797,8 @@
     "markVerified": "Marcar como verificado",
     "callName": "Nombre de uso",
     "callNameHint": "el nombre por el que se le conocía",
+    "patronymic": "Patronímico",
+    "patronymicHint": "p. ej. Petróvich",
     "namePrefix": "Prefijo del nombre",
     "nameSuffix": "Sufijo del nombre",
     "stillborn": "Nacido muerto",
@@ -1798,6 +1806,8 @@
     "privateHint": "(marcada \"confidential\" en las exportaciones GEDCOM)",
     "dateQualifierHint": "Calificadores: \"hacia 1850\", \"antes de 1850\", \"después de 1850\", \"entre 1850 y 1860\" · juliano: \"1700-02-11 (J)\" · año doble: \"1699/1700\"",
     "givenNamesHint": "Escribe un nombre; espacio o Intro inicia el siguiente; arrastra las etiquetas para reordenar — el número muestra la posición. Marca el habitual en el campo Nombre de uso.",
+    "givenChipEdit": "Haz clic para editar",
+    "givenChipEditDrag": "Haz clic para editar, arrastra para reordenar",
     "addFather": "Añadir padre",
     "addMother": "Añadir madre",
     "addParentPair": "Añadir pareja de padres (p. ej. adoptivos)",
@@ -1807,7 +1817,7 @@
     "unlinkParents": "Desvincular de los padres",
     "unlinkParentsTitle": "¿Desvincular a {{name}} de esta pareja de padres?",
     "unlinkParentsBody": "Solo se quita el vínculo hijo–padres — no se elimina a nadie.",
-    "moreNameFields": "Más campos del nombre (prefijo, sufijo)",
+    "moreNameFields": "Más campos del nombre (patronímico, prefijo, sufijo)",
     "moreData": "Más datos",
     "srcYearInferred": "Este año procede del evento relacionado — la fuente en sí no lleva fecha.",
     "showOnMapHistorical": "En mapa histórico",
@@ -2746,6 +2756,7 @@
     "controls": "Controles"
   },
   "researchView": {
+    "subtitle": "Las notas de investigación de todas las personas, en un solo lugar",
     "title": "Notas de investigación",
     "count": "{{count}} entradas",
     "all": "Todas",
@@ -2926,6 +2937,7 @@
     "textSize": "Nombre más pequeño: {{size}} pt",
     "smallText": "Los nombres serán pequeños en esta página. Aumenta el ancho o usa un PDF en mosaico a tamaño original.",
     "pageLimit": "Las páginas PDF no pueden superar 4800 × 4800 mm. Elige SVG o un PDF en mosaico; el ancho mínimo es de 100 mm.",
+    "widthMin": "El ancho debe ser de al menos 100 mm.",
     "tiledHint": "Tamaño de letra original, solapamiento de 8 mm y marcas de corte. Imprime al 100%.",
     "living": "Persona viva",
     "relation": {
@@ -2939,5 +2951,56 @@
     "columns": "Columnas",
     "layout": "Distribución",
     "columnHint": "Menos columnas: textos más grandes y rollo más largo. Esta vista sigue los vínculos familiares, sin filas por generación."
+  },
+  "voice": {
+    "title": "Notas de voz",
+    "sectionTitle": "Sonido y notas de voz",
+    "audioSettings": "Ajustes de sonido",
+    "record": "Grabar",
+    "saving": "Guardando…",
+    "pause": "Pausa",
+    "resume": "Continuar",
+    "play": "Reproducir",
+    "stopSave": "Guardar",
+    "discard": "Descartar",
+    "empty": "Aún no hay notas de voz. Cuenta lo que sabes de esta persona o graba los recuerdos de un familiar.",
+    "untitled": "Nota de voz",
+    "titlePlaceholder": "Título (p. ej. Historias de la abuela)",
+    "rename": "Haz clic para cambiar el nombre",
+    "tooShort": "Grabación demasiado corta: no se guardó.",
+    "saveFailed": "No se pudo guardar la grabación.",
+    "maxReached": "Se alcanzó el límite de {{min}} minutos: la grabación se guardó.",
+    "audioMissing": "Falta el archivo de audio.",
+    "playError": "No se puede reproducir esta grabación.",
+    "deleteTitle": "Eliminar nota de voz",
+    "deleteBody": "«{{title}}»: la grabación se eliminará definitivamente.",
+    "mic_denied": "TreeMonk no tiene acceso al micrófono. Permítelo en la configuración de privacidad del sistema y vuelve a intentarlo.",
+    "mic_deniedManual": "Permite el micrófono en la configuración de sonido del sistema y vuelve a intentarlo.",
+    "mic_deniedBrowser": "El navegador bloqueó el micrófono para este sitio. Permítelo desde el icono a la izquierda de la barra de direcciones y vuelve a intentarlo.",
+    "mic_notFound": "No se encontró ningún micrófono. Conecta uno o elige otro en Ajustes de sonido.",
+    "mic_busy": "Otro programa está usando el micrófono.",
+    "mic_unsupported": "La grabación de audio no es compatible aquí.",
+    "mic_other": "No se pudo iniciar la grabación.",
+    "openSystemSettings": "Abrir configuración del sistema",
+    "mic": "Micrófono",
+    "micDesc": "Con él se graban las notas de voz.",
+    "permission": "Acceso",
+    "permGranted": "permitido",
+    "permDenied": "bloqueado",
+    "permAsk": "aún no solicitado",
+    "permUnknown": "aún no concedido",
+    "allowMic": "Permitir micrófono",
+    "inputDevice": "Dispositivo de entrada",
+    "outputDevice": "Dispositivo de salida",
+    "systemDefault": "Predeterminado del sistema",
+    "deviceN": "Dispositivo {{n}}",
+    "refreshDevices": "Actualizar lista de dispositivos",
+    "testMic": "Probar micrófono",
+    "testMicStop": "Detener prueba",
+    "testMicHint": "Habla: la barra debería moverse con tu voz.",
+    "speaker": "Altavoz",
+    "speakerDesc": "Aquí se reproducen las grabaciones.",
+    "speakerUnsupported": "En este navegador las grabaciones suenan por el altavoz predeterminado del sistema.",
+    "testSpeaker": "Probar altavoz"
   }
 }

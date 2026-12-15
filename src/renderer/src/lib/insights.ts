@@ -1,4 +1,5 @@
 import type { Family, Person } from '@shared/types'
+import { displayName } from '@shared/personName'
 
 /** One computed "interesting fact" card for the tree's Insights tab. */
 export interface Insight {
@@ -20,7 +21,7 @@ const yearNum = (d: string | null): number | null => {
   const m = d?.match(/\b(\d{4})\b/)
   return m ? Number(m[1]) : null
 }
-const nm = (p: Person): string => `${p.givenName} ${p.surname}`.trim() || '—'
+const nm = (p: Person): string => displayName(p) || '—'
 const topOf = (counts: Map<string, number>): [string, number] | null =>
   [...counts.entries()].sort((a, b) => b[1] - a[1])[0] ?? null
 

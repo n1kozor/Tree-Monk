@@ -174,7 +174,7 @@ export function FirstPersonWizard({
             <div className="flex items-center gap-2.5 rounded-xl border border-border bg-secondary/40 p-3">
               <UserRound className="h-5 w-5 shrink-0 text-primary" />
               <p className="min-w-0 truncate text-sm font-semibold">
-                {formatName(created.givenName, created.surname)}
+                {formatName(created.givenName, created.surname, created.patronymic)}
               </p>
             </div>
             <p className="text-xs text-muted-foreground">{t('firstPerson.doneBody')}</p>

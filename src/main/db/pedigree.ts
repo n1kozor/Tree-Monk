@@ -1,6 +1,7 @@
 import { Families, People } from './repo'
 import { documentCountsByPerson } from './documentCounts'
 import type { Family, PedigreeCouple, PedigreePerson, Person, UnionRef } from '@shared/types'
+import { displayName, givenWithPatronymic } from '@shared/personName'
 
 // Deep enough for large printable pedigrees (the interactive view still expands
 // lazily, so a deep cap costs nothing until those branches are opened/exported).
@@ -27,8 +28,8 @@ function pedigreeContext() {
 
   const toPerson = (p: Person): PedigreePerson => ({
     id: p.id,
-    name: `${p.givenName} ${p.surname}`.trim() || '—',
-    given: p.givenName,
+    name: displayName(p) || '—',
+    given: givenWithPatronymic(p.givenName, p.patronymic),
     surname: p.surname,
     sex: p.sex,
     birthYear: yearOf(p.birthDate),
@@ -95,8 +96,8 @@ function pedigreeContext() {
       return {
         familyId: f.id,
         spouseId: sid ?? null,
-        spouseName: sp ? `${sp.givenName} ${sp.surname}`.trim() || '—' : '—',
-        spouseGiven: sp?.givenName ?? '',
+        spouseName: sp ? displayName(sp) || '—' : '—',
+        spouseGiven: sp ? givenWithPatronymic(sp.givenName, sp.patronymic) : '',
         spouseSurname: sp?.surname ?? '',
         marriageOrder: f.marriageOrder
       }

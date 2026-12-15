@@ -11,6 +11,7 @@ import { loadTemplateFont, TEMPLATE_FONTS, type LoadedTemplateFont, type Templat
 import { wholeTreeSvg } from '@/lib/wholeTreeSvg'
 import type { WholeLayout } from '@/lib/wholeTree'
 import { fullName } from '@/lib/utils'
+import { MAX_PDF_PAGE_MM, MIN_PAGE_WIDTH_MM, plotterSizeProblem } from '@shared/treeExportSize'
 
 const Artwork = memo(function Artwork({ svg, onPerson }: { svg: string; onPerson: (id: string) => void }): JSX.Element {
   return <div data-testid="whole-art" onDoubleClick={event => {
@@ -67,7 +68,9 @@ export function WholeTree({ exportOpen, onExportOpenChange }: { exportOpen: bool
   const [tileWidth, tileHeight] = ({ A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] } as const)[paper]
   const tileColumns = layout ? Math.max(1, Math.ceil((layout.width * 25.4 / 96 - tileWidth) / (tileWidth - 8)) + 1) : 1
   const tileRows = layout ? Math.max(1, Math.ceil((layout.height * 25.4 / 96 - tileHeight) / (tileHeight - 8)) + 1) : 1
-  const invalidPage = !Number.isFinite(widthMm) || widthMm < 100 || widthMm > 100000 || (format === 'pdf' && Math.max(widthMm, pageHeight) > 4800)
+  // One rule for the dialog and the exporter: SVG has no upper size limit, only PDF pages do.
+  const sizeProblem = layout ? plotterSizeProblem(layout.width, layout.height, widthMm, format) : null
+  const invalidPage = sizeProblem !== null
   const exportFile = async (): Promise<void> => {
     if (!layout || !artwork || busy) return
     setBusy(true)
@@ -106,12 +109,12 @@ export function WholeTree({ exportOpen, onExportOpenChange }: { exportOpen: bool
       <label className="space-y-1 text-sm">{t('export.titleField')}<Input data-testid="whole-title" value={title} onChange={event => setTitle(event.target.value)} placeholder={t('whole.name')} maxLength={160} /></label>
       <div className="grid grid-cols-2 gap-3 text-sm"><label>{t('export.format')}<select data-testid="whole-format" className="mt-1 w-full rounded border bg-background p-2" value={format} onChange={event => setFormat(event.target.value as 'pdf' | 'svg')}><option>pdf</option><option>svg</option></select></label><label>{t('export.pdfLayout')}<select data-testid="whole-page-mode" className="mt-1 w-full rounded border bg-background p-2" disabled={format === 'svg'} value={pageMode} onChange={event => setPageMode(event.target.value as 'single' | 'tiled')}><option value="single">{t('whole.plotter')}</option><option value="tiled">{t('export.tiled')}</option></select></label></div>
       {format === 'svg' || pageMode === 'single' ? <div className="space-y-3 rounded-xl bg-muted/40 p-4">
-        <label className="block text-sm">{t('whole.width')}<Input data-testid="whole-width" type="number" min={100} max={format === 'pdf' ? 4800 : 100000} value={widthMm} onChange={event => setWidthMm(Number(event.target.value))} /></label>
+        <label className="block text-sm">{t('whole.width')}<Input data-testid="whole-width" type="number" min={MIN_PAGE_WIDTH_MM} max={format === 'pdf' ? MAX_PDF_PAGE_MM : undefined} value={widthMm} onChange={event => setWidthMm(Number(event.target.value))} /></label>
         <div className="flex flex-wrap gap-2">{[594, 841, 914, 1067].map(width => <Button key={width} variant="outline" size="sm" onClick={() => setWidthMm(width)}>{width} mm</Button>)}<Button variant="outline" size="sm" disabled={!layout} onClick={() => setWidthMm(Math.round(layout!.width * 25.4 / 96))}>{t('whole.natural')}</Button></div>
         <p data-testid="whole-dimensions" className="text-sm">{t('export.estSize', { w: Math.round(widthMm), h: Math.round(pageHeight) })}</p>
         <p className="text-sm">{t('whole.textSize', { size: namePt.toFixed(1) })}</p>
         {namePt < 8 && <p className="text-xs text-amber-700">{t('whole.smallText')}</p>}
-        {invalidPage && <p role="alert" className="text-xs text-destructive">{t('whole.pageLimit')}</p>}
+        {invalidPage && <p role="alert" data-testid="whole-size-problem" className="text-xs text-destructive">{t(sizeProblem === 'pdfTooLarge' ? 'whole.pageLimit' : 'whole.widthMin')}</p>}
       </div> : <label className="text-sm">{t('export.paper')}<select data-testid="whole-paper" value={paper} onChange={event => setPaper(event.target.value as typeof paper)} className="ml-2 rounded border bg-background p-2">{['A4', 'A3', 'A2', 'A1', 'A0'].map(size => <option key={size}>{size}</option>)}</select><p data-testid="whole-tiles" className="mt-2">{t('export.estTiles', { pages: tileColumns * tileRows, cols: tileColumns, rows: tileRows })}</p><p className="mt-2 text-xs text-muted-foreground">{t('whole.tiledHint')}</p></label>}
       <Button data-testid="whole-export" disabled={!ready || !people.length || busy || ((format === 'svg' || pageMode === 'single') && invalidPage)} onClick={() => void exportFile()}>{busy ? t('export.computing') : t('export.action')}</Button>
     </DialogContent></Dialog>

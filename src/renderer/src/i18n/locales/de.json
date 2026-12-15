@@ -63,7 +63,7 @@
   },
   "about": {
     "title": "Über",
-    "copyright": "© 2026 TreeMonk · Alle Rechte vorbehalten",
+    "copyright": "© 2027 TreeMonk · Alle Rechte vorbehalten",
     "fsCredit": "TreeMonk arbeitet mit FamilySearch zusammen:"
   },
   "feedback": {
@@ -408,6 +408,7 @@
     "todos": "Aufgaben"
   },
   "todos": {
+    "subtitle": "Forschungsaufgaben mit Fälligkeit, mit Personen verknüpft",
     "title": "Aufgaben",
     "new": "Neue Aufgabe",
     "newTitle": "Neue Aufgabe",
@@ -503,6 +504,7 @@
     },
     "field": {
       "given_name": "Vorname",
+      "patronymic": "Vatersname (Patronym)",
       "surname": "Nachname",
       "sex": "Geschlecht",
       "birth_date": "Geburtsdatum",
@@ -533,6 +535,7 @@
     }
   },
   "people": {
+    "subtitle": "Alle Personen in deinem Stammbaum — suchen, filtern, sortieren",
     "anySex": "Alle",
     "results": "{{count}} Treffer",
     "clear": "Löschen",
@@ -555,6 +558,7 @@
     "christeningYear": "Taufjahr — kein Geburtsdatum erfasst"
   },
   "families": {
+    "subtitle": "Ehen und Partnerschaften mit ihren Kindern",
     "search": "Ehepartner, Kinder oder Ort suchen…",
     "results_one": "{{count}} Familie",
     "results_other": "{{count}} Familien",
@@ -1079,6 +1083,7 @@
     "fields": {
       "surname": "Nachname",
       "givenName": "Vorname",
+      "patronymic": "Vatersname (Patronym)",
       "sex": "Geschlecht",
       "birthPlace": "Geburtsort",
       "deathPlace": "Sterbeort",
@@ -1178,6 +1183,7 @@
     "fsSignedOutDesc": "Nicht angemeldet. Zum Sync und Import bitte anmelden."
   },
   "common": {
+    "clearSearch": "Suche löschen",
     "done": "Fertig",
     "copy": "Kopieren",
     "dragToReorder": "Zum Umsortieren ziehen",
@@ -1787,6 +1793,8 @@
     "markVerified": "Als verifiziert markieren",
     "callName": "Rufname",
     "callNameHint": "der im Alltag verwendete Vorname",
+    "patronymic": "Vatersname (Patronym)",
+    "patronymicHint": "z. B. Petrowitsch",
     "namePrefix": "Namenspräfix",
     "nameSuffix": "Namenssuffix",
     "stillborn": "Totgeboren",
@@ -1794,6 +1802,8 @@
     "privateHint": "(im GEDCOM-Export als „confidential“ markiert)",
     "dateQualifierHint": "Qualifikatoren: „um 1850“, „vor 1850“, „nach 1850“, „zwischen 1850 und 1860“ · Julianisch: „1700-02-11 (J)“ · Doppeljahr: „1699/1700“",
     "givenNamesHint": "Namen tippen; Leertaste oder Enter beginnt den nächsten; Chips lassen sich per Ziehen umordnen — die Nummer zeigt die Position. Den gebräuchlichen markierst du im Feld Rufname.",
+    "givenChipEdit": "Zum Bearbeiten klicken",
+    "givenChipEditDrag": "Zum Bearbeiten klicken, zum Umsortieren ziehen",
     "addFather": "Vater hinzufügen",
     "addMother": "Mutter hinzufügen",
     "addParentPair": "Elternpaar hinzufügen (z. B. Adoptiveltern)",
@@ -1803,7 +1813,7 @@
     "unlinkParents": "Von den Eltern lösen",
     "unlinkParentsTitle": "{{name}} von diesem Elternpaar lösen?",
     "unlinkParentsBody": "Nur die Kind–Eltern-Verknüpfung wird entfernt — niemand wird gelöscht.",
-    "moreNameFields": "Weitere Namensfelder (Präfix, Suffix)",
+    "moreNameFields": "Weitere Namensfelder (Vatersname, Präfix, Suffix)",
     "moreData": "Weitere Daten",
     "srcYearInferred": "Diese Jahreszahl stammt aus dem zugehörigen Ereignis — die Quelle selbst hat kein Datum.",
     "showOnMapHistorical": "Auf historischer Karte",
@@ -2742,6 +2752,7 @@
     "controls": "Einstellungen"
   },
   "researchView": {
+    "subtitle": "Die Forschungsnotizen aller Personen an einem Ort",
     "title": "Forschungsnotizen",
     "count": "{{count}} Einträge",
     "all": "Alle",
@@ -2922,6 +2933,7 @@
     "textSize": "Kleinste Namensschrift: {{size}} pt",
     "smallText": "Die Namen werden auf dieser Seite klein. Vergrößere die Breite oder verwende ein mehrseitiges PDF in Originalgröße.",
     "pageLimit": "PDF-Seiten dürfen 4800 × 4800 mm nicht überschreiten. Wähle SVG oder ein mehrseitiges PDF; die Breite muss mindestens 100 mm betragen.",
+    "widthMin": "Die Breite muss mindestens 100 mm betragen.",
     "tiledHint": "Originalschriftgröße, 8 mm Überlappung und Schnittmarken. Mit 100% drucken.",
     "living": "Lebende Person",
     "relation": {
@@ -2935,5 +2947,56 @@
     "columns": "Spalten",
     "layout": "Anordnung",
     "columnHint": "Weniger Spalten: größere Beschriftung, längere Rolle. Diese Ansicht folgt Verwandtschaftsbeziehungen statt Generationsreihen."
+  },
+  "voice": {
+    "title": "Sprachnotizen",
+    "sectionTitle": "Ton & Sprachnotizen",
+    "audioSettings": "Toneinstellungen",
+    "record": "Aufnehmen",
+    "saving": "Speichern…",
+    "pause": "Pause",
+    "resume": "Fortsetzen",
+    "play": "Abspielen",
+    "stopSave": "Speichern",
+    "discard": "Verwerfen",
+    "empty": "Noch keine Sprachnotizen. Erzähle, was du über die Person weißt, oder nimm die Erinnerungen eines Verwandten auf.",
+    "untitled": "Sprachnotiz",
+    "titlePlaceholder": "Titel (z. B. Oma erzählt)",
+    "rename": "Klicken zum Umbenennen",
+    "tooShort": "Aufnahme zu kurz, nicht gespeichert.",
+    "saveFailed": "Die Aufnahme konnte nicht gespeichert werden.",
+    "maxReached": "Aufnahmelimit von {{min}} Minuten erreicht; die Aufnahme wurde gespeichert.",
+    "audioMissing": "Die Audiodatei fehlt.",
+    "playError": "Diese Aufnahme kann nicht abgespielt werden.",
+    "deleteTitle": "Sprachnotiz löschen",
+    "deleteBody": "„{{title}}“: Die Aufnahme wird endgültig gelöscht.",
+    "mic_denied": "TreeMonk hat keinen Zugriff auf das Mikrofon. Erlaube ihn in den Datenschutzeinstellungen des Systems und versuche es erneut.",
+    "mic_deniedManual": "Erlaube das Mikrofon in den Toneinstellungen des Systems und versuche es erneut.",
+    "mic_deniedBrowser": "Der Browser hat das Mikrofon für diese Seite blockiert. Erlaube es über das Symbol links in der Adressleiste und versuche es erneut.",
+    "mic_notFound": "Kein Mikrofon gefunden. Schließe eines an oder wähle in den Toneinstellungen ein anderes.",
+    "mic_busy": "Das Mikrofon wird gerade von einem anderen Programm verwendet.",
+    "mic_unsupported": "Audioaufnahme wird hier nicht unterstützt.",
+    "mic_other": "Die Aufnahme konnte nicht gestartet werden.",
+    "openSystemSettings": "Systemeinstellungen öffnen",
+    "mic": "Mikrofon",
+    "micDesc": "Damit werden Sprachnotizen aufgenommen.",
+    "permission": "Zugriff",
+    "permGranted": "erlaubt",
+    "permDenied": "blockiert",
+    "permAsk": "noch nicht gefragt",
+    "permUnknown": "noch nicht erteilt",
+    "allowMic": "Mikrofon erlauben",
+    "inputDevice": "Eingabegerät",
+    "outputDevice": "Ausgabegerät",
+    "systemDefault": "Systemstandard",
+    "deviceN": "Gerät {{n}}",
+    "refreshDevices": "Geräteliste aktualisieren",
+    "testMic": "Mikrofon testen",
+    "testMicStop": "Test beenden",
+    "testMicHint": "Sprich: Der Balken sollte sich mit deiner Stimme bewegen.",
+    "speaker": "Lautsprecher",
+    "speakerDesc": "Hier werden Aufnahmen abgespielt.",
+    "speakerUnsupported": "In diesem Browser laufen Aufnahmen über den Standardlautsprecher des Systems.",
+    "testSpeaker": "Lautsprecher testen"
   }
 }

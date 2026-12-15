@@ -37,8 +37,7 @@ import { CommandPalette } from '@/components/CommandPalette'
 import { SupportInviteDialog } from '@/components/common/SupportInviteDialog'
 import { StartModeDialog } from '@/components/common/StartModeDialog'
 import { FamilySearchDialog } from '@/components/settings/FamilySearchDialog'
-import { clearStartChoice, fsArrivedNoticeSeen, isFsMode, markReimportNoticeSeen, markStartChoiceSeen, setFsMode, startChoiceSeen } from '@/lib/fsMode'
-import { isFamilySearchId } from '@/lib/familySearchSearch'
+import { clearStartChoice, fsArrivedNoticeSeen, fsModeReady, markReimportNoticeSeen, markStartChoiceSeen, startChoiceSeen } from '@/lib/fsMode'
 import { ReimportNoticeDialog } from '@/components/common/ReimportNoticeDialog'
 import { FsSessionDialog } from '@/components/common/FsSessionDialog'
 import { useFsSession } from '@/hooks/useFsSession'
@@ -149,14 +148,21 @@ export default function App(): JSX.Element {
     const watchdog = setTimeout(() => setReady(true), 20000)
     void refreshAll().finally(() => {
       clearTimeout(watchdog)
-      // Keep the splash up long enough for its full draw-in animation to play
-      // out AND let the TreeMonk wordmark linger (tree grows ~1.8s, the wordmark
-      // writes + fills by ~3.3s, then it holds on screen for a beat).
+      // Keep the splash up long enough for the growing tree to play out: the
+      // tree draws itself in over ~2s, the wordmark, year, edition and tagline
+      // have settled by ~3.2s, then it holds on screen for a beat.
       const wait = Math.max(0, 5500 - (performance.now() - started))
       setTimeout(() => setReady(true), wait)
     })
     return () => clearTimeout(watchdog)
   }, [refreshAll])
+
+  // Bind the FamilySearch mode to the open family tree right away, so the
+  // session check and the FS features see THIS tree's mode, not the one the
+  // previously opened tree left behind.
+  useEffect(() => {
+    void fsModeReady()
+  }, [])
 
   // Empty database (first launch, after a wipe, or a brand-new tree) → offer
   // the mode choice (FamilySearch is greyed out / coming soon). An EXISTING
@@ -171,39 +177,24 @@ export default function App(): JSX.Element {
       // completely empty profile.
       const fresh = await window.api.workspaces.freshBootstrap?.().catch(() => false)
       if (fresh) clearStartChoice()
+      await fsModeReady()
 
-      // Self-heal: the mode is DERIVED FROM THE DATA, not trusted to a fragile
-      // flag — a tree containing FamilySearch-linked people IS a FamilySearch
-      // tree, and a live FS session also implies FS mode. This restores everyone
-      // whose flag was zeroed by the old every-start reset bug. Manual/GEDCOM
-      // trees have neither FS-linked people nor a session, so they're safe.
+      // The mode itself is NOT healed from the data here any more: which tree
+      // is a FamilySearch tree comes from the per-tree choice and the registry
+      // kind (see lib/fsMode). Deriving it from FamilySearch ids switched
+      // GEDCOM trees into FS mode (GEDCOM files carry _FSFTID ids), and a live
+      // session switched every tree — both raised the expired-session prompt
+      // on local trees.
       const empty = useAppStore.getState().peopleById.size === 0
-      if (!isFsMode() && !empty) {
-        const anyFsPerson = [...useAppStore.getState().peopleById.values()].some((p) =>
-          isFamilySearchId(p.fsId)
-        )
-        if (anyFsPerson) {
-          markStartChoiceSeen()
-          setFsMode(true)
-        } else {
-          void window.api.familysearch.signedIn?.().then((si) => {
-            if (si && !isFsMode()) {
-              markStartChoiceSeen()
-              setFsMode(true)
-            }
-          })
-        }
-      }
       if (empty && !startChoiceSeen()) {
         setStartOpen(true)
       } else if (!empty && !startChoiceSeen()) {
         // Existing users updating from a pre-chooser version (data present but
-        // the choice never made): default them to Manual ONCE and never nag. It
-        // must NOT run when a choice exists — it used to reset a chosen FS mode
-        // on every restart, making all FamilySearch features vanish.
+        // the choice never made): never nag. The mode is left alone — the
+        // start choice is global, so writing one here would overrule a
+        // FamilySearch tree's own mode after a new tree's chooser was skipped.
         markStartChoiceSeen()
         markReimportNoticeSeen()
-        setFsMode(false)
       }
     })()
   }, [ready])

@@ -1,8 +1,9 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Code2, Copy } from 'lucide-react'
+import { Copy } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Page, PageHeader } from '@/components/layout/Page'
 import { API_EXAMPLES, PLUGIN_LLM_SPEC } from '@/lib/pluginLlmSpec'
 import type { AppLanguage } from '@shared/types'
 import { isAppLanguage } from '@shared/languages'
@@ -525,135 +526,137 @@ export function PluginDevGuideView(): JSX.Element {
   }
 
   return (
-    <div className="h-full overflow-y-auto" data-testid="plugin-guide-view">
-      <div className="mx-auto max-w-3xl px-6 py-8">
-        <div className="mb-2 flex items-center gap-3">
-          <div className="grid h-11 w-11 place-items-center rounded-2xl border border-border bg-card">
-            <Code2 className="h-5 w-5 text-primary" />
-          </div>
-          <h1 className="min-w-0 flex-1 text-xl font-bold leading-tight">{guide.title}</h1>
-          <Button onClick={copySpec} className="gap-2" data-testid="plugin-guide-copy">
+    <Page data-testid="plugin-guide-view">
+      <PageHeader
+        view="pluginGuide"
+        title={guide.title}
+        actions={
+          <Button size="sm" onClick={copySpec} className="h-9 gap-2" data-testid="plugin-guide-copy">
             <Copy className="h-4 w-4" />
             {t('plugins.copyForLlm')}
           </Button>
-        </div>
-        <p className="mb-2 text-sm text-muted-foreground">{guide.intro}</p>
-        <p className="mb-6 rounded-xl border border-primary/25 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
-          {t('plugins.copyForLlmDesc')}
-        </p>
+        }
+      />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-3xl px-6 py-6">
+          <p className="mb-2 text-sm text-muted-foreground">{guide.intro}</p>
+          <p className="mb-6 rounded-xl border border-primary/25 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
+            {t('plugins.copyForLlmDesc')}
+          </p>
 
-        <div className="space-y-6">
-          {guide.sections.map((s) => (
-            <section key={s.title} className="rounded-2xl border border-border bg-card p-5">
-              <h2 className="mb-2 text-sm font-bold">{s.title}</h2>
-              {s.paras?.map((p) => (
-                <p key={p.slice(0, 24)} className="mb-2 text-sm leading-relaxed text-muted-foreground">
-                  {p}
-                </p>
-              ))}
-              {s.table && (
-                <table className="mt-2 w-full text-sm">
-                  <thead>
-                    <tr>
-                      {s.table.head.map((h) => (
-                        <th
-                          key={h}
-                          className="border-b border-border px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
-                        >
-                          {h}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {s.table.rows.map((r) => (
-                      <tr key={r[0]}>
-                        <td className="border-b border-border/60 px-2 py-1.5 font-mono text-xs text-primary">{r[0]}</td>
-                        <td className="border-b border-border/60 px-2 py-1.5 text-muted-foreground">{r[1]}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-              {s.code && (
-                <pre className="mt-3 overflow-x-auto rounded-xl border border-border bg-secondary/50 p-3 font-mono text-xs leading-relaxed">
-                  {s.code}
-                </pre>
-              )}
-              {s.apiRef && (
-                <>
-                  <div className="mt-3 overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <tbody>
-                        {API_ROWS.map((r) => (
-                          <tr key={`${r.m} ${r.p}`}>
-                            <td className="whitespace-nowrap border-b border-border/60 px-2 py-1.5 align-top font-mono text-[11px] font-bold">
-                              <span
-                                className={
-                                  r.m === 'GET'
-                                    ? 'text-emerald-600 dark:text-emerald-400'
-                                    : r.m === 'DELETE'
-                                      ? 'text-rose-600 dark:text-rose-400'
-                                      : 'text-amber-600 dark:text-amber-400'
-                                }
-                              >
-                                {r.m}
-                              </span>
-                            </td>
-                            <td className="border-b border-border/60 px-2 py-1.5 align-top font-mono text-xs text-primary">
-                              {r.p}
-                            </td>
-                            <td className="whitespace-nowrap border-b border-border/60 px-2 py-1.5 align-top">
-                              <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                                {r.scope}
-                              </span>
-                            </td>
-                            <td className="border-b border-border/60 px-2 py-1.5 align-top text-xs text-muted-foreground">
-                              {r.d[lang] ?? r.d.en}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <pre className="mt-3 overflow-x-auto rounded-xl border border-border bg-secondary/50 p-3 font-mono text-xs leading-relaxed">
-                    {SHAPES_CODE}
-                  </pre>
-                  <h3 className="mb-1 mt-4 text-sm font-bold">
-                    {{ hu: 'Példa kérések és válaszok', en: 'Example requests & responses', de: 'Beispiel-Anfragen und -Antworten', fr: 'Exemples de requêtes et de réponses', it: 'Esempi di richieste e risposte', es: 'Ejemplos de solicitudes y respuestas', ru: 'Примеры запросов и ответов', pl: 'Przykładowe żądania i odpowiedzi', pt: 'Exemplos de solicitações e respostas' }[lang]}
-                  </h3>
-                  <p className="mb-2 text-xs text-muted-foreground">
-                    {{
-                      hu: 'Valósághű mintaadatokkal — a mezőnevek és a válaszborítékok innen másolhatók.',
-                      en: 'With realistic sample data — copy field names and response envelopes from here.',
-                      de: 'Mit realistischen Beispieldaten — Feldnamen und Antwort-Umschläge hier abschreiben.',
-                      fr: 'Avec des données réalistes — copiez ici les noms de champs et les enveloppes de réponse.',
-                      it: 'Con dati di esempio realistici — copia da qui i nomi dei campi e le buste di risposta.',
-                      es: 'Con datos de ejemplo realistas — copia de aquí los nombres de campos y los sobres de respuesta.',
-                      ru: 'С реалистичными примерами данных — копируйте отсюда имена полей и конверты ответов.',
-                      pl: 'Z realistycznymi danymi przykładowymi — kopiuj stąd nazwy pól i koperty odpowiedzi.',
-                      pt: 'Com dados de exemplo realistas — copie daqui os nomes dos campos e os envelopes de resposta.'
-                    }[lang]}
+          <div className="space-y-6">
+            {guide.sections.map((s) => (
+              <section key={s.title} className="rounded-2xl border border-border bg-card p-5">
+                <h2 className="mb-2 text-sm font-bold">{s.title}</h2>
+                {s.paras?.map((p) => (
+                  <p key={p.slice(0, 24)} className="mb-2 text-sm leading-relaxed text-muted-foreground">
+                    {p}
                   </p>
-                  <pre className="overflow-x-auto rounded-xl border border-border bg-secondary/50 p-3 font-mono text-xs leading-relaxed">
-                    {API_EXAMPLES}
+                ))}
+                {s.table && (
+                  <table className="mt-2 w-full text-sm">
+                    <thead>
+                      <tr>
+                        {s.table.head.map((h) => (
+                          <th
+                            key={h}
+                            className="border-b border-border px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
+                          >
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {s.table.rows.map((r) => (
+                        <tr key={r[0]}>
+                          <td className="border-b border-border/60 px-2 py-1.5 font-mono text-xs text-primary">{r[0]}</td>
+                          <td className="border-b border-border/60 px-2 py-1.5 text-muted-foreground">{r[1]}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+                {s.code && (
+                  <pre className="mt-3 overflow-x-auto rounded-xl border border-border bg-secondary/50 p-3 font-mono text-xs leading-relaxed">
+                    {s.code}
                   </pre>
-                </>
-              )}
-              {s.list && (
-                <ul className="mt-2 space-y-1.5">
-                  {s.list.map((item) => (
-                    <li key={item} className="flex items-start gap-2 text-sm text-muted-foreground">
-                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary/60" />
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          ))}
+                )}
+                {s.apiRef && (
+                  <>
+                    <div className="mt-3 overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <tbody>
+                          {API_ROWS.map((r) => (
+                            <tr key={`${r.m} ${r.p}`}>
+                              <td className="whitespace-nowrap border-b border-border/60 px-2 py-1.5 align-top font-mono text-[11px] font-bold">
+                                <span
+                                  className={
+                                    r.m === 'GET'
+                                      ? 'text-emerald-600 dark:text-emerald-400'
+                                      : r.m === 'DELETE'
+                                        ? 'text-rose-600 dark:text-rose-400'
+                                        : 'text-amber-600 dark:text-amber-400'
+                                  }
+                                >
+                                  {r.m}
+                                </span>
+                              </td>
+                              <td className="border-b border-border/60 px-2 py-1.5 align-top font-mono text-xs text-primary">
+                                {r.p}
+                              </td>
+                              <td className="whitespace-nowrap border-b border-border/60 px-2 py-1.5 align-top">
+                                <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                                  {r.scope}
+                                </span>
+                              </td>
+                              <td className="border-b border-border/60 px-2 py-1.5 align-top text-xs text-muted-foreground">
+                                {r.d[lang] ?? r.d.en}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <pre className="mt-3 overflow-x-auto rounded-xl border border-border bg-secondary/50 p-3 font-mono text-xs leading-relaxed">
+                      {SHAPES_CODE}
+                    </pre>
+                    <h3 className="mb-1 mt-4 text-sm font-bold">
+                      {{ hu: 'Példa kérések és válaszok', en: 'Example requests & responses', de: 'Beispiel-Anfragen und -Antworten', fr: 'Exemples de requêtes et de réponses', it: 'Esempi di richieste e risposte', es: 'Ejemplos de solicitudes y respuestas', ru: 'Примеры запросов и ответов', pl: 'Przykładowe żądania i odpowiedzi', pt: 'Exemplos de solicitações e respostas' }[lang]}
+                    </h3>
+                    <p className="mb-2 text-xs text-muted-foreground">
+                      {{
+                        hu: 'Valósághű mintaadatokkal — a mezőnevek és a válaszborítékok innen másolhatók.',
+                        en: 'With realistic sample data — copy field names and response envelopes from here.',
+                        de: 'Mit realistischen Beispieldaten — Feldnamen und Antwort-Umschläge hier abschreiben.',
+                        fr: 'Avec des données réalistes — copiez ici les noms de champs et les enveloppes de réponse.',
+                        it: 'Con dati di esempio realistici — copia da qui i nomi dei campi e le buste di risposta.',
+                        es: 'Con datos de ejemplo realistas — copia de aquí los nombres de campos y los sobres de respuesta.',
+                        ru: 'С реалистичными примерами данных — копируйте отсюда имена полей и конверты ответов.',
+                        pl: 'Z realistycznymi danymi przykładowymi — kopiuj stąd nazwy pól i koperty odpowiedzi.',
+                        pt: 'Com dados de exemplo realistas — copie daqui os nomes dos campos e os envelopes de resposta.'
+                      }[lang]}
+                    </p>
+                    <pre className="overflow-x-auto rounded-xl border border-border bg-secondary/50 p-3 font-mono text-xs leading-relaxed">
+                      {API_EXAMPLES}
+                    </pre>
+                  </>
+                )}
+                {s.list && (
+                  <ul className="mt-2 space-y-1.5">
+                    {s.list.map((item) => (
+                      <li key={item} className="flex items-start gap-2 text-sm text-muted-foreground">
+                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary/60" />
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ))}
+          </div>
         </div>
       </div>
-    </div>
+    </Page>
   )
 }

@@ -32,6 +32,9 @@ export interface Person {
   illegitimate: boolean
   /** Rufname / call name — the given name the person actually went by (GEDCOM _RUFNAME). */
   callName: string | null
+  /** Patronymic (отчество, e.g. "Петрович"), shown after the given name (GEDCOM _PATR).
+   *  Optional: absent means none (older snapshots, plugin payloads). */
+  patronymic?: string | null
   /** Name prefix / title before the name (GEDCOM NPFX, e.g. "Dr.", "ifj."). */
   namePrefix: string | null
   /** Name suffix after the name (GEDCOM NSFX, e.g. "Jr.", "III"). */
@@ -628,6 +631,37 @@ export type ResearchLogInput = Partial<Omit<ResearchLog, 'id' | 'createdAt'>>
 
 export type TodoPriority = 'low' | 'normal' | 'high'
 
+/** A short audio recording attached to a person (table `voice_notes`). */
+export interface VoiceNote {
+  id: string
+  personId: string
+  title: string
+  mimeType: string
+  durationMs: number
+  createdAt: string
+  updatedAt: string
+}
+
+/** A voice note inside a person-deletion snapshot: with the audio's location,
+ *  so "Undo" can put the recording back. */
+export interface VoiceNoteSnapshot extends VoiceNote {
+  filePath: string
+}
+
+/** A new recording as the renderer hands it over (audio bytes included). */
+export interface VoiceNoteCreate {
+  personId: string
+  title?: string
+  mimeType: string
+  durationMs: number
+  data: Uint8Array
+}
+
+export type VoiceNotePatch = Partial<Pick<VoiceNote, 'title'>>
+
+/** Operating-system microphone permission for the app (macOS / Windows). */
+export type MicAccess = 'granted' | 'denied' | 'restricted' | 'not-determined' | 'unknown'
+
 /** A task / to-do, optionally linked to one or more people. */
 export interface Todo {
   id: string
@@ -681,6 +715,7 @@ export interface CitationEdit {
 
 export type QueryField =
   | 'givenName'
+  | 'patronymic'
   | 'surname'
   | 'sex'
   | 'birthPlace'
@@ -796,6 +831,9 @@ export interface PersonSnapshot {
   /** Families removed because deleting this person left them empty (no spouses,
    *  no children) — kept so undo can recreate them. */
   emptiedFamilies?: Family[]
+  /** The person's voice notes. Their audio is kept aside until the next start
+   *  (desktop) or for a while in memory (browser), so undo can restore it. */
+  voiceNotes?: VoiceNoteSnapshot[]
 }
 
 /** A deleted document (the media file is kept on disk so it can be restored). */
@@ -1192,6 +1230,7 @@ export interface NameGroup {
 /** The survivor's final field values, chosen field-by-field in the merge dialog. */
 export interface MergeResolution {
   givenName?: string
+  patronymic?: string | null
   surname?: string
   sex?: Sex
   birthDate?: string | null

@@ -63,7 +63,7 @@
   },
   "about": {
     "title": "About",
-    "copyright": "© 2026 TreeMonk · All rights reserved",
+    "copyright": "© 2027 TreeMonk · All rights reserved",
     "fsCredit": "TreeMonk works with FamilySearch:"
   },
   "feedback": {
@@ -408,6 +408,7 @@
     "todos": "To-dos"
   },
   "todos": {
+    "subtitle": "Research tasks with due dates, linked to people",
     "title": "To-dos",
     "new": "New to-do",
     "newTitle": "New to-do",
@@ -503,6 +504,7 @@
     },
     "field": {
       "given_name": "Given name",
+      "patronymic": "Patronymic",
       "surname": "Surname",
       "sex": "Sex",
       "birth_date": "Birth date",
@@ -533,6 +535,7 @@
     }
   },
   "people": {
+    "subtitle": "Everyone in your family tree — search, filter and sort",
     "anySex": "Any",
     "results": "{{count}} results",
     "clear": "Clear",
@@ -555,6 +558,7 @@
     "christeningYear": "Christening year — no birth date recorded"
   },
   "families": {
+    "subtitle": "Marriages and partnerships, with their children",
     "search": "Search spouses, children or place…",
     "results_one": "{{count}} family",
     "results_other": "{{count}} families",
@@ -1079,6 +1083,7 @@
     "fields": {
       "surname": "Last name",
       "givenName": "First name",
+      "patronymic": "Patronymic",
       "sex": "Sex",
       "birthPlace": "Birth place",
       "deathPlace": "Death place",
@@ -1178,6 +1183,7 @@
     "fsSignedOutDesc": "Not signed in. Sign in to sync and import."
   },
   "common": {
+    "clearSearch": "Clear search",
     "done": "Done",
     "copy": "Copy",
     "dragToReorder": "Drag to reorder",
@@ -1790,6 +1796,8 @@
     "markVerified": "Mark as verified",
     "callName": "Call name",
     "callNameHint": "the name they went by",
+    "patronymic": "Patronymic",
+    "patronymicHint": "e.g. Petrovich",
     "namePrefix": "Name prefix",
     "nameSuffix": "Name suffix",
     "stillborn": "Stillborn",
@@ -1797,6 +1805,8 @@
     "privateHint": "(marked \"confidential\" in GEDCOM exports)",
     "dateQualifierHint": "Qualifiers: \"abt 1850\", \"before 1850\", \"after 1850\", \"between 1850 and 1860\" · Julian: \"1700-02-11 (J)\" · dual year: \"1699/1700\"",
     "givenNamesHint": "Type a name; space or Enter starts the next one; drag the chips to reorder — the number shows each position. Mark the one they went by in the Call name field.",
+    "givenChipEdit": "Click to edit",
+    "givenChipEditDrag": "Click to edit, drag to reorder",
     "addFather": "Add father",
     "addMother": "Add mother",
     "addParentPair": "Add parent pair (e.g. adoptive)",
@@ -1806,7 +1816,7 @@
     "unlinkParents": "Unlink from parents",
     "unlinkParentsTitle": "Unlink {{name}} from this parent pair?",
     "unlinkParentsBody": "Only the child–parents link is removed — no person is deleted.",
-    "moreNameFields": "More name fields (prefix, suffix)",
+    "moreNameFields": "More name fields (patronymic, prefix, suffix)",
     "moreData": "More data",
     "srcYearInferred": "This year comes from the related event — the source itself carries no date.",
     "showOnMapHistorical": "On a historical map",
@@ -2745,6 +2755,7 @@
     "controls": "Controls"
   },
   "researchView": {
+    "subtitle": "Research notes from every person, in one place",
     "title": "Research notes",
     "count": "{{count}} entries",
     "all": "All",
@@ -2925,6 +2936,7 @@
     "textSize": "Smallest name label: {{size}} pt",
     "smallText": "Names will be small on this page. Increase the width or use a tiled PDF at original size.",
     "pageLimit": "PDF pages cannot exceed 4800 × 4800 mm. Choose SVG or tiled PDF; width must be at least 100 mm.",
+    "widthMin": "The width must be at least 100 mm.",
     "tiledHint": "Original type size, 8 mm overlap and crop marks. Print at 100% scale.",
     "living": "Living person",
     "relation": {
@@ -2938,5 +2950,56 @@
     "columns": "Columns",
     "layout": "Layout",
     "columnHint": "Fewer columns: larger labels, longer roll. This view follows family connections, not generation rows."
+  },
+  "voice": {
+    "title": "Voice notes",
+    "sectionTitle": "Sound & voice notes",
+    "audioSettings": "Sound settings",
+    "record": "Record",
+    "saving": "Saving…",
+    "pause": "Pause",
+    "resume": "Resume",
+    "play": "Play",
+    "stopSave": "Save",
+    "discard": "Discard",
+    "empty": "No voice notes yet. Tell what you know about this person, or record a relative's memories.",
+    "untitled": "Voice note",
+    "titlePlaceholder": "Title (e.g. Grandma's stories)",
+    "rename": "Click to rename",
+    "tooShort": "Recording too short, not saved.",
+    "saveFailed": "Could not save the recording.",
+    "maxReached": "Reached the {{min}}-minute recording limit; the recording was saved.",
+    "audioMissing": "The audio file is missing.",
+    "playError": "This recording can't be played.",
+    "deleteTitle": "Delete voice note",
+    "deleteBody": "“{{title}}”: the recording will be deleted permanently.",
+    "mic_denied": "TreeMonk has no access to the microphone. Allow it in your system's privacy settings, then try again.",
+    "mic_deniedManual": "Allow the microphone in your system's sound settings, then try again.",
+    "mic_deniedBrowser": "Your browser blocked the microphone for this site. Allow it via the icon at the left of the address bar, then try again.",
+    "mic_notFound": "No microphone found. Connect one, or pick another in Sound settings.",
+    "mic_busy": "Another program is using the microphone right now.",
+    "mic_unsupported": "Audio recording isn't supported here.",
+    "mic_other": "Could not start recording.",
+    "openSystemSettings": "Open system settings",
+    "mic": "Microphone",
+    "micDesc": "Used to record voice notes.",
+    "permission": "Access",
+    "permGranted": "allowed",
+    "permDenied": "blocked",
+    "permAsk": "not asked yet",
+    "permUnknown": "not granted yet",
+    "allowMic": "Allow microphone",
+    "inputDevice": "Input device",
+    "outputDevice": "Output device",
+    "systemDefault": "System default",
+    "deviceN": "Device {{n}}",
+    "refreshDevices": "Refresh device list",
+    "testMic": "Test microphone",
+    "testMicStop": "Stop test",
+    "testMicHint": "Speak: the bar should move with your voice.",
+    "speaker": "Speaker",
+    "speakerDesc": "Recordings play here.",
+    "speakerUnsupported": "In this browser recordings play on the system's default speaker.",
+    "testSpeaker": "Test speaker"
   }
 }

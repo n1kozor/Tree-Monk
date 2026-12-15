@@ -1,6 +1,7 @@
 import { getDb } from './connection'
 import { AppSettings, Families, People, Places } from './repo'
 import type { AtlasKind, AtlasPoint, Sex } from '@shared/types'
+import { orderedDisplayName } from '@shared/personName'
 
 /**
  * Data feed for the Atlas (map) view: every life event that can be pinned to a
@@ -23,17 +24,16 @@ interface EventPlaceRow {
   value: string | null
   owner_id: string
   given_name: string
+  patronymic: string | null
   surname: string
   sex: Sex
 }
 
 
 /** Display name in the stored UI language's order (hu: surname first). */
-function orderedName(given: string | null | undefined, surname: string | null | undefined): string {
-  const g = (given ?? '').trim()
-  const sn = (surname ?? '').trim()
+function orderedName(given: string | null | undefined, surname: string | null | undefined, patronymic?: string | null): string {
   const hu = (AppSettings.get('app_language') ?? '').startsWith('hu')
-  return (hu ? `${sn} ${g}` : `${g} ${sn}`).trim() || '—'
+  return orderedDisplayName({ givenName: given, surname, patronymic }, hu) || '—'
 }
 
 export function buildAtlasPoints(): AtlasPoint[] {
@@ -62,7 +62,7 @@ export function buildAtlasPoints(): AtlasPoint[] {
     out.push({
       kind,
       personId,
-      personName: orderedName(p.givenName, p.surname),
+      personName: orderedName(p.givenName, p.surname, p.patronymic),
       sex: p.sex,
       year: yearNum(date),
       date,
@@ -94,7 +94,7 @@ export function buildAtlasPoints(): AtlasPoint[] {
     getDb()
       .prepare(
         `SELECT e.type, e.date, ${withEnd ? 'e.end_date' : 'NULL AS end_date'}, e.place, e.value, e.owner_id,
-                p.given_name, p.surname, p.sex
+                p.given_name, p.surname, p.patronymic, p.sex
          FROM events e JOIN people p ON p.id = e.owner_id
          WHERE e.owner_type = 'person' AND e.place IS NOT NULL AND trim(e.place) <> ''
          ORDER BY e.owner_id, (e.date IS NULL OR e.date = ''), e.date, e.ordinal`
@@ -113,7 +113,7 @@ export function buildAtlasPoints(): AtlasPoint[] {
     out.push({
       kind: residence ? 'residence' : 'other',
       personId: r.owner_id,
-      personName: orderedName(r.given_name, r.surname),
+      personName: orderedName(r.given_name, r.surname, r.patronymic),
       sex: r.sex,
       year: yearNum(r.date),
       date: r.date,

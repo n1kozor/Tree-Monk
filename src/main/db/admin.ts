@@ -9,6 +9,7 @@ import { People } from './repo'
 // (the `settings` and `audit_state` config rows) are intentionally kept.
 const TABLES = [
   // Person-owned facts
+  'voice_notes',
   'aliases',
   'occupations',
   'events',
@@ -91,10 +92,12 @@ export function removeNamelessStubs(opts: { keepSpouses?: boolean } = {}): numbe
     .prepare(
       `DELETE FROM people
        WHERE trim(coalesce(given_name, '')) = '' AND trim(coalesce(surname, '')) = ''
+         AND trim(coalesce(patronymic, '')) = ''
          AND coalesce(birth_date, '') = '' AND coalesce(death_date, '') = ''
          AND coalesce(christening_date, '') = ''
          AND coalesce(fs_id, '') = ''
          AND id NOT IN (SELECT child_id FROM family_children)
+         AND id NOT IN (SELECT person_id FROM voice_notes)
          ${spouseGuard}`
     )
     .run()
@@ -108,10 +111,11 @@ export function removeNamelessStubs(opts: { keepSpouses?: boolean } = {}): numbe
 
 /**
  * Thorough "delete empty people" for the Settings button. Removes a person that
- * carries NO data at all — no name, no dates/places, no religion/occupation/notes/
- * photo, and no attached records (occupations, events, aliases, documents,
- * citations, research) — INCLUDING empty child placeholders (their family link
- * just cascades away). It deliberately keeps anyone who is a PARENT of a family
+ * carries NO data at all — no name (patronymic included), no dates/places, no
+ * religion/occupation/notes/photo, and no attached records (occupations, events,
+ * aliases, documents, citations, research, voice notes) — INCLUDING empty child
+ * placeholders (their family link just cascades away). It deliberately keeps
+ * anyone who is a PARENT of a family
  * that has children, so no real lineage is ever orphaned. Then drops the families
  * left with neither parents nor children.
  */
@@ -121,6 +125,7 @@ export function removeEmptyPeople(): number {
     .prepare(
       `DELETE FROM people
        WHERE trim(coalesce(given_name, '')) = '' AND trim(coalesce(surname, '')) = ''
+         AND trim(coalesce(patronymic, '')) = ''
          AND coalesce(birth_date, '') = '' AND coalesce(birth_place, '') = ''
          AND coalesce(death_date, '') = '' AND coalesce(death_place, '') = ''
          AND coalesce(christening_date, '') = '' AND coalesce(christening_place, '') = ''
@@ -133,6 +138,7 @@ export function removeEmptyPeople(): number {
          AND id NOT IN (SELECT person_id FROM person_documents)
          AND id NOT IN (SELECT owner_id FROM citations WHERE owner_type = 'person')
          AND id NOT IN (SELECT person_id FROM research_logs WHERE person_id IS NOT NULL)
+         AND id NOT IN (SELECT person_id FROM voice_notes)
          AND id NOT IN (
            SELECT f.husband_id FROM families f
              WHERE f.husband_id IS NOT NULL
@@ -163,6 +169,12 @@ export function wipeDatabase(): void {
   try {
     const dir = mediaDir()
     const rows = db.prepare('SELECT file_path FROM documents').all() as { file_path: string | null }[]
+    // Voice-note recordings live under the same media folder (media/voice).
+    try {
+      rows.push(...(db.prepare('SELECT file_path FROM voice_notes').all() as { file_path: string | null }[]))
+    } catch {
+      /* voice_notes table not created yet */
+    }
     for (const r of rows) {
       const p = r.file_path
       if (p && p.startsWith(dir) && existsSync(p)) {

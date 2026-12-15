@@ -1,0 +1,288 @@
+/*
+ * The launch splash (Preloader.tsx): one tree growing from seed to canopy.
+ *
+ * Every motion is a plain CSS animation. They need no JavaScript per frame, and
+ * the long idle sway is a transform on an HTML layer, which the compositor can
+ * run on its own while the first data load keeps the main thread busy.
+ *
+ * Each element's resting style is its FINISHED look; the animations only lead
+ * up to it. With motion switched off (the OS "reduce motion" setting or the
+ * app's own Animations toggle) the grown tree simply stands there.
+ */
+
+.tm-splash {
+  /* --tm-teal / --tm-teal-light / --tm-deep / --tm-brand-ink come from
+     lib/brand.ts, set inline by the component. */
+  --tm-wood: var(--tm-deep);
+  --tm-leaf-1: var(--tm-teal-light);
+  --tm-leaf-2: var(--tm-teal);
+  --tm-leaf-3: var(--tm-deep);
+  --tm-ink: var(--tm-brand-ink);
+  --tm-accent: var(--tm-deep);
+  --tm-soil: hsl(var(--foreground) / 0.2);
+  --tm-ease-grow: cubic-bezier(0.37, 0, 0.18, 1);
+  --tm-ease-unfurl: cubic-bezier(0.3, 1.45, 0.55, 1);
+  --tm-ease-rise: cubic-bezier(0.22, 1, 0.36, 1);
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+.dark .tm-splash {
+  --tm-wood: color-mix(in srgb, var(--tm-teal) 62%, var(--tm-deep));
+  --tm-leaf-3: color-mix(in srgb, var(--tm-deep) 82%, var(--tm-teal));
+  --tm-ink: hsl(var(--foreground));
+  --tm-accent: var(--tm-teal-light);
+  --tm-soil: hsl(var(--foreground) / 0.24);
+}
+
+/* A breath of light behind the crown: static, barely there. */
+.tm-splash::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(34rem 26rem at 50% 38%, hsl(var(--brand) / 0.075), transparent 70%);
+}
+
+/* ---- The emblem: a still layer (soil, seed, roots) + a swaying crown ---- */
+
+.tm-emblem {
+  position: relative;
+  width: clamp(190px, 40vh, 330px);
+  /* aspect-ratio is set inline from the viewBox */
+}
+
+.tm-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Lines that draw themselves. pathLength="1" on each path makes the dash
+   pattern relative: 1 of dash, then more than the whole path of gap. */
+.tm-draw {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 1.1;
+  stroke-dashoffset: 0;
+  animation-name: tm-draw;
+  animation-timing-function: var(--tm-ease-grow);
+  animation-fill-mode: both;
+}
+
+@keyframes tm-draw {
+  from {
+    stroke-dashoffset: 1.02;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.tm-wood {
+  stroke: var(--tm-wood);
+}
+
+/* Underground: the same wood, fainter. */
+.tm-roots {
+  opacity: 0.46;
+}
+
+/* The soil hairline fades out at both ends; its gradient's stops take
+   currentColor from the gradient element itself. */
+.tm-soil-grad {
+  color: var(--tm-soil);
+}
+
+.tm-soil {
+  stroke: url(#tm-soil-fade);
+  stroke-width: 0.7;
+}
+
+.tm-seed {
+  fill: var(--tm-wood);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tm-seed 0.55s var(--tm-ease-unfurl) 0.1s both;
+}
+
+@keyframes tm-seed {
+  from {
+    transform: scale(0);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* Leaves open from the point where they sit on the twig: a quick fade so no
+   speck shows at scale 0, and a springy unfurl with a half-turn of its own
+   (--tm-twist, set per leaf so each opens away from its twig). */
+.tm-leaf {
+  transform-origin: 0 0;
+  animation:
+    tm-unfurl 0.75s var(--tm-ease-unfurl) both,
+    tm-appear 0.18s linear both;
+}
+
+@keyframes tm-unfurl {
+  from {
+    transform: rotate(var(--tm-twist, -20deg)) scale(0.08);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes tm-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.tm-tone-1 {
+  fill: var(--tm-leaf-1);
+}
+.tm-tone-2 {
+  fill: var(--tm-leaf-2);
+}
+.tm-tone-3 {
+  fill: var(--tm-leaf-3);
+}
+
+.tm-vein {
+  fill: none;
+  stroke: #fff;
+  stroke-opacity: 0.3;
+  stroke-width: 0.5;
+  stroke-linecap: round;
+}
+
+/* Once grown, the crown sways around the foot of the trunk: a slow sine,
+   under a degree each way. The keyframe easings make it a pendulum (fastest
+   through the middle) instead of a stop-and-go. */
+.tm-sway {
+  /* transform-origin (the foot of the trunk) is set inline from the geometry */
+  animation: tm-sway 7s linear 3.1s infinite;
+}
+
+@keyframes tm-sway {
+  0% {
+    transform: rotate(0deg);
+    animation-timing-function: cubic-bezier(0.61, 1, 0.88, 1);
+  }
+  25% {
+    transform: rotate(0.85deg);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  75% {
+    transform: rotate(-0.85deg);
+    animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+/* ---- Type ---- */
+
+.tm-mark-clip {
+  overflow: hidden;
+  /* room for the descender-free wordmark's antialiasing, nothing more */
+  padding: 0.08em 0.1em 0.06em;
+}
+
+.tm-mark {
+  display: flex;
+  align-items: baseline;
+  font-size: 44px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--tm-ink);
+  animation: tm-rise 0.95s var(--tm-ease-rise) both;
+}
+
+.tm-mark-tree {
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+.tm-year {
+  margin-left: 0.24em;
+  font-weight: 300;
+  letter-spacing: -0.01em;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--tm-accent);
+  animation: tm-fade 0.9s ease-out both;
+}
+
+.tm-edition {
+  margin-top: 0.7rem;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.42em;
+  /* the tracking also trails the last letter; pull it back to stay centred */
+  margin-right: -0.42em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--tm-accent) 82%, transparent);
+  animation: tm-fade 0.8s ease-out both;
+}
+
+.tm-tagline {
+  margin-top: 0.85rem;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: hsl(var(--muted-foreground));
+  animation: tm-fade 0.9s ease-out both;
+}
+
+.tm-badge {
+  margin-top: 2rem;
+  animation: tm-fade 0.8s ease-out both;
+}
+
+@keyframes tm-rise {
+  from {
+    transform: translateY(108%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes tm-fade {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---- Motion off: the finished tree, at once ---- */
+
+.tm-splash.tm-still *,
+.tm-splash.tm-still *::before,
+.tm-splash.tm-still::before {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-splash *,
+  .tm-splash *::before {
+    animation: none !important;
+  }
+}

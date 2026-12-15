@@ -63,7 +63,7 @@
   },
   "about": {
     "title": "O programie",
-    "copyright": "© 2026 TreeMonk · Wszelkie prawa zastrzeżone",
+    "copyright": "© 2027 TreeMonk · Wszelkie prawa zastrzeżone",
     "fsCredit": "TreeMonk współpracuje z FamilySearch:"
   },
   "feedback": {
@@ -408,6 +408,7 @@
     "todos": "Zadania"
   },
   "todos": {
+    "subtitle": "Zadania badawcze z terminami, powiązane z osobami",
     "title": "Zadania",
     "new": "Nowe zadanie",
     "newTitle": "Nowe zadanie",
@@ -503,6 +504,7 @@
     },
     "field": {
       "given_name": "Imię",
+      "patronymic": "Imię odojcowskie",
       "surname": "Nazwisko",
       "sex": "Płeć",
       "birth_date": "Data urodzenia",
@@ -533,6 +535,7 @@
     }
   },
   "people": {
+    "subtitle": "Wszystkie osoby w Twoim drzewie — wyszukuj, filtruj i sortuj",
     "anySex": "Dowolna",
     "results": "{{count}} wyników",
     "clear": "Wyczyść",
@@ -555,6 +558,7 @@
     "christeningYear": "Rok chrztu — brak zapisanej daty urodzenia"
   },
   "families": {
+    "subtitle": "Małżeństwa i związki wraz z dziećmi",
     "search": "Szukaj małżonków, dzieci lub miejsca…",
     "results_one": "{{count}} rodzina",
     "results_few": "{{count}} rodziny",
@@ -1139,6 +1143,7 @@
     "fields": {
       "surname": "Nazwisko",
       "givenName": "Imię",
+      "patronymic": "Imię odojcowskie",
       "sex": "Płeć",
       "birthPlace": "Miejsce urodzenia",
       "deathPlace": "Miejsce zgonu",
@@ -1238,6 +1243,7 @@
     "fsSignedOutDesc": "Nie zalogowano. Zaloguj się, aby synchronizować i importować."
   },
   "common": {
+    "clearSearch": "Wyczyść wyszukiwanie",
     "done": "Gotowe",
     "copy": "Kopiuj",
     "dragToReorder": "Przeciągnij, aby zmienić kolejność",
@@ -1850,6 +1856,8 @@
     "markVerified": "Oznacz jako zweryfikowane",
     "callName": "Imię używane",
     "callNameHint": "imię, którym się posługiwał/a",
+    "patronymic": "Imię odojcowskie",
+    "patronymicHint": "np. Piotrowicz",
     "namePrefix": "Prefiks nazwiska",
     "nameSuffix": "Sufiks nazwiska",
     "stillborn": "Martwo urodzony",
@@ -1857,6 +1865,8 @@
     "privateHint": "(oznaczana „confidential” w eksportach GEDCOM)",
     "dateQualifierHint": "Kwalifikatory: „ok. 1850”, „przed 1850”, „po 1850”, „między 1850 a 1860” · juliański: „1700-02-11 (J)” · podwójny rok: „1699/1700”",
     "givenNamesHint": "Wpisz imię; spacja lub Enter zaczyna następne; przeciągaj etykiety, aby zmienić kolejność — numer pokazuje pozycję. Używane imię oznacz w polu Imię używane.",
+    "givenChipEdit": "Kliknij, aby edytować",
+    "givenChipEditDrag": "Kliknij, aby edytować, przeciągnij, aby zmienić kolejność",
     "addFather": "Dodaj ojca",
     "addMother": "Dodaj matkę",
     "addParentPair": "Dodaj parę rodziców (np. adopcyjnych)",
@@ -1866,7 +1876,7 @@
     "unlinkParents": "Odłącz od rodziców",
     "unlinkParentsTitle": "Odłączyć {{name}} od tej pary rodziców?",
     "unlinkParentsBody": "Usuwane jest tylko powiązanie dziecko–rodzice — nikt nie zostaje usunięty.",
-    "moreNameFields": "Więcej pól nazwiska (prefiks, sufiks)",
+    "moreNameFields": "Więcej pól nazwiska (imię odojcowskie, prefiks, sufiks)",
     "moreData": "Więcej danych",
     "srcYearInferred": "Ten rok pochodzi z powiązanego wydarzenia — samo źródło nie ma daty.",
     "showOnMapHistorical": "Na mapie historycznej",
@@ -2811,6 +2821,7 @@
     "controls": "Sterowanie"
   },
   "researchView": {
+    "subtitle": "Notatki badawcze wszystkich osób w jednym miejscu",
     "title": "Notatki badawcze",
     "count": "{{count}} wpisów",
     "all": "Wszystkie",
@@ -2991,6 +3002,7 @@
     "textSize": "Najmniejsza czcionka imienia: {{size}} pt",
     "smallText": "Imiona będą małe na tej stronie. Zwiększ szerokość lub wybierz wielostronicowy PDF w oryginalnym rozmiarze.",
     "pageLimit": "Strona PDF nie może przekraczać 4800 × 4800 mm. Wybierz SVG lub wielostronicowy PDF; minimalna szerokość to 100 mm.",
+    "widthMin": "Szerokość musi wynosić co najmniej 100 mm.",
     "tiledHint": "Oryginalny rozmiar czcionki, zakładka 8 mm i znaczniki cięcia. Drukuj w skali 100%.",
     "living": "Osoba żyjąca",
     "relation": {
@@ -3004,5 +3016,56 @@
     "columns": "Kolumny",
     "layout": "Układ",
     "columnHint": "Mniej kolumn: większe napisy, dłuższa rolka. Widok przedstawia więzi rodzinne, bez rzędów według pokoleń."
+  },
+  "voice": {
+    "title": "Notatki głosowe",
+    "sectionTitle": "Dźwięk i notatki głosowe",
+    "audioSettings": "Ustawienia dźwięku",
+    "record": "Nagraj",
+    "saving": "Zapisywanie…",
+    "pause": "Pauza",
+    "resume": "Wznów",
+    "play": "Odtwórz",
+    "stopSave": "Zapisz",
+    "discard": "Odrzuć",
+    "empty": "Brak notatek głosowych. Opowiedz, co wiesz o tej osobie, albo nagraj wspomnienia krewnego.",
+    "untitled": "Notatka głosowa",
+    "titlePlaceholder": "Tytuł (np. Opowieści babci)",
+    "rename": "Kliknij, aby zmienić nazwę",
+    "tooShort": "Nagranie jest za krótkie, nie zapisano.",
+    "saveFailed": "Nie udało się zapisać nagrania.",
+    "maxReached": "Osiągnięto limit {{min}} minut; nagranie zostało zapisane.",
+    "audioMissing": "Brak pliku dźwiękowego.",
+    "playError": "Nie można odtworzyć tego nagrania.",
+    "deleteTitle": "Usuń notatkę głosową",
+    "deleteBody": "„{{title}}”: nagranie zostanie trwale usunięte.",
+    "mic_denied": "TreeMonk nie ma dostępu do mikrofonu. Zezwól na niego w ustawieniach prywatności systemu i spróbuj ponownie.",
+    "mic_deniedManual": "Zezwól na mikrofon w ustawieniach dźwięku systemu i spróbuj ponownie.",
+    "mic_deniedBrowser": "Przeglądarka zablokowała mikrofon dla tej strony. Zezwól na niego ikoną po lewej stronie paska adresu i spróbuj ponownie.",
+    "mic_notFound": "Nie znaleziono mikrofonu. Podłącz go albo wybierz inny w ustawieniach dźwięku.",
+    "mic_busy": "Mikrofon jest teraz używany przez inny program.",
+    "mic_unsupported": "Nagrywanie dźwięku nie jest tu obsługiwane.",
+    "mic_other": "Nie udało się rozpocząć nagrywania.",
+    "openSystemSettings": "Otwórz ustawienia systemu",
+    "mic": "Mikrofon",
+    "micDesc": "Służy do nagrywania notatek głosowych.",
+    "permission": "Dostęp",
+    "permGranted": "dozwolony",
+    "permDenied": "zablokowany",
+    "permAsk": "jeszcze nie pytano",
+    "permUnknown": "jeszcze nie przyznano",
+    "allowMic": "Zezwól na mikrofon",
+    "inputDevice": "Urządzenie wejściowe",
+    "outputDevice": "Urządzenie wyjściowe",
+    "systemDefault": "Domyślne systemowe",
+    "deviceN": "Urządzenie {{n}}",
+    "refreshDevices": "Odśwież listę urządzeń",
+    "testMic": "Test mikrofonu",
+    "testMicStop": "Zakończ test",
+    "testMicHint": "Mów: pasek powinien poruszać się razem z twoim głosem.",
+    "speaker": "Głośnik",
+    "speakerDesc": "Tutaj odtwarzane są nagrania.",
+    "speakerUnsupported": "W tej przeglądarce nagrania odtwarzane są przez domyślny głośnik systemu.",
+    "testSpeaker": "Test głośnika"
   }
 }

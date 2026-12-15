@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ClipboardList, Search, X } from 'lucide-react'
-import { Input } from '@/components/ui/input'
+import { X } from 'lucide-react'
+import { Page, PageHeader, PageMeta, PageToolbar, SearchField } from '@/components/layout/Page'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn, fullName, yearOf } from '@/lib/utils'
 import { useDateFormat } from '@/hooks/useDateFormat'
@@ -67,28 +67,15 @@ export function ResearchView(): JSX.Element {
   const total = useMemo(() => groups.reduce((n, g) => n + g.list.length, 0), [groups])
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="space-y-2.5 border-b border-border/60 p-4">
-        <div className="flex items-center gap-2">
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
-            <ClipboardList className="h-4 w-4 text-primary" />
-            {t('researchView.title')}
-          </h2>
-          <span className="text-xs tabular-nums text-muted-foreground">
-            {t('researchView.count', { count: total })}
-          </span>
-          <div className="flex-1" />
-          <div className="relative w-64">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder={t('common.search')}
-              className="h-9 pl-8"
-            />
-          </div>
-        </div>
-        <div className="flex items-center gap-1.5 text-xs">
+    <Page>
+      <PageHeader
+        view="research"
+        subtitle={t('researchView.subtitle')}
+        meta={<PageMeta>{t('researchView.count', { count: total })}</PageMeta>}
+      />
+      <PageToolbar>
+        <SearchField value={q} onChange={setQ} />
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <button
             onClick={() => setResult('')}
             className={cn(
@@ -126,7 +113,7 @@ export function ResearchView(): JSX.Element {
             </button>
           )}
         </div>
-      </div>
+      </PageToolbar>
 
       <ScrollArea className="flex-1">
         <div className="mx-auto max-w-3xl space-y-4 p-4">
@@ -198,6 +185,6 @@ export function ResearchView(): JSX.Element {
           ))}
         </div>
       </ScrollArea>
-    </div>
+    </Page>
   )
 }

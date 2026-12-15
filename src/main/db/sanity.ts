@@ -4,6 +4,7 @@ import { listDismissedMerges, restoreMerge } from './duplicates'
 import { getDb } from './connection'
 import type { Person, SanityFix, SanityIssue, ValueKind } from '@shared/types'
 import { monthNumber } from '@shared/months'
+import { orderedDisplayName } from '@shared/personName'
 
 /**
  * Month name → 1–12 in English, Hungarian, German and French. FamilySearch /
@@ -109,8 +110,7 @@ function isUnparsableDate(date: string | null): boolean {
 /** Display name in the stored UI language's order (hu: surname first). */
 function name(p: Person): string {
   const hu = (AppSettings.get('app_language') ?? '').startsWith('hu')
-  const composed = hu ? `${p.surname} ${p.givenName}` : `${p.givenName} ${p.surname}`
-  return composed.trim() || '—'
+  return orderedDisplayName(p, hu) || '—'
 }
 
 /** Everything the user hid from the scans — anomalies, cleanup suggestions

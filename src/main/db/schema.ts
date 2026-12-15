@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS people (
   illegitimate    INTEGER NOT NULL DEFAULT 0,
   verified        INTEGER NOT NULL DEFAULT 0,
   call_name       TEXT,                     -- Rufname (GEDCOM _RUFNAME)
+  patronymic      TEXT,                     -- отчество (GEDCOM _PATR)
   name_prefix     TEXT,                     -- GEDCOM NPFX ("Dr.", "ifj.")
   name_suffix     TEXT,                     -- GEDCOM NSFX ("Jr.", "III")
   stillborn       INTEGER NOT NULL DEFAULT 0,
@@ -347,6 +348,21 @@ CREATE TABLE IF NOT EXISTS todo_people (
   person_id   TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
   PRIMARY KEY (todo_id, person_id)
 );
+
+-- Voice notes: short recordings attached to a person. The audio itself lives in
+-- the media folder (browser build: its own storage), file_path points at it.
+-- Additive → existing DBs gain it on the next launch.
+CREATE TABLE IF NOT EXISTS voice_notes (
+  id          TEXT PRIMARY KEY,
+  person_id   TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+  title       TEXT NOT NULL DEFAULT '',
+  file_path   TEXT NOT NULL,
+  mime_type   TEXT NOT NULL DEFAULT 'audio/webm',
+  duration_ms INTEGER NOT NULL DEFAULT 0,
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_voice_notes_person ON voice_notes(person_id);
 CREATE INDEX IF NOT EXISTS idx_todo_people_person ON todo_people(person_id);
 
 -- Life events / facts beyond the fixed vitals — residences (one person can have

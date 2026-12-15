@@ -63,7 +63,7 @@
   },
   "about": {
     "title": "Névjegy",
-    "copyright": "© 2026 TreeMonk · Minden jog fenntartva",
+    "copyright": "© 2027 TreeMonk · Minden jog fenntartva",
     "fsCredit": "A TreeMonk együttműködik a FamilySearch szolgáltatással:"
   },
   "feedback": {
@@ -408,6 +408,7 @@
     "todos": "Teendők"
   },
   "todos": {
+    "subtitle": "Kutatási feladatok határidőkkel, személyekhez kötve",
     "title": "Teendők",
     "new": "Új teendő",
     "newTitle": "Új teendő",
@@ -503,6 +504,7 @@
     },
     "field": {
       "given_name": "Keresztnév",
+      "patronymic": "Apai név (patronimikon)",
       "surname": "Vezetéknév",
       "sex": "Nem",
       "birth_date": "Születési dátum",
@@ -533,6 +535,7 @@
     }
   },
   "people": {
+    "subtitle": "A családfa minden személye — keresés, szűrés, rendezés",
     "anySex": "Mind",
     "results": "{{count}} találat",
     "clear": "Törlés",
@@ -555,6 +558,7 @@
     "christeningYear": "Keresztelési év — nincs rögzített születési dátum"
   },
   "families": {
+    "subtitle": "Házasságok és élettársi kapcsolatok, a gyermekeikkel",
     "search": "Házastárs, gyermek vagy hely keresése…",
     "results": "{{count}} család",
     "view": {
@@ -1050,6 +1054,7 @@
     "fields": {
       "surname": "Vezetéknév",
       "givenName": "Keresztnév",
+      "patronymic": "Apai név (patronimikon)",
       "sex": "Nem",
       "birthPlace": "Születési hely",
       "deathPlace": "Elhalálozás helye",
@@ -1149,6 +1154,7 @@
     "fsSignedOutDesc": "Nincs belépve. A szinkronhoz és az importhoz lépj be."
   },
   "common": {
+    "clearSearch": "Keresés törlése",
     "done": "Kész",
     "copy": "Másolás",
     "dragToReorder": "Húzd a sorrend átrendezéséhez",
@@ -1758,6 +1764,8 @@
     "markVerified": "Ellenőrzöttnek jelöl",
     "callName": "Hívónév",
     "callNameHint": "amelyiken szólították",
+    "patronymic": "Apai név (patronimikon)",
+    "patronymicHint": "pl. Petrovics",
     "namePrefix": "Névelőtag",
     "nameSuffix": "Névutótag",
     "stillborn": "Halva született",
@@ -1765,6 +1773,8 @@
     "privateHint": "(GEDCOM-exportban „confidential” jelölést kap)",
     "dateQualifierHint": "Minősítők: „kb. 1850”, „1850 előtt”, „1850 után”, „1850 és 1860 között” · Julián: „1700-02-11 (J)” · kettős év: „1699/1700”",
     "givenNamesHint": "Gépeld a nevet, szóköz vagy Enter új nevet kezd; a chipek húzással átrendezhetők — a sorszám mutatja a helyüket. A Hívónév mezőben jelölheted, melyiket használta.",
+    "givenChipEdit": "Kattints a szerkesztéshez",
+    "givenChipEditDrag": "Kattints a szerkesztéshez, húzd az átrendezéshez",
     "addFather": "Apa hozzáadása",
     "addMother": "Anya hozzáadása",
     "addParentPair": "Szülőpár hozzáadása (pl. örökbefogadó)",
@@ -1774,7 +1784,7 @@
     "unlinkParents": "Leválasztás a szülőpárról",
     "unlinkParentsTitle": "{{name}} leválasztása erről a szülőpárról?",
     "unlinkParentsBody": "Csak a gyermek–szülő kapcsolat szűnik meg — egyik személy sem törlődik.",
-    "moreNameFields": "További névmezők (előtag, utótag)",
+    "moreNameFields": "További névmezők (apai név, előtag, utótag)",
     "moreData": "További adatok",
     "srcYearInferred": "Ez az évszám a kapcsolódó eseményből származik — a forráson magán nincs dátum.",
     "showOnMapHistorical": "Történelmi térképen",
@@ -2713,6 +2723,7 @@
     "controls": "Beállítások"
   },
   "researchView": {
+    "subtitle": "A személyeknél rögzített kutatási jegyzetek egy helyen",
     "title": "Kutatási jegyzetek",
     "count": "{{count}} bejegyzés",
     "all": "Mind",
@@ -2893,6 +2904,7 @@
     "textSize": "Legkisebb névfelirat: {{size}} pt",
     "smallText": "Ekkora lapon a nevek aprók lesznek. Növeld a szélességet, vagy válassz eredeti méretű, több lapos PDF-et.",
     "pageLimit": "A PDF-lap legfeljebb 4800 × 4800 mm lehet. Válassz SVG-t vagy több lapos PDF-et; a szélesség legalább 100 mm legyen.",
+    "widthMin": "A szélesség legalább 100 mm legyen.",
     "tiledHint": "Eredeti betűméret, 8 mm átfedés és vágójelek. Nyomtatáskor 100% méretet válassz.",
     "living": "Élő személy",
     "relation": {
@@ -2906,5 +2918,56 @@
     "columns": "Oszlopok",
     "layout": "Elrendezés",
     "columnHint": "Kevesebb oszlop: nagyobb feliratok, hosszabb tekercs. Ez a nézet a rokoni kapcsolatokat követi, nem generációs sorokat."
+  },
+  "voice": {
+    "title": "Hangjegyzetek",
+    "sectionTitle": "Hang és hangjegyzetek",
+    "audioSettings": "Hangbeállítások",
+    "record": "Felvétel",
+    "saving": "Mentés…",
+    "pause": "Szünet",
+    "resume": "Folytatás",
+    "play": "Lejátszás",
+    "stopSave": "Mentés",
+    "discard": "Elvetés",
+    "empty": "Még nincs hangjegyzet. Mondd el, amit tudsz róla, vagy rögzítsd egy rokon emlékeit.",
+    "untitled": "Hangjegyzet",
+    "titlePlaceholder": "Cím (pl. Nagymama mesél)",
+    "rename": "Kattints az átnevezéshez",
+    "tooShort": "Túl rövid felvétel, nem mentettem.",
+    "saveFailed": "Nem sikerült menteni a felvételt.",
+    "maxReached": "Elérted a {{min}} perces felvételi korlátot, a felvételt mentettem.",
+    "audioMissing": "A hangfájl nem található.",
+    "playError": "A felvétel nem játszható le.",
+    "deleteTitle": "Hangjegyzet törlése",
+    "deleteBody": "„{{title}}”: a felvétel végleg törlődik.",
+    "mic_denied": "A TreeMonk nem kapott hozzáférést a mikrofonhoz. Engedélyezd a rendszer adatvédelmi beállításaiban, majd próbáld újra.",
+    "mic_deniedManual": "Engedélyezd a mikrofont a rendszer hangbeállításaiban, majd próbáld újra.",
+    "mic_deniedBrowser": "A böngésző letiltotta a mikrofont ennél az oldalnál. Engedélyezd a címsor bal oldalán lévő ikonnál, majd próbáld újra.",
+    "mic_notFound": "Nem található mikrofon. Csatlakoztass egyet, vagy válassz másikat a Hangbeállításokban.",
+    "mic_busy": "A mikrofont most egy másik program használja.",
+    "mic_unsupported": "Itt nem lehet hangot rögzíteni.",
+    "mic_other": "Nem sikerült elindítani a felvételt.",
+    "openSystemSettings": "Rendszerbeállítások megnyitása",
+    "mic": "Mikrofon",
+    "micDesc": "Ezzel készülnek a hangjegyzetek.",
+    "permission": "Hozzáférés",
+    "permGranted": "engedélyezve",
+    "permDenied": "letiltva",
+    "permAsk": "még nem kérdeztük",
+    "permUnknown": "még nincs megadva",
+    "allowMic": "Mikrofon engedélyezése",
+    "inputDevice": "Bemeneti eszköz",
+    "outputDevice": "Kimeneti eszköz",
+    "systemDefault": "Rendszer alapértelmezett",
+    "deviceN": "Eszköz {{n}}",
+    "refreshDevices": "Eszközlista frissítése",
+    "testMic": "Mikrofonpróba",
+    "testMicStop": "Próba vége",
+    "testMicHint": "Beszélj: a sávnak a hangoddal együtt kell mozognia.",
+    "speaker": "Hangszóró",
+    "speakerDesc": "Ezen szólnak a felvételek.",
+    "speakerUnsupported": "Ebben a böngészőben a rendszer alapértelmezett hangszórója szól.",
+    "testSpeaker": "Hangszóró próba"
   }
 }

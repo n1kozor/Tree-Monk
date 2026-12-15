@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { History, Loader2, Pencil, Plus, RefreshCw, Search, Trash2, Undo2, User, X } from 'lucide-react'
+import { Loader2, Pencil, Plus, RefreshCw, Trash2, Undo2, User, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Page, PageHeader, PageMeta, PageToolbar, SearchField } from '@/components/layout/Page'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { useAppStore } from '@/store/useAppStore'
 import { cn, fullName } from '@/lib/utils'
@@ -113,33 +113,28 @@ export function AuditView(): JSX.Element {
   const hasFilters = !!(search || entity || action)
 
   return (
-    <div className="flex h-full flex-col">
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-border/40 px-4 pt-4">
-        <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold">
-            <History className="h-5 w-5 text-primary" /> {t('audit.title')}
-          </h2>
-          <p className="text-xs text-muted-foreground">{t('audit.subtitle')}</p>
-        </div>
-        <Button variant="outline" size="sm" className="gap-1.5" onClick={() => void reload()}>
-          <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
-          {t('audit.refresh')}
-        </Button>
-      </div>
+    <Page>
+      <PageHeader
+        view="audit"
+        subtitle={t('audit.subtitle')}
+        meta={<PageMeta>{t('audit.count', { count: total })}</PageMeta>}
+        actions={
+          <Button variant="outline" size="sm" className="h-9 gap-2" onClick={() => void reload()}>
+            <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} />
+            {t('audit.refresh')}
+          </Button>
+        }
+      />
 
       {/* Filter toolbar */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-border/40 px-4 py-3">
-        <div className="relative min-w-[200px] flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            data-testid="audit-search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('audit.search')}
-            className="h-9 pl-8"
-          />
-        </div>
+      <PageToolbar className="flex flex-wrap items-center gap-2 space-y-0">
+        <SearchField
+          data-testid="audit-search"
+          value={search}
+          onChange={setSearch}
+          placeholder={t('audit.search')}
+          className="min-w-[200px] max-w-md flex-1"
+        />
         <select className={selectCls} value={entity} onChange={(e) => setEntity(e.target.value)}>
           <option value="">{t('audit.all')}</option>
           {ENTITIES.map((en) => (
@@ -168,10 +163,7 @@ export function AuditView(): JSX.Element {
             <X className="h-3.5 w-3.5" /> {t('audit.clear')}
           </Button>
         )}
-        <span className="ml-auto text-xs tabular-nums text-muted-foreground">
-          {t('audit.count', { count: total })}
-        </span>
-      </div>
+      </PageToolbar>
 
       {/* List */}
       <div className="flex-1 overflow-y-auto p-4">
@@ -303,6 +295,6 @@ export function AuditView(): JSX.Element {
           </div>
         </ConfirmDialog>
       )}
-    </div>
+    </Page>
   )
 }

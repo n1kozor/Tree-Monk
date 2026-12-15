@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto'
 import type Database from 'better-sqlite3'
 import { getDb } from './connection'
+import { VoiceNotes } from './voiceNotes'
 import type {
   AttributeInput,
   BoardEdge,
@@ -46,6 +47,7 @@ interface PersonRow {
   illegitimate: number
   verified: number
   call_name: string | null
+  patronymic: string | null
   name_prefix: string | null
   name_suffix: string | null
   stillborn: number
@@ -88,6 +90,7 @@ function mapPerson(r: PersonRow): Person {
     illegitimate: Boolean(r.illegitimate),
     verified: Boolean(r.verified),
     callName: r.call_name,
+    patronymic: r.patronymic,
     namePrefix: r.name_prefix,
     nameSuffix: r.name_suffix,
     stillborn: Boolean(r.stillborn),
@@ -134,9 +137,9 @@ export const People = {
     getDb()
       .prepare(
         `INSERT INTO people (id, gedcom_id, fs_id, given_name, surname, sex, birth_date, birth_place,
-          death_date, death_place, deceased, illegitimate, verified, call_name, name_prefix, name_suffix, stillborn, is_private, burial_date, burial_place, christening_date, christening_place, religion, birth_note, death_note, christening_note, burial_note, occupation, notes, profile_photo_id, profile_photo_crop, created_at, updated_at)
+          death_date, death_place, deceased, illegitimate, verified, call_name, patronymic, name_prefix, name_suffix, stillborn, is_private, burial_date, burial_place, christening_date, christening_place, religion, birth_note, death_note, christening_note, burial_note, occupation, notes, profile_photo_id, profile_photo_crop, created_at, updated_at)
          VALUES (@id, @gedcom_id, @fs_id, @given_name, @surname, @sex, @birth_date, @birth_place,
-          @death_date, @death_place, @deceased, @illegitimate, @verified, @call_name, @name_prefix, @name_suffix, @stillborn, @is_private, @burial_date, @burial_place, @christening_date, @christening_place, @religion, @birth_note, @death_note, @christening_note, @burial_note, @occupation, @notes, @profile_photo_id, @profile_photo_crop, @created_at, @updated_at)`
+          @death_date, @death_place, @deceased, @illegitimate, @verified, @call_name, @patronymic, @name_prefix, @name_suffix, @stillborn, @is_private, @burial_date, @burial_place, @christening_date, @christening_place, @religion, @birth_note, @death_note, @christening_note, @burial_note, @occupation, @notes, @profile_photo_id, @profile_photo_crop, @created_at, @updated_at)`
       )
       .run({
         id,
@@ -153,6 +156,7 @@ export const People = {
         illegitimate: input.illegitimate ? 1 : 0,
         verified: input.verified ? 1 : 0,
         call_name: input.callName ?? null,
+        patronymic: input.patronymic ?? null,
         name_prefix: input.namePrefix ?? null,
         name_suffix: input.nameSuffix ?? null,
         stillborn: input.stillborn ? 1 : 0,
@@ -183,7 +187,7 @@ export const People = {
       .prepare(
         `UPDATE people SET given_name=@given_name, surname=@surname, sex=@sex, birth_date=@birth_date,
           birth_place=@birth_place, death_date=@death_date, death_place=@death_place, deceased=@deceased, illegitimate=@illegitimate, verified=@verified,
-          call_name=@call_name, name_prefix=@name_prefix, name_suffix=@name_suffix, stillborn=@stillborn, is_private=@is_private,
+          call_name=@call_name, patronymic=@patronymic, name_prefix=@name_prefix, name_suffix=@name_suffix, stillborn=@stillborn, is_private=@is_private,
           burial_date=@burial_date, burial_place=@burial_place,
           christening_date=@christening_date, christening_place=@christening_place, religion=@religion,
           birth_note=@birth_note, death_note=@death_note, christening_note=@christening_note, burial_note=@burial_note,
@@ -205,6 +209,7 @@ export const People = {
         illegitimate: merged.illegitimate ? 1 : 0,
         verified: merged.verified ? 1 : 0,
         call_name: merged.callName ?? null,
+        patronymic: merged.patronymic ?? null,
         name_prefix: merged.namePrefix ?? null,
         name_suffix: merged.nameSuffix ?? null,
         stillborn: merged.stillborn ? 1 : 0,
@@ -247,6 +252,7 @@ export const People = {
       death_place: empty(e.deathPlace) && input.deathPlace ? input.deathPlace : e.deathPlace,
       deceased: e.deceased || input.deceased || !!input.deathDate || !!input.stillborn ? 1 : 0,
       call_name: empty(e.callName) && input.callName ? input.callName : e.callName,
+      patronymic: empty(e.patronymic ?? null) && input.patronymic ? input.patronymic : e.patronymic ?? null,
       name_prefix: empty(e.namePrefix) && input.namePrefix ? input.namePrefix : e.namePrefix,
       name_suffix: empty(e.nameSuffix) && input.nameSuffix ? input.nameSuffix : e.nameSuffix,
       stillborn: e.stillborn || input.stillborn ? 1 : 0,
@@ -274,6 +280,7 @@ export const People = {
       next.death_place !== e.deathPlace ||
       Boolean(next.deceased) !== e.deceased ||
       next.call_name !== e.callName ||
+      next.patronymic !== (e.patronymic ?? null) ||
       next.name_prefix !== e.namePrefix ||
       next.name_suffix !== e.nameSuffix ||
       Boolean(next.stillborn) !== e.stillborn ||
@@ -295,7 +302,7 @@ export const People = {
       .prepare(
         `UPDATE people SET given_name=@given_name, surname=@surname, sex=@sex, birth_date=@birth_date,
           birth_place=@birth_place, death_date=@death_date, death_place=@death_place, deceased=@deceased,
-          call_name=@call_name, name_prefix=@name_prefix, name_suffix=@name_suffix, stillborn=@stillborn, is_private=@is_private,
+          call_name=@call_name, patronymic=@patronymic, name_prefix=@name_prefix, name_suffix=@name_suffix, stillborn=@stillborn, is_private=@is_private,
           burial_date=@burial_date, burial_place=@burial_place,
           christening_date=@christening_date, christening_place=@christening_place, religion=@religion,
           birth_note=@birth_note, death_note=@death_note, christening_note=@christening_note, burial_note=@burial_note,
@@ -325,6 +332,7 @@ export const People = {
       death_place: pick(input.deathPlace, e.deathPlace),
       deceased: e.deceased || input.deceased || !!input.deathDate || !!input.stillborn ? 1 : 0,
       call_name: pick(input.callName, e.callName),
+      patronymic: pick(input.patronymic, e.patronymic ?? null),
       name_prefix: pick(input.namePrefix, e.namePrefix),
       name_suffix: pick(input.nameSuffix, e.nameSuffix),
       stillborn: e.stillborn || input.stillborn ? 1 : 0,
@@ -351,6 +359,7 @@ export const People = {
       next.death_place !== e.deathPlace ||
       Boolean(next.deceased) !== e.deceased ||
       next.call_name !== e.callName ||
+      next.patronymic !== (e.patronymic ?? null) ||
       next.name_prefix !== e.namePrefix ||
       next.name_suffix !== e.nameSuffix ||
       Boolean(next.stillborn) !== e.stillborn ||
@@ -370,7 +379,7 @@ export const People = {
       .prepare(
         `UPDATE people SET given_name=@given_name, surname=@surname, sex=@sex, birth_date=@birth_date,
           birth_place=@birth_place, death_date=@death_date, death_place=@death_place, deceased=@deceased,
-          call_name=@call_name, name_prefix=@name_prefix, name_suffix=@name_suffix, stillborn=@stillborn, is_private=@is_private,
+          call_name=@call_name, patronymic=@patronymic, name_prefix=@name_prefix, name_suffix=@name_suffix, stillborn=@stillborn, is_private=@is_private,
           burial_date=@burial_date, burial_place=@burial_place,
           christening_date=@christening_date, christening_place=@christening_place, religion=@religion,
           birth_note=@birth_note, death_note=@death_note, christening_note=@christening_note, burial_note=@burial_note,
@@ -425,7 +434,10 @@ export const People = {
         }),
       noteIds: (db.prepare("SELECT note_id FROM note_links WHERE owner_type='person' AND owner_id = ?").all(id) as {
         note_id: string
-      }[]).map((r) => r.note_id)
+      }[]).map((r) => r.note_id),
+      // The rows cascade with the person; the platform layer sets the audio
+      // aside (not deletes it) so an undo can bring the recordings back.
+      voiceNotes: VoiceNotes.forSnapshot(id)
     }
     db.prepare('DELETE FROM people WHERE id = ?').run(id)
     // The witness OWNER side has no FK (it points at two tables) — clean it up
@@ -453,28 +465,10 @@ export const People = {
   restore(snap: PersonSnapshot): void {
     const db = getDb()
     const p = snap.person
-    this.create(
-      {
-        gedcomId: p.gedcomId,
-        givenName: p.givenName,
-        surname: p.surname,
-        sex: p.sex,
-        birthDate: p.birthDate,
-        birthPlace: p.birthPlace,
-        deathDate: p.deathDate,
-        deathPlace: p.deathPlace,
-        deceased: p.deceased,
-        burialDate: p.burialDate,
-        burialPlace: p.burialPlace,
-        christeningDate: p.christeningDate,
-        christeningPlace: p.christeningPlace,
-        religion: p.religion,
-        occupation: p.occupation,
-        notes: p.notes,
-        profilePhotoId: p.profilePhotoId
-      },
-      p.id
-    )
+    // Every field of the person, not a hand-picked list: a list here once left
+    // out the call name, patronymic, prefix/suffix, FamilySearch ID, the event
+    // notes and the private/stillborn/verified flags, so undo blanked them.
+    this.create(p, p.id)
     // Recreate any families that were removed because they became empty, before
     // re-attaching this person to them below.
     for (const f of snap.emptiedFamilies ?? [])
@@ -494,6 +488,8 @@ export const People = {
       db.prepare('INSERT OR IGNORE INTO person_documents (person_id, document_id) VALUES (?, ?)').run(p.id, did)
     for (const cit of snap.citations) Citations.create(cit, cit.id)
     for (const nid of snap.noteIds) Notes.link(nid, 'person', p.id)
+    // Only the notes whose audio the platform layer could put back.
+    for (const v of snap.voiceNotes ?? []) VoiceNotes.restore({ ...v, personId: p.id })
   },
   findByGedcomId(gedcomId: string): Person | null {
     const row = getDb()

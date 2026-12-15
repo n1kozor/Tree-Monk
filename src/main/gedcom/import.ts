@@ -14,6 +14,7 @@ import {
   type GedNode
 } from './parser'
 import type { Family, GedcomImportResult, Person, Sex } from '@shared/types'
+import { splitPatronymic } from '@shared/personName'
 
 function parseName(value: string | null): { given: string; surname: string } {
   if (!value) return { given: '', surname: '' }
@@ -478,7 +479,12 @@ export function importGedcomText(text: string, mediaBaseDir: string | null = nul
     for (const indi of indis) {
       const xref = indi.xref!
       const nameNode = child(indi, 'NAME')
-      const { given, surname } = parseName(nameNode?.value ?? null)
+      const parsed = parseName(nameNode?.value ?? null)
+      const surname = parsed.surname
+      // Patronymic (our _PATR tag): stored apart, and peeled off the end of the
+      // given-name part where our export (and most programs) also put it.
+      const patronymic = nameNode ? childValue(nameNode, '_PATR')?.trim() || null : null
+      const given = splitPatronymic(parsed.given, patronymic)
       const birth = eventDetails(indi, 'BIRT')
       const death = eventDetails(indi, 'DEAT')
       const burial = eventDetails(indi, 'BURI')
@@ -516,6 +522,7 @@ export function importGedcomText(text: string, mediaBaseDir: string | null = nul
           ? childValue(indi, '_FSFTID')
           : null,
         givenName: given,
+        patronymic,
         surname,
         sex: mapSex(childValue(indi, 'SEX')),
         birthDate: birth.date,

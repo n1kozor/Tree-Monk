@@ -82,4 +82,8 @@ mac:
   # once to bypass Gatekeeper). `identity: null` skips code signing cleanly so
   # the CI build never fails for a missing certificate.
   identity: null
+  # Voice notes record from the microphone; macOS shows this text when it asks
+  # for permission (without it the system silently refuses the microphone).
+  extendInfo:
+    NSMicrophoneUsageDescription: TreeMonk records voice notes for the people in your family tree. Recordings stay on this computer.
 npmRebuild: true

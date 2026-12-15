@@ -1,6 +1,7 @@
 import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 import i18n from '@/i18n'
+import { givenWithPatronymic } from '@shared/personName'
 
 export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs))
@@ -10,8 +11,9 @@ export function cn(...inputs: ClassValue[]): string {
  * Orders a name per the active UI language: Hungarian puts the family name
  * FIRST (`Vezeték Keresztnév`), every other language keeps `Given Surname`.
  */
-export function formatName(given?: string | null, surname?: string | null): string {
-  const g = (given ?? '').trim()
+export function formatName(given?: string | null, surname?: string | null, patronymic?: string | null): string {
+  // The patronymic (отчество) always follows the given name: "Иван Петрович".
+  const g = givenWithPatronymic(given, patronymic)
   const s = (surname ?? '').trim()
   // Empty → return '' so callers can fall back to a pre-built combined name.
   if (!g && !s) return ''
@@ -27,8 +29,8 @@ export function yearOf(date?: string | null): string {
   return m ? m[0] : ''
 }
 
-export function fullName(p: { givenName: string; surname: string }): string {
-  return formatName(p.givenName, p.surname) || '—'
+export function fullName(p: { givenName: string; surname: string; patronymic?: string | null }): string {
+  return formatName(p.givenName, p.surname, p.patronymic) || '—'
 }
 
 export function initials(p: { givenName: string; surname: string }): string {

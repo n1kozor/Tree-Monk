@@ -5,6 +5,8 @@ import type { ReleaseEntry } from '@shared/types'
 import { cn } from '@/lib/utils'
 import { localizeReleaseNotes } from '@/lib/releaseNotes'
 import { Markdown } from '@/components/common/Markdown'
+import { Button } from '@/components/ui/button'
+import { Page, PageHeader, PageMeta } from '@/components/layout/Page'
 
 /** Compare two semver-ish strings → negative if a<b, positive if a>b. */
 function cmpVersion(a: string, b: string): number {
@@ -54,31 +56,18 @@ export function ChangelogView(): JSX.Element {
   )
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden">
-      {/* Header */}
-      <header className="flex items-center gap-3 border-b border-border/40 px-6 py-4">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-500">
-          <Sparkles className="h-5 w-5" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-lg font-semibold leading-tight">{t('changelog.title')}</h1>
-          <p className="truncate text-xs text-muted-foreground">{t('changelog.subtitle')}</p>
-        </div>
-        {current && (
-          <span className="rounded-xl border border-border/40 bg-secondary/40 px-2.5 py-1 font-mono text-xs text-muted-foreground">
-            {t('changelog.current', { version: current })}
-          </span>
-        )}
-        <button
-          onClick={() => void load()}
-          disabled={loading}
-          title={t('changelog.refresh')}
-          className="flex items-center gap-1.5 rounded-xl border border-border/40 px-2.5 py-1.5 text-xs font-medium text-foreground/80 transition-colors hover:bg-accent disabled:opacity-50"
-        >
-          {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-          {t('changelog.refresh')}
-        </button>
-      </header>
+    <Page>
+      <PageHeader
+        view="changelog"
+        subtitle={t('changelog.subtitle')}
+        meta={current ? <PageMeta className="font-mono">{t('changelog.current', { version: current })}</PageMeta> : undefined}
+        actions={
+          <Button variant="outline" size="sm" className="h-9 gap-2" onClick={() => void load()} disabled={loading}>
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+            {t('changelog.refresh')}
+          </Button>
+        }
+      />
 
       {/* Body */}
       <div className="flex-1 overflow-y-auto px-6 py-5">
@@ -181,6 +170,6 @@ export function ChangelogView(): JSX.Element {
           </div>
         )}
       </div>
-    </div>
+    </Page>
   )
 }

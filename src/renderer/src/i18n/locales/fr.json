@@ -63,7 +63,7 @@
   },
   "about": {
     "title": "À propos",
-    "copyright": "© 2026 TreeMonk · Tous droits réservés",
+    "copyright": "© 2027 TreeMonk · Tous droits réservés",
     "fsCredit": "TreeMonk fonctionne avec FamilySearch :"
   },
   "feedback": {
@@ -268,6 +268,7 @@
     "todos": "À faire"
   },
   "common": {
+    "clearSearch": "Effacer la recherche",
     "done": "Terminé",
     "copy": "Copier",
     "dragToReorder": "Faire glisser pour réordonner",
@@ -311,6 +312,7 @@
     "aged": "à {{n}} ans"
   },
   "people": {
+    "subtitle": "Toutes les personnes de votre arbre — recherche, filtres et tri",
     "anySex": "Tous",
     "results": "{{count}} résultats",
     "clear": "Effacer",
@@ -333,6 +335,7 @@
     "christeningYear": "Année de baptême — aucune date de naissance saisie"
   },
   "families": {
+    "subtitle": "Mariages et unions, avec leurs enfants",
     "search": "Chercher un conjoint, un enfant ou un lieu…",
     "results_one": "{{count}} famille",
     "results_other": "{{count}} familles",
@@ -1145,6 +1148,7 @@
     "deleteConfirm": "Supprimer toute la conversation ? Elle sera supprimée du serveur et de votre appareil — cette action est irréversible."
   },
   "todos": {
+    "subtitle": "Tâches de recherche avec échéance, liées aux personnes",
     "title": "Tâches",
     "new": "Nouvelle tâche",
     "newTitle": "Nouvelle tâche",
@@ -1222,6 +1226,7 @@
     },
     "field": {
       "given_name": "Prénom",
+      "patronymic": "Patronyme",
       "surname": "Nom",
       "sex": "Sexe",
       "birth_date": "Date de naissance",
@@ -1651,6 +1656,7 @@
     "fields": {
       "surname": "Nom",
       "givenName": "Prénom",
+      "patronymic": "Patronyme",
       "sex": "Sexe",
       "birthPlace": "Lieu de naissance",
       "deathPlace": "Lieu de décès",
@@ -1814,6 +1820,8 @@
     "markVerified": "Marquer comme vérifié(e)",
     "callName": "Prénom usuel",
     "callNameHint": "le prénom utilisé au quotidien",
+    "patronymic": "Patronyme",
+    "patronymicHint": "p. ex. Petrovitch",
     "namePrefix": "Préfixe du nom",
     "nameSuffix": "Suffixe du nom",
     "stillborn": "Mort-né(e)",
@@ -1821,6 +1829,8 @@
     "privateHint": "(marquée « confidentielle » dans les exports GEDCOM)",
     "dateQualifierHint": "Qualificatifs : « vers 1850 », « avant 1850 », « après 1850 », « entre 1850 et 1860 » · Julien : « 1700-02-11 (J) » · double année : « 1699/1700 »",
     "givenNamesHint": "Saisissez un prénom ; Espace ou Entrée passe au suivant ; faites glisser les pastilles pour les réordonner — le numéro indique la position. Indiquez le prénom usuel dans le champ Prénom usuel.",
+    "givenChipEdit": "Cliquez pour modifier",
+    "givenChipEditDrag": "Cliquez pour modifier, faites glisser pour réordonner",
     "addFather": "Ajouter le père",
     "addMother": "Ajouter la mère",
     "addParentPair": "Ajouter un couple de parents (par ex. adoptifs)",
@@ -1830,7 +1840,7 @@
     "unlinkParents": "Dissocier des parents",
     "unlinkParentsTitle": "Dissocier {{name}} de ce couple de parents ?",
     "unlinkParentsBody": "Seul le lien enfant–parents sera supprimé — aucune personne ne sera supprimée.",
-    "moreNameFields": "Plus de champs de nom (préfixe, suffixe)",
+    "moreNameFields": "Plus de champs de nom (patronyme, préfixe, suffixe)",
     "moreData": "Plus de données",
     "srcYearInferred": "Cette année provient de l'événement associé — la source elle-même n'a pas de date.",
     "showOnMapHistorical": "Sur une carte historique",
@@ -2370,6 +2380,7 @@
     "noFamily": "Aucune famille enregistrée."
   },
   "researchView": {
+    "subtitle": "Les notes de recherche de toutes les personnes, au même endroit",
     "title": "Notes de recherche",
     "count": "{{count}} entrée(s)",
     "all": "Toutes",
@@ -2926,6 +2937,7 @@
     "textSize": "Plus petit nom : {{size}} pt",
     "smallText": "Les noms seront petits sur cette page. Augmentez la largeur ou choisissez un PDF en mosaïque à taille originale.",
     "pageLimit": "Une page PDF ne peut dépasser 4800 × 4800 mm. Choisissez SVG ou un PDF en mosaïque ; la largeur minimale est de 100 mm.",
+    "widthMin": "La largeur doit être d’au moins 100 mm.",
     "tiledHint": "Taille de texte originale, chevauchement de 8 mm et repères de coupe. Imprimez à 100%.",
     "living": "Personne vivante",
     "relation": {
@@ -2939,5 +2951,56 @@
     "columns": "Colonnes",
     "layout": "Disposition",
     "columnHint": "Moins de colonnes : textes plus grands, rouleau plus long. Cette vue suit les liens familiaux, sans rangées par génération."
+  },
+  "voice": {
+    "title": "Notes vocales",
+    "sectionTitle": "Son et notes vocales",
+    "audioSettings": "Réglages du son",
+    "record": "Enregistrer",
+    "saving": "Sauvegarde…",
+    "pause": "Pause",
+    "resume": "Reprendre",
+    "play": "Lire",
+    "stopSave": "Sauvegarder",
+    "discard": "Abandonner",
+    "empty": "Aucune note vocale pour l'instant. Racontez ce que vous savez de cette personne, ou enregistrez les souvenirs d'un proche.",
+    "untitled": "Note vocale",
+    "titlePlaceholder": "Titre (ex. Grand-mère raconte)",
+    "rename": "Cliquez pour renommer",
+    "tooShort": "Enregistrement trop court, non sauvegardé.",
+    "saveFailed": "Impossible de sauvegarder l'enregistrement.",
+    "maxReached": "Limite de {{min}} minutes atteinte ; l'enregistrement a été sauvegardé.",
+    "audioMissing": "Le fichier audio est introuvable.",
+    "playError": "Impossible de lire cet enregistrement.",
+    "deleteTitle": "Supprimer la note vocale",
+    "deleteBody": "« {{title}} » : l'enregistrement sera définitivement supprimé.",
+    "mic_denied": "TreeMonk n'a pas accès au microphone. Autorisez-le dans les paramètres de confidentialité du système, puis réessayez.",
+    "mic_deniedManual": "Autorisez le microphone dans les paramètres audio du système, puis réessayez.",
+    "mic_deniedBrowser": "Le navigateur a bloqué le microphone pour ce site. Autorisez-le via l'icône à gauche de la barre d'adresse, puis réessayez.",
+    "mic_notFound": "Aucun microphone trouvé. Branchez-en un ou choisissez-en un autre dans les réglages du son.",
+    "mic_busy": "Un autre programme utilise actuellement le microphone.",
+    "mic_unsupported": "L'enregistrement audio n'est pas pris en charge ici.",
+    "mic_other": "Impossible de démarrer l'enregistrement.",
+    "openSystemSettings": "Ouvrir les paramètres du système",
+    "mic": "Microphone",
+    "micDesc": "Sert à enregistrer les notes vocales.",
+    "permission": "Accès",
+    "permGranted": "autorisé",
+    "permDenied": "bloqué",
+    "permAsk": "pas encore demandé",
+    "permUnknown": "pas encore accordé",
+    "allowMic": "Autoriser le microphone",
+    "inputDevice": "Périphérique d'entrée",
+    "outputDevice": "Périphérique de sortie",
+    "systemDefault": "Par défaut du système",
+    "deviceN": "Périphérique {{n}}",
+    "refreshDevices": "Actualiser la liste",
+    "testMic": "Tester le microphone",
+    "testMicStop": "Arrêter le test",
+    "testMicHint": "Parlez : la barre doit suivre votre voix.",
+    "speaker": "Haut-parleur",
+    "speakerDesc": "Les enregistrements sont lus ici.",
+    "speakerUnsupported": "Dans ce navigateur, les enregistrements sont lus sur le haut-parleur par défaut du système.",
+    "testSpeaker": "Tester le haut-parleur"
   }
 }

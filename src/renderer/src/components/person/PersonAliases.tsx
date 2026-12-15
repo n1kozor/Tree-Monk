@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus, Tag, X } from 'lucide-react'
-import { Input } from '@/components/ui/input'
+import { SuggestInput } from '@/components/common/SuggestInput'
 import { Button } from '@/components/ui/button'
 import { useAppStore } from '@/store/useAppStore'
 import { formatName } from '@/lib/utils'
@@ -131,10 +131,13 @@ export function PersonAliases({ personId }: { personId: string }): JSX.Element {
         </select>
         {/* Hungarian writes the family name first; other languages given first. */}
         {(i18n.language === 'hu' ? (['surname', 'given'] as const) : (['given', 'surname'] as const)).map((k) => (
-          <Input
+          <SuggestInput
             key={k}
+            kind={k === 'surname' ? 'surname' : 'given'}
+            lastWord={k !== 'surname'}
+            wrapperClassName="min-w-0 flex-1"
             value={k === 'surname' ? surname : given}
-            onChange={(e) => (k === 'surname' ? setSurname : setGiven)(e.target.value)}
+            onValueChange={(v) => (k === 'surname' ? setSurname : setGiven)(v)}
             placeholder={t(k === 'surname' ? 'person.surname' : 'person.givenName')}
             className="h-8 text-xs"
           />

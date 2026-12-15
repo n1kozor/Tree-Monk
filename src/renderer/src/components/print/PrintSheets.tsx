@@ -11,7 +11,7 @@ import { useDateFormat } from '@/hooks/useDateFormat'
 /* ------------------------------------------------------------------ helpers */
 
 const nameOf = (p?: Person | null): string =>
-  p ? formatName(p.givenName, p.surname) || '—' : '—'
+  p ? formatName(p.givenName, p.surname, p.patronymic) || '—' : '—'
 
 const lifespan = (p?: Person | null): string => {
   if (!p) return ''

@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { FileDown, ImageDown, Printer, UserRound, Check, Loader2, Frame, Search } from 'lucide-react'
+import { FileDown, ImageDown, Printer, UserRound, Check, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store/useAppStore'
 import { fullName, cn } from '@/lib/utils'
 import { safeFileBase } from '@/lib/fileName'
 import { isDesktopApp } from '@/lib/platform'
 import { Button } from '@/components/ui/button'
+import { Page, PageHeader, SearchField } from '@/components/layout/Page'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ExistingPersonPicker } from '@/components/common/ExistingPersonPicker'
@@ -143,27 +144,27 @@ export function FamilyTemplatesView(): JSX.Element {
   }
 
   return (
-    <div data-testid="family-templates" className="flex h-full min-h-0 flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-        <div>
-          <h1 className="flex items-center gap-2 text-lg font-semibold"><Frame className="h-5 w-5 text-primary" />{t('nav.templates')}</h1>
-          <p className="mt-1 text-xs text-muted-foreground">{t('templates.intro')}</p>
-        </div>
-        <div className="space-y-2">
-          <div className="flex flex-wrap gap-2">
-            <Button data-testid="template-save" disabled={!desktop || !person || !ready || !!busy} onClick={() => void run('pdf')} className="gap-2">
-              {busy === 'pdf' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}{t('templates.savePdf')}
-            </Button>
-            <Button data-testid="template-save-png" variant="outline" disabled={!desktop || !person || !ready || !!busy} onClick={() => void run('png')} className="gap-2">
-              {busy === 'png' ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImageDown className="h-4 w-4" />}{t('templates.savePng')}
-            </Button>
-            <Button data-testid="template-print" variant="outline" disabled={!desktop || !person || !ready || !!busy} onClick={() => void run('print')} className="gap-2">
-              {busy === 'print' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}{t('print.print')}
-            </Button>
+    <Page data-testid="family-templates">
+      <PageHeader
+        view="templates"
+        subtitle={t('templates.intro')}
+        actions={
+          <div className="flex flex-col items-end gap-1">
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button data-testid="template-save" disabled={!desktop || !person || !ready || !!busy} onClick={() => void run('pdf')} size="sm" className="h-9 gap-2">
+                {busy === 'pdf' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}{t('templates.savePdf')}
+              </Button>
+              <Button data-testid="template-save-png" variant="outline" disabled={!desktop || !person || !ready || !!busy} onClick={() => void run('png')} size="sm" className="h-9 gap-2">
+                {busy === 'png' ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImageDown className="h-4 w-4" />}{t('templates.savePng')}
+              </Button>
+              <Button data-testid="template-print" variant="outline" disabled={!desktop || !person || !ready || !!busy} onClick={() => void run('print')} size="sm" className="h-9 gap-2">
+                {busy === 'print' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}{t('print.print')}
+              </Button>
+            </div>
+            {!desktop && <p className="text-xs text-muted-foreground">{t('webLocal.desktopOnlyToast')}</p>}
           </div>
-          {!desktop && <p className="text-xs text-muted-foreground">{t('webLocal.desktopOnlyToast')}</p>}
-        </div>
-      </header>
+        }
+      />
       <div className="flex min-h-0 flex-1">
         <aside className="w-72 shrink-0 space-y-5 overflow-y-auto border-r border-border p-4 xl:w-80">
           <section className="space-y-2">
@@ -171,10 +172,13 @@ export function FamilyTemplatesView(): JSX.Element {
               <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('templates.design')}</h2>
               <span className="text-xs text-muted-foreground">{t('templates.designCount', { count: TEMPLATE_IDS.length })}</span>
             </div>
-            <div className="relative">
-              <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input data-testid="template-search" className="pl-9" value={designSearch} onChange={e => setDesignSearch(e.target.value)} placeholder={t('templates.searchDesigns')} aria-label={t('templates.searchDesigns')} />
-            </div>
+            <SearchField
+              data-testid="template-search"
+              value={designSearch}
+              onChange={setDesignSearch}
+              placeholder={t('templates.searchDesigns')}
+              className="max-w-none"
+            />
             <div className="grid grid-cols-2 gap-2">
               {TEMPLATE_IDS.filter(id => t(`templates.${id}`).toLocaleLowerCase(i18n.language).includes(designSearch.trim().toLocaleLowerCase(i18n.language))).map(id => (
                 <button key={id} data-testid={`template-${id}`} aria-pressed={template === id} onClick={() => { setTemplate(id); setPaper(recommendedPaper(depth[id])) }} className={cn('relative flex min-w-0 flex-col gap-2 rounded-lg border p-2 text-left transition-colors', template === id ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border bg-card hover:bg-accent')}>
@@ -261,6 +265,6 @@ export function FamilyTemplatesView(): JSX.Element {
           <ExistingPersonPicker onPick={p => { setRootId(p.id); setCustomTitle(''); setPicker(false) }} />
         </DialogContent>
       </Dialog>
-    </div>
+    </Page>
   )
 }

@@ -92,6 +92,16 @@ const api: TreeMonkApi = {
     update: (id, input) => ipcRenderer.invoke(Channels.todos.update, id, input),
     remove: (id) => ipcRenderer.invoke(Channels.todos.remove, id)
   },
+  voice: {
+    list: (pid) => ipcRenderer.invoke(Channels.voice.list, pid),
+    create: (input) => ipcRenderer.invoke(Channels.voice.create, input),
+    update: (id, patch) => ipcRenderer.invoke(Channels.voice.update, id, patch),
+    remove: (id) => ipcRenderer.invoke(Channels.voice.remove, id),
+    audio: (id) => ipcRenderer.invoke(Channels.voice.audio, id),
+    micAccess: () => ipcRenderer.invoke(Channels.voice.micAccess),
+    requestMic: () => ipcRenderer.invoke(Channels.voice.requestMic),
+    openMicSettings: () => ipcRenderer.invoke(Channels.voice.openMicSettings)
+  },
   aliases: {
     listForPerson: (pid) => ipcRenderer.invoke(Channels.aliases.listForPerson, pid),
     all: () => ipcRenderer.invoke(Channels.aliases.all),

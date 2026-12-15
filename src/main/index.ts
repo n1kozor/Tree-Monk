@@ -8,6 +8,7 @@ import { Channels } from '@shared/ipc'
 import { destroyExportWindow } from './treeExport'
 import { registerMediaScheme, registerMediaProtocol } from './mediaProtocol'
 import { registerPluginScheme, registerPluginProtocol } from './pluginProtocol'
+import { emptyVoiceTrash } from './voice'
 
 // AppImage on newer Linux (e.g. Ubuntu 24.04) restricts unprivileged user
 // namespaces and ships chrome-sandbox without the SUID-root bit, so Chromium's
@@ -95,6 +96,12 @@ if (!app.requestSingleInstanceLock()) {
         'Nem sikerült megnyitni az adatbázist.\nCould not open the database.\n\n' +
           String((err as Error)?.message ?? err)
       )
+    }
+    // Recordings of people deleted in an earlier run: no undo can reach them now.
+    try {
+      emptyVoiceTrash()
+    } catch {
+      /* data folder unavailable — try again next start */
     }
     registerMediaProtocol()
     registerPluginProtocol()

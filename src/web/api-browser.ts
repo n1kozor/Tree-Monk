@@ -60,6 +60,7 @@ import { importCsvText } from '../main/csvImport'
 import { takeLastWrittenFile } from './fs-shim'
 import { exportDbBytes, persistNow, replaceLocalDb } from './connection'
 import { wipeAllStorage } from './storage'
+import { demoVoiceApi, localVoiceApi, stashVoiceFilesWeb, unstashVoiceFilesWeb } from './voice-web'
 import {
   createLinkDocumentWeb,
   documentDataUrlWeb,
@@ -74,7 +75,7 @@ import {
 } from './media-web'
 
 const DEMO_VERSION = '0.19.3 · demo'
-const WEB_VERSION = '1.8.16 · web'
+const WEB_VERSION = '2.0.0 · web'
 
 // The UI registers a handler so a blocked write surfaces a friendly toast.
 let onBlocked: () => void = () => {}
@@ -276,6 +277,7 @@ export function createDemoApi(): TreeMonkApi {
       update: async () => blocked(),
       remove: async () => blocked()
     },
+    voice: demoVoiceApi(),
     collaborations: {
       listForPerson: async (pid) => Collaborations.forPerson(pid)
     },
@@ -523,8 +525,14 @@ export function createLocalApi(): TreeMonkApi {
       ...base.people,
       create: async (input) => People.create(input),
       update: async (id, input) => People.update(id, input),
-      remove: async (id) => People.remove(id),
-      restore: async (snap) => People.restore(snap),
+      remove: async (id) => {
+        const snap = People.remove(id)
+        // Undo can bring the recordings back for a while (see voice-web.ts).
+        if (snap?.voiceNotes?.length) await stashVoiceFilesWeb(snap.voiceNotes)
+        return snap
+      },
+      restore: async (snap) =>
+        People.restore({ ...snap, voiceNotes: await unstashVoiceFilesWeb(snap.voiceNotes ?? []) }),
       setAvatar: async (id) => setPersonAvatarWeb(id)
     },
     families: {
@@ -679,6 +687,7 @@ export function createLocalApi(): TreeMonkApi {
       update: async (id, input) => Todos.update(id, input),
       remove: async (id) => Todos.remove(id)
     },
+    voice: localVoiceApi(),
     events: {
       ...base.events,
       create: async (pid, input) => Events.create('person', pid, input),

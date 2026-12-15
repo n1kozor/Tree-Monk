@@ -1,5 +1,6 @@
 import { Families, People, Places } from './repo'
 import type { MapEventKind, MapMarker } from '@shared/types'
+import { displayName } from '@shared/personName'
 
 function yearOf(date: string | null): string {
   if (!date) return ''
@@ -19,7 +20,7 @@ export function buildMapMarkers(): MapMarker[] {
   const byId = new Map(people.map((p) => [p.id, p]))
   const name = (id: string | null): string => {
     const p = id ? byId.get(id) : undefined
-    return p ? `${p.givenName} ${p.surname}`.trim() || '—' : '—'
+    return p ? displayName(p) || '—' : '—'
   }
 
   const markers = new Map<string, MapMarker>()
@@ -39,8 +40,8 @@ export function buildMapMarkers(): MapMarker[] {
   }
 
   for (const p of people) {
-    add(p.birthPlace, 'birth', p.id, `${p.givenName} ${p.surname}`.trim(), yearOf(p.birthDate))
-    add(p.deathPlace, 'death', p.id, `${p.givenName} ${p.surname}`.trim(), yearOf(p.deathDate))
+    add(p.birthPlace, 'birth', p.id, displayName(p), yearOf(p.birthDate))
+    add(p.deathPlace, 'death', p.id, displayName(p), yearOf(p.deathDate))
   }
   for (const f of families) {
     const yr = yearOf(f.marriageDate)

@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Calendar, ChevronLeft, ChevronRight, Cake, Heart, Bird, Users, ChevronsRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Cake, Heart, Bird, Users, ChevronsRight } from 'lucide-react'
 import type { Person } from '@shared/types'
 import { useAppStore } from '@/store/useAppStore'
 import { cn, formatName } from '@/lib/utils'
+import { Page, PageHeader, PageMeta, PageToolbar } from '@/components/layout/Page'
 import { ancestorIds, buildMonthEvents, type CalEvent, type EventKind } from '@/lib/calendar'
 
 const KIND_META: Record<EventKind, { Icon: typeof Cake; dot: string; chip: string; on: string }> = {
@@ -14,7 +15,7 @@ const KIND_META: Record<EventKind, { Icon: typeof Cake; dot: string; chip: strin
 
 // Locale-aware: Hungarian shows surname first, every other language given first.
 function fullName(p: Person): string {
-  return formatName(p.givenName, p.surname)
+  return formatName(p.givenName, p.surname, p.patronymic)
 }
 
 function Initial({ p, size }: { p: Person; size: number }): JSX.Element {
@@ -78,19 +79,25 @@ export function CalendarView(): JSX.Element {
   const toggleKind = (k: EventKind): void => setKinds((s) => ({ ...s, [k]: !s[k] }))
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden">
-      {/* Header */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border/40 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
-            <Calendar className="h-5 w-5" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-base font-semibold leading-tight">{t('calendar.title')}</h2>
-            <p className="truncate text-[11px] leading-tight text-muted-foreground">{t('calendar.subtitle')}</p>
-          </div>
-        </div>
+    <Page>
+      <PageHeader
+        view="calendar"
+        subtitle={t('calendar.subtitle')}
+        meta={<PageMeta>{t('calendar.count', { count: total })}</PageMeta>}
+      />
 
+      {/* Month nav on the left, scope and kinds on the right */}
+      <PageToolbar className="flex flex-wrap items-center gap-2 space-y-0">
+        <button onClick={() => goMonth(-1)} className="flex h-8 w-8 items-center justify-center rounded-xl border border-border/40 hover:bg-accent" aria-label="prev">
+          <ChevronLeft className="h-4 w-4" />
+        </button>
+        <h3 className="min-w-[7.5rem] text-center text-base font-semibold capitalize">{monthName}</h3>
+        <button onClick={() => goMonth(1)} className="flex h-8 w-8 items-center justify-center rounded-xl border border-border/40 hover:bg-accent" aria-label="next">
+          <ChevronRight className="h-4 w-4" />
+        </button>
+        <button onClick={goToday} className="rounded-xl border border-border/40 px-2.5 py-1.5 text-xs font-medium hover:bg-accent">
+          {t('calendar.today')}
+        </button>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {/* scope */}
           <div className="glass-subtle flex items-center rounded-xl p-0.5">
@@ -131,22 +138,7 @@ export function CalendarView(): JSX.Element {
             })}
           </div>
         </div>
-      </div>
-
-      {/* Month nav */}
-      <div className="flex items-center gap-2 px-4 py-2.5 sm:px-6">
-        <button onClick={() => goMonth(-1)} className="flex h-8 w-8 items-center justify-center rounded-xl border border-border/40 hover:bg-accent" aria-label="prev">
-          <ChevronLeft className="h-4 w-4" />
-        </button>
-        <h3 className="min-w-[7.5rem] text-center text-lg font-semibold capitalize">{monthName}</h3>
-        <button onClick={() => goMonth(1)} className="flex h-8 w-8 items-center justify-center rounded-xl border border-border/40 hover:bg-accent" aria-label="next">
-          <ChevronRight className="h-4 w-4" />
-        </button>
-        <button onClick={goToday} className="rounded-xl border border-border/40 px-2.5 py-1.5 text-xs font-medium hover:bg-accent">
-          {t('calendar.today')}
-        </button>
-        <span className="ml-auto text-xs text-muted-foreground">{t('calendar.count', { count: total })}</span>
-      </div>
+      </PageToolbar>
 
       {/* Body: grid + detail */}
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto px-4 pb-6 sm:px-6 lg:flex-row">
@@ -221,7 +213,7 @@ export function CalendarView(): JSX.Element {
           </div>
         </div>
       </div>
-    </div>
+    </Page>
   )
 }
 

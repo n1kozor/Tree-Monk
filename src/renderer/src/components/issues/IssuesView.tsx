@@ -15,6 +15,7 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Page, PageHeader } from '@/components/layout/Page'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 import { useAppStore } from '@/store/useAppStore'
@@ -168,20 +169,17 @@ export function IssuesView(): JSX.Element {
   ]
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between gap-3 border-b border-border/40 p-4">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <ShieldAlert className="h-5 w-5 shrink-0 text-primary" />
-          <div className="min-w-0">
-            <h2 className="truncate text-sm font-semibold">{t('issues.title')}</h2>
-            <p className="truncate text-xs text-muted-foreground">{t('issues.subtitle')}</p>
-          </div>
-        </div>
-        <Button size="sm" variant="outline" className="shrink-0 gap-2" onClick={rescanAll} disabled={loading || dupLoading}>
-          <RefreshCw className={cn('h-4 w-4', (loading || dupLoading) && 'animate-spin')} />
-          {t('issues.rescan')}
-        </Button>
-      </div>
+    <Page>
+      <PageHeader
+        view="issues"
+        subtitle={t('issues.subtitle')}
+        actions={
+          <Button size="sm" variant="outline" className="h-9 gap-2" onClick={rescanAll} disabled={loading || dupLoading}>
+            <RefreshCw className={cn('h-4 w-4', (loading || dupLoading) && 'animate-spin')} />
+            {t('issues.rescan')}
+          </Button>
+        }
+      />
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* Section menu: a column on wide screens, a scrolling row on narrow ones. */}
@@ -237,7 +235,7 @@ export function IssuesView(): JSX.Element {
           {section === 'hidden' && <HiddenPanel hidden={hidden} onRestore={(k, key) => void restoreHidden(k, key)} />}
         </div>
       </div>
-    </div>
+    </Page>
   )
 }
 

@@ -28,7 +28,7 @@ const TABLES: AuditTable[] = [
     entity: 'person',
     pk: ['id'],
     cols: [
-      'id', 'gedcom_id', 'fs_id', 'given_name', 'surname', 'sex', 'birth_date', 'birth_place',
+      'id', 'gedcom_id', 'fs_id', 'given_name', 'patronymic', 'surname', 'sex', 'birth_date', 'birth_place',
       'death_date', 'death_place', 'deceased', 'illegitimate', 'burial_date', 'burial_place', 'christening_date',
       'christening_place', 'religion', 'occupation', 'notes', 'profile_photo_id', 'created_at', 'updated_at'
     ]
@@ -386,7 +386,9 @@ export const Audit = {
             ).run(t.cols.map((c) => before[c] ?? null))
           } else {
             const before = parse(row.before) ?? {}
-            const setCols = t.cols.filter((c) => !t.pk.includes(c))
+            // Only columns the entry actually recorded: an entry logged before a
+            // column was tracked (e.g. patronymic) must not wipe its current value.
+            const setCols = t.cols.filter((c) => !t.pk.includes(c) && Object.prototype.hasOwnProperty.call(before, c))
             db.prepare(
               `UPDATE ${t.table} SET ${setCols.map((c) => `${c} = ?`).join(', ')} WHERE ${t.pk.map((c) => `${c} = ?`).join(' AND ')}`
             ).run([...setCols.map((c) => before[c] ?? null), ...t.pk.map((c) => before[c] ?? null)])
