@@ -35,6 +35,8 @@ import type {
   FamilySearchStatus,
   FsImportNodeEvent,
   GedcomImportResult,
+  GedcomInspectResult,
+  FsRemoval,
   GeoResult,
   HistEvent,
   InstalledPlugin,
@@ -75,6 +77,7 @@ import type {
   ValueMergeResult,
   ValueUndoResult,
   ValueUsage } from './types'
+import type { GedcomEncoding } from './gedcomEncodings'
 
 /** Every IPC channel name, namespaced by domain. */
 export const Channels = {
@@ -270,6 +273,10 @@ export const Channels = {
   gedcom: {
     import: 'gedcom:import',
     importContent: 'gedcom:importContent',
+    inspect: 'gedcom:inspect',
+    inspectSamples: 'gedcom:inspectSamples',
+    importInspected: 'gedcom:importInspected',
+    discardInspected: 'gedcom:discardInspected',
     export: 'gedcom:export'
   },
   site: {
@@ -652,6 +659,17 @@ export interface TreeMonkApi {
   gedcom: {
     import(): Promise<GedcomImportResult | null>
     importContent(text: string): Promise<GedcomImportResult>
+    /** Two-step import, step 1: pick a file and sniff its character set — a
+     *  legacy (ANSEL / code-page) file gets a preview to confirm. Null =
+     *  cancelled, or a .zip with no GEDCOM inside. */
+    inspect(): Promise<GedcomInspectResult | null>
+    /** The preview lines of an inspected file decoded with another encoding. */
+    inspectSamples(token: string, encoding: GedcomEncoding): Promise<string[]>
+    /** Step 2: import the inspected file with the chosen encoding (null = the
+     *  token is unknown, e.g. already used). */
+    importInspected(token: string, encoding: GedcomEncoding): Promise<GedcomImportResult | null>
+    /** Forget an inspected file without importing it (the user cancelled). */
+    discardInspected(token: string): Promise<void>
     /** `bundleMedia` writes a .zip package (the .ged + its media/ folder)
      *  instead of a loose .ged; `mediaCount` = files copied either way. */
     export(
@@ -706,12 +724,14 @@ export interface TreeMonkApi {
      *  `{ needCreds: true }` if not signed in so the UI can prompt sign-in. */
     syncPerson(
       fid: string,
-      options?: { includeRelatives?: boolean }
+      options?: { includeRelatives?: boolean; removals?: { remove?: string[]; keep?: string[] } }
     ): Promise<
       | {
           found: boolean
           updated: number
           addedRelatives?: { fid: string; name: string; kind: string }[]
+          /** How many FamilySearch-deleted items were removed locally. */
+          removed?: number
         }
       | { needCreds: true }
     >
@@ -731,6 +751,8 @@ export interface TreeMonkApi {
           fields: { field: string; local: string | null; remote: string | null }[]
           newRelatives: { fid: string; name: string; kind: 'spouse' | 'child' | 'parent' | 'godparent' }[]
           content: Record<'notes' | 'sources' | 'media' | 'occupations' | 'events', { local: number; remote: number }>
+          /** Data deleted on FamilySearch that the local person still holds. */
+          removed: FsRemoval[]
         }
       | { error: string }
     >

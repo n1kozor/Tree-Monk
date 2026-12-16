@@ -466,7 +466,7 @@ export function PersonPanel(): JSX.Element | null {
             </div>
           )
         })()}
-        <div className="mx-4 mt-1.5 grid grid-cols-2 gap-1.5">
+        <div className={cn('mx-4 mt-1.5 grid gap-1.5', fsPersonUrl ? 'grid-cols-3' : 'grid-cols-2')}>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button className="flex items-center justify-center gap-1.5 rounded-lg border border-border bg-secondary/40 px-2 py-2 text-[11px] font-medium transition-colors hover:bg-accent">
@@ -485,6 +485,19 @@ export function PersonPanel(): JSX.Element | null {
             </DropdownMenuContent>
           </DropdownMenu>
 
+          {/* Opening the person's FamilySearch page is the most used action, so
+              it stays one click away (not only inside the menu below). */}
+          {fsPersonUrl && (
+            <button
+              data-testid="person-panel-open-fs"
+              onClick={openFamilySearch}
+              title={t('person.openFamilySearch')}
+              className="flex items-center justify-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-2 py-2 text-[11px] font-medium text-sky-700 transition-colors hover:bg-sky-500/20 dark:text-sky-400"
+            >
+              <ExternalLink className="h-4 w-4 shrink-0" />
+              <span className="truncate">{t('person.fsOpenShort')}</span>
+            </button>
+          )}
           {/* All FamilySearch actions live in one menu: open page, record
               search, (FS mode) pull + expand, and setting the FS ID by hand. */}
           <DropdownMenu>

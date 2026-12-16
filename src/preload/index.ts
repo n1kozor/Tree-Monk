@@ -221,6 +221,10 @@ const api: TreeMonkApi = {
   gedcom: {
     import: () => ipcRenderer.invoke(Channels.gedcom.import),
     importContent: (text) => ipcRenderer.invoke(Channels.gedcom.importContent, text),
+    inspect: () => ipcRenderer.invoke(Channels.gedcom.inspect),
+    inspectSamples: (token, encoding) => ipcRenderer.invoke(Channels.gedcom.inspectSamples, token, encoding),
+    importInspected: (token, encoding) => ipcRenderer.invoke(Channels.gedcom.importInspected, token, encoding),
+    discardInspected: (token) => ipcRenderer.invoke(Channels.gedcom.discardInspected, token),
     export: (personIds, defaultName, opts) =>
       ipcRenderer.invoke(Channels.gedcom.export, personIds, defaultName, opts)
   },

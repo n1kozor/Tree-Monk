@@ -1,6 +1,7 @@
 import { getDb } from './connection'
 import { Aliases, Citations, Collaborations, Documents, Events, Families, Godparents, Occupations, People, Places, Sources } from './repo'
 import { mediaDocId } from '../mediaId'
+import { rememberFsPerson, rememberFsSource } from '../fsRemovals'
 import type { Family, FsImportNodeEvent, Person, PersonInput } from '@shared/types'
 
 export type FsIngestEvent = FsImportNodeEvent
@@ -296,6 +297,9 @@ interface PersonNode {
   no?: string[]
   /** Collaboration discussions (Együttműködés): id, title, body, created (ms). */
   di?: { id?: string | null; ti?: string | null; bo?: string; cr?: number | null }[]
+  /** One-person sync only: which extra collections downloaded fine — an empty
+   *  list from a failed download must not read as "all deleted". */
+  xo?: { media: boolean; notes: boolean; sources: boolean; di: boolean }
 }
 interface CoupleNode {
   t: 'f'
@@ -471,6 +475,7 @@ export class FsIngester {
         sourceId = s.id
         this.sourceByKey.set(key, sourceId)
       }
+      rememberFsSource(personId, n.sid)
       const ck = `${personId}:${sourceId}`
       if (!this.citationSeen.has(ck)) {
         this.citationSeen.add(ck)
@@ -543,6 +548,9 @@ export class FsIngester {
         this.newThisRun.add(n.fid)
         this.created++
       }
+      // What FamilySearch holds for the person — a later refresh compares
+      // against it to tell FS deletions from local additions.
+      rememberFsPerson(id, n)
       applyFsAliases(id, n.alt)
       return People.get(id)!
     })()

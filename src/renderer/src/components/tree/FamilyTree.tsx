@@ -21,12 +21,9 @@ import { PortraitChart } from './PortraitChart'
 import { WholeTree } from './WholeTree'
 import { RootPicker } from './RootPicker'
 import { PanZoom } from './PanZoom'
-import { FsPersonSyncDialog } from '@/components/person/FsPersonSyncDialog'
-import { FsScanDialog, FsScanPill } from './FsScanDialog'
 import { ensureFsSession } from '@/lib/fsSession'
 import { useFsMode } from '@/hooks/useFsMode'
 import { useFsChangeWatcher } from '@/hooks/useFsChangeWatcher'
-import { isFamilySearchId } from '@/lib/familySearchSearch'
 import { TreePersonDialog, type PersonDraft } from './TreePersonDialog'
 import { FirstPersonWizard } from './FirstPersonWizard'
 import { Button } from '@/components/ui/button'
@@ -59,20 +56,9 @@ export function FamilyTree(): JSX.Element {
   const fsMode = useFsMode()
   const startFsScan = useAppStore((s) => s.startFsScan)
   const fsScanRunning = useAppStore((s) => s.fsScan?.running ?? false)
-  const [fsSyncTarget, setFsSyncTarget] = useState<{ personId: string; fid: string } | null>(null)
   // Empty-database onboarding: the "create the first person" wizard.
   const peopleLen = useAppStore((s) => s.people.length)
   const [firstPersonOpen, setFirstPersonOpen] = useState(false)
-  useEffect(() => {
-    const onOpen = (e: Event): void => {
-      const personId = (e as CustomEvent<{ personId: string }>).detail?.personId
-      if (!personId) return
-      const p = useAppStore.getState().peopleById.get(personId)
-      if (p && isFamilySearchId(p.fsId)) setFsSyncTarget({ personId, fid: p.fsId! })
-    }
-    window.addEventListener('fs-open-sync', onOpen)
-    return () => window.removeEventListener('fs-open-sync', onOpen)
-  }, [])
   // view + fanGenerations live in the persisted store — survive navigation away/back.
   const view = ped.viewKind
   const setView = (v: TreeViewKind): void => ped.set({ viewKind: v })
@@ -651,21 +637,8 @@ export function FamilyTree(): JSX.Element {
           <span className="hidden md:inline">{t('tree.resetToRoot')}</span>
         </button>
       )}
-      {fsMode && <FsScanDialog onOpenPerson={(pid) => window.dispatchEvent(new CustomEvent('fs-open-sync', { detail: { personId: pid } }))} />}
-      {fsMode && <FsScanPill />}
-      {fsSyncTarget && (
-        <FsPersonSyncDialog
-          open={fsSyncTarget !== null}
-          onOpenChange={(v) => !v && setFsSyncTarget(null)}
-          personId={fsSyncTarget.personId}
-          fid={fsSyncTarget.fid}
-          onApplied={async () => {
-            useAppStore.getState().setFsChange(fsSyncTarget.personId, null)
-            await useAppStore.getState().refreshAll()
-            useAppStore.getState().bumpPersonSync()
-          }}
-        />
-      )}
+      {/* The change-scan list, its pill and the card-badge refresh dialog
+          live globally (FsScanHost in App) — they outlive this view. */}
     </div>
   )
 }

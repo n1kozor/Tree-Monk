@@ -33,6 +33,8 @@ import { PluginDevGuideView } from '@/components/plugins/PluginDevGuideView'
 import { PluginInstallDialog } from '@/components/plugins/PluginInstallDialog'
 import { MediaDownloadProgress } from '@/components/common/MediaDownloadProgress'
 import { GedcomSummaryDialog } from '@/components/common/GedcomSummaryDialog'
+import { GedcomEncodingDialog } from '@/components/common/GedcomEncodingDialog'
+import { FsScanHost } from '@/components/tree/FsScanDialog'
 import { CommandPalette } from '@/components/CommandPalette'
 import { SupportInviteDialog } from '@/components/common/SupportInviteDialog'
 import { StartModeDialog } from '@/components/common/StartModeDialog'
@@ -338,6 +340,8 @@ export default function App(): JSX.Element {
         <PersonPanel />
         <MediaDownloadProgress />
         <GedcomSummaryDialog />
+        <GedcomEncodingDialog />
+        <FsScanHost />
         <PluginInstallDialog />
         <CommandPalette />
         <SupportInviteDialog open={supportInviteOpen} onOpenChange={setSupportInviteOpen} />

@@ -3,12 +3,14 @@ import { refreshFsPerson } from '../fsPersonSync'
 import { People } from '../db/repo'
 import { isSignedIn, syncPersonFromFamilySearch, syncPersonRelatives } from '../familysearch'
 import * as ingest from '../db/fsIngest'
+import { applyFsRemovals } from '../fsRemovals'
 import type { FsNode } from '../db/fsIngest'
 
 vi.mock('../db/repo', () => ({ People: { findByFsId: vi.fn(), overwriteFrom: vi.fn() } }))
 vi.mock('../familysearch', () => ({ isSignedIn: vi.fn(), syncPersonFromFamilySearch: vi.fn(), syncPersonRelatives: vi.fn() }))
 vi.mock('../geo', () => ({ geocodePlaces: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('../db/audit', () => ({ Audit: { setEnabled: vi.fn() } }))
+vi.mock('../fsRemovals', () => ({ applyFsRemovals: vi.fn().mockReturnValue(0), clearFsCollaborationsIfGone: vi.fn() }))
 vi.mock('../db/fsIngest', () => ({
   FsIngester: vi.fn(class { ingest = vi.fn() }),
   applyFsAliases: vi.fn(), applyFsCollaborations: vi.fn(), applyFsEvents: vi.fn(),
@@ -51,6 +53,12 @@ describe('FamilySearch content-only refresh', () => {
     expect(ingest.applyFsGodparents).toHaveBeenCalledWith(nodes, 'MAIN', 'local')
     expect(syncPersonRelatives).toHaveBeenCalledWith('local')
     expect(ingest.FsIngester).toHaveBeenCalledOnce()
+  })
+  it('settles the data deleted on FamilySearch the user ticked', async () => {
+    const removals = { remove: ['field:deathPlace'], keep: ['event:Residence|1900||'] }
+    vi.mocked(applyFsRemovals).mockReturnValueOnce(1)
+    expect(await refreshFsPerson('MAIN', { removals })).toMatchObject({ found: true, removed: 1, updated: 1 })
+    expect(applyFsRemovals).toHaveBeenCalledWith('local', nodes[1], expect.anything(), removals)
   })
   it('does not import a missing local person', async () => {
     vi.mocked(People.findByFsId).mockReturnValue(null)

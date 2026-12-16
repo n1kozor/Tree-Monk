@@ -120,6 +120,22 @@ export function pickTextFile(accept: string): Promise<string | null> {
   })
 }
 
+/** Single-file picker returning the file's name and raw bytes (GEDCOM import —
+ *  the bytes are decoded by their own character set, not forced to UTF-8). */
+export function pickNamedBinaryFile(accept: string): Promise<{ name: string; bytes: Uint8Array } | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = accept
+    input.onchange = async () => {
+      const f = input.files?.[0]
+      resolve(f ? { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) } : null)
+    }
+    input.oncancel = () => resolve(null)
+    input.click()
+  })
+}
+
 /** Single-file picker returning raw bytes (backup restore). */
 export function pickBinaryFile(accept: string): Promise<Uint8Array | null> {
   return new Promise((resolve) => {

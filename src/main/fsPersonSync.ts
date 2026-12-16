@@ -3,9 +3,15 @@ import { isSignedIn, syncPersonFromFamilySearch, syncPersonRelatives } from './f
 import { FsIngester, applyFsAliases, applyFsCollaborations, applyFsEvents, applyFsMedia, applyFsNotes, applyFsOccupations, applyFsSources, applyFsGodparents } from './db/fsIngest'
 import { Audit } from './db/audit'
 import { geocodePlaces } from './geo'
+import { applyFsRemovals, clearFsCollaborationsIfGone } from './fsRemovals'
 
-/** Refresh local content; expanding the family graph always requires explicit opt-in. */
-export async function refreshFsPerson(fid: string, options?: { includeRelatives?: boolean }) {
+/** Refresh local content; expanding the family graph always requires explicit opt-in.
+ *  `removals` settles the data deleted on FamilySearch that the preview listed:
+ *  `remove` goes here too, `keep` stays as local data. */
+export async function refreshFsPerson(
+  fid: string,
+  options?: { includeRelatives?: boolean; removals?: { remove?: string[]; keep?: string[] } }
+) {
 
       // Requires a browser sign-in (OAuth token). If not signed in, ask the
       // renderer to prompt sign-in.
@@ -15,6 +21,20 @@ export async function refreshFsPerson(fid: string, options?: { includeRelatives?
       if (!node || node.t !== 'i') return { found: false, updated: 0 }
     const existing = People.findByFsId(node.fid)
     if (!existing) return { found: false, updated: 0 }
+    // FIRST the deletions (before the additive steps below, so e.g. a portrait
+    // replaced on FamilySearch can become the new profile photo), then the
+    // snapshot of what FamilySearch holds now.
+    const xo = node.xo
+    const removed = applyFsRemovals(
+      existing.id,
+      node,
+      {
+        notes: xo?.notes ? (node.no ?? []) : null,
+        media: xo?.media ? (node.media ?? []) : null,
+        sources: xo?.sources ? nodes.filter((n) => n.t === 's' && n.p === fid) : null
+      },
+      options?.removals
+    )
     // Explicit per-person sync → FamilySearch wins for every field it provides.
     const changed = People.overwriteFrom(existing.id, {
       givenName: node.g,
@@ -48,6 +68,7 @@ export async function refreshFsPerson(fid: string, options?: { includeRelatives?
     // embedded in the person response. Data-only refresh preserves the graph.
     if (options?.includeRelatives === true) applyFsGodparents(nodes, node.fid, existing.id)
     applyFsCollaborations(existing.id, node.di)
+    clearFsCollaborationsIfGone(existing.id, !!xo?.di, node.di)
     // NEW relatives on FamilySearch (spouse/child/parent/godparent) → pull them
     // in complete (record + portrait + notes + sources) and wire the families.
     let addedRelatives: { fid: string; name: string; kind: string }[] = []
@@ -68,5 +89,5 @@ export async function refreshFsPerson(fid: string, options?: { includeRelatives?
     }
     // Geocode any new places this sync brought in (background, best-effort).
     void geocodePlaces(() => undefined).catch(() => undefined)
-    return { found: true, updated: changed ? 1 : 0, addedRelatives }
+    return { found: true, updated: changed || removed > 0 ? 1 : 0, addedRelatives, removed }
 }

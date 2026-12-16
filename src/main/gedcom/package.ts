@@ -5,6 +5,7 @@ import { basename, join } from 'path'
 import { exportGedcom, type GedcomExportOptions } from './export'
 import { importGedcomFile } from './import'
 import type { GedcomImportResult } from '@shared/types'
+import type { GedcomEncoding } from '@shared/gedcomEncodings'
 
 /**
  * GEDCOM *package*: one .zip holding the .ged plus its `media/` folder. A plain
@@ -40,14 +41,33 @@ export function isGedcomPackage(filePath: string): boolean {
  * `media/…` references resolve exactly as they do for a loose .ged file.
  * Returns null when the archive holds no GEDCOM at all.
  */
-export function importGedcomPackage(zipPath: string): GedcomImportResult | null {
+export function importGedcomPackage(zipPath: string, encoding?: GedcomEncoding | null): GedcomImportResult | null {
+  const pkg = extractGedcomPackage(zipPath)
+  if (!pkg) return null
+  try {
+    return importGedcomFile(pkg.gedPath, encoding)
+  } finally {
+    pkg.dispose()
+  }
+}
+
+/** Extracts a GEDCOM package to a temp folder and finds its .ged (shallowest
+ *  wins). The caller MUST call dispose() — the two-step import keeps the folder
+ *  while the user checks the character-set preview. Null = no GEDCOM inside. */
+export function extractGedcomPackage(zipPath: string): { gedPath: string; dispose: () => void } | null {
   const tmp = mkdtempSync(join(tmpdir(), 'treemonk-gedzip-'))
+  const dispose = (): void => rmSync(tmp, { recursive: true, force: true })
   try {
     new AdmZip(zipPath).extractAllTo(tmp, /* overwrite */ true)
     const ged = findGedcom(tmp)
-    return ged ? importGedcomFile(ged) : null
-  } finally {
-    rmSync(tmp, { recursive: true, force: true })
+    if (!ged) {
+      dispose()
+      return null
+    }
+    return { gedPath: ged, dispose }
+  } catch (err) {
+    dispose()
+    throw err
   }
 }
 

@@ -1,5 +1,6 @@
 import type { TreeMonkApi } from '@shared/ipc'
 import type { HistEvent } from '@shared/types'
+import { isGedcomEncoding } from '@shared/gedcomEncodings'
 import {
   Aliases,
   AppSettings,
@@ -54,6 +55,7 @@ import {
 import { removeSavedQuery, saveQuery } from '../main/db/query'
 import { removeEmptyPeople, removeNamelessStubs } from '../main/db/admin'
 import { importGedcomText } from '../main/gedcom/import'
+import { decodeGedcom, detectGedcomEncoding, gedcomEncodingSamples } from '../main/gedcom/encoding'
 import { exportGedcom } from '../main/gedcom/export'
 import { exportIndexes, exportSite } from '../main/siteExport'
 import { importCsvText } from '../main/csvImport'
@@ -69,6 +71,7 @@ import {
   openDocumentWeb,
   pickAndImportFiles,
   pickBinaryFile,
+  pickNamedBinaryFile,
   pickTextFile,
   rebuildMediaRegistry,
   setPersonAvatarWeb
@@ -357,6 +360,10 @@ export function createDemoApi(): TreeMonkApi {
     gedcom: {
       import: async () => blocked(),
       importContent: async () => blocked(),
+      inspect: async () => blocked(),
+      inspectSamples: async () => [],
+      importInspected: async () => blocked(),
+      discardInspected: async () => undefined,
       export: async () => blocked()
     },
     data: {
@@ -519,6 +526,8 @@ const stamp = (): string => new Date().toISOString().slice(0, 10).replace(/-/g, 
  */
 export function createLocalApi(): TreeMonkApi {
   const base = createDemoApi()
+  // A picked GEDCOM waiting for the character-set confirmation (two-step import).
+  let inspectedGedcom: { token: string; bytes: Uint8Array } | null = null
   return {
     ...base,
     people: {
@@ -722,12 +731,39 @@ export function createLocalApi(): TreeMonkApi {
     },
     gedcom: {
       import: async () => {
-        const text = await pickTextFile('.ged,.gedcom')
-        if (text === null) return null
+        const bytes = await pickBinaryFile('.ged,.gedcom')
+        if (bytes === null) return null
+        // Decoded by the file's own character set (ANSEL, code pages …).
+        const { text, encoding } = decodeGedcom(bytes)
         const res = importGedcomText(text)
         await persistNow()
         await rebuildMediaRegistry()
-        return res
+        return { ...res, encoding }
+      },
+      inspect: async () => {
+        const picked = await pickNamedBinaryFile('.ged,.gedcom')
+        if (!picked) return null
+        const guess = detectGedcomEncoding(picked.bytes)
+        const token = `ged-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+        inspectedGedcom = { token, bytes: picked.bytes }
+        return { token, fileName: picked.name, ...guess, samples: gedcomEncodingSamples(picked.bytes, guess.encoding) }
+      },
+      inspectSamples: async (token, encoding) =>
+        inspectedGedcom?.token === token && isGedcomEncoding(encoding)
+          ? gedcomEncodingSamples(inspectedGedcom.bytes, encoding)
+          : [],
+      importInspected: async (token, encoding) => {
+        if (!inspectedGedcom || inspectedGedcom.token !== token) return null
+        const bytes = inspectedGedcom.bytes
+        inspectedGedcom = null
+        const { text, encoding: used } = decodeGedcom(bytes, isGedcomEncoding(encoding) ? encoding : null)
+        const res = importGedcomText(text)
+        await persistNow()
+        await rebuildMediaRegistry()
+        return { ...res, encoding: used }
+      },
+      discardInspected: async (token) => {
+        if (inspectedGedcom?.token === token) inspectedGedcom = null
       },
       importContent: async (text) => {
         const res = importGedcomText(text)

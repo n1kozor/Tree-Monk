@@ -14,6 +14,8 @@ import {
   type GedNode
 } from './parser'
 import type { Family, GedcomImportResult, Person, Sex } from '@shared/types'
+import type { GedcomEncoding } from '@shared/gedcomEncodings'
+import { decodeGedcom } from './encoding'
 import { splitPatronymic } from '@shared/personName'
 
 function parseName(value: string | null): { given: string; surname: string } {
@@ -154,10 +156,14 @@ const LOCAL_MEDIA_MIME: Record<string, string> = {
   '.pdf': 'application/pdf'
 }
 
-/** Imports a GEDCOM file into the database. Returns counts. */
-export function importGedcomFile(filePath: string): GedcomImportResult {
+/** Imports a GEDCOM file into the database. Returns counts. The file is read as
+ *  BYTES and decoded by its real character set (ANSEL, a Windows/DOS code page,
+ *  UTF-16 …) — auto-detected unless the user picked one; reading every file as
+ *  UTF-8 used to mangle the accented letters of legacy exports. */
+export function importGedcomFile(filePath: string, encoding?: GedcomEncoding | null): GedcomImportResult {
+  const decoded = decodeGedcom(readFileSync(filePath), encoding)
   // The file's own folder resolves relative media paths ("media/kep.jpg").
-  return importGedcomText(readFileSync(filePath, 'utf-8'), dirname(filePath))
+  return { ...importGedcomText(decoded.text, dirname(filePath)), encoding: decoded.encoding }
 }
 
 /** Imports GEDCOM content, extracting people, families, sources, notes & citations. */

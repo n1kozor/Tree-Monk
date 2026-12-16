@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { ArrowRight, Baby, Heart, Loader2, LogIn, RefreshCw, Sparkles, UserPlus, Users } from 'lucide-react'
+import { ArrowRight, Baby, Heart, Loader2, LogIn, RefreshCw, Sparkles, Trash2, UserPlus, Users } from 'lucide-react'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
+import { useAppStore } from '@/store/useAppStore'
+import { cn } from '@/lib/utils'
+import type { FsRemoval } from '@shared/types'
 
 interface FieldDiff {
   field: string
@@ -22,8 +25,9 @@ const KIND_ICON = { spouse: Heart, child: Baby, parent: Users, godparent: Sparkl
 /**
  * One-person FamilySearch refresh with a full preview: which fields change,
  * which NEW relatives were found on FamilySearch (spouse/child/parent/
- * godparent), and how much extra content (notes/sources/photos/occupations)
- * comes along. Nothing happens until the user confirms.
+ * godparent), how much extra content (notes/sources/photos/occupations) comes
+ * along, and which FamilySearch data was DELETED there (ticked = removed here
+ * too, unticked = kept as local data). Nothing happens until the user confirms.
  */
 export function FsPersonSyncDialog({
   open,
@@ -44,6 +48,9 @@ export function FsPersonSyncDialog({
   const [fields, setFields] = useState<FieldDiff[]>([])
   const [relatives, setRelatives] = useState<Relative[]>([])
   const [content, setContent] = useState<Counts | null>(null)
+  const [removed, setRemoved] = useState<FsRemoval[]>([])
+  /** Deleted-on-FamilySearch items the user chose to KEEP (unticked). */
+  const [keep, setKeep] = useState<Set<string>>(new Set())
   const [error, setError] = useState<string | null>(null)
   const [signedOut, setSignedOut] = useState(false)
   const [signingIn, setSigningIn] = useState(false)
@@ -53,6 +60,8 @@ export function FsPersonSyncDialog({
     setFields([])
     setRelatives([])
     setContent(null)
+    setRemoved([])
+    setKeep(new Set())
     setError(null)
     setSignedOut(false)
     setLoading(true)
@@ -70,6 +79,7 @@ export function FsPersonSyncDialog({
           setFields(r.fields)
           setRelatives(r.newRelatives)
           setContent(r.content)
+          setRemoved(r.removed ?? [])
         }
       })
       .catch(() => setError(t('fs.diffFailed')))
@@ -101,17 +111,45 @@ export function FsPersonSyncDialog({
         ([, v]) => v.remote > v.local
       )
     : []
-  const hasChanges = fields.length > 0 || (includeRelatives && relatives.length > 0) || newContent.length > 0
+  const hasChanges =
+    fields.length > 0 || (includeRelatives && relatives.length > 0) || newContent.length > 0 || removed.length > 0
+  const removedLabel = (r: FsRemoval): string => {
+    if (r.kind === 'field') return fieldLabel(r.label ?? '')
+    if (r.kind === 'event') {
+      const type = r.label ?? ''
+      return t(`events.type.${type}`, { defaultValue: t(`events.type.${type.toLowerCase()}`, { defaultValue: type }) })
+    }
+    return t(`fs.r_${r.kind}`)
+  }
+  const toggleKeep = (key: string): void =>
+    setKeep((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
 
   const apply = async (): Promise<void> => {
     setApplying(true)
     try {
-      const r = await window.api.familysearch.syncPerson(fid, { includeRelatives })
+      const r = await window.api.familysearch.syncPerson(fid, {
+        includeRelatives,
+        removals: {
+          remove: removed.filter((x) => !keep.has(x.key)).map((x) => x.key),
+          keep: removed.filter((x) => keep.has(x.key)).map((x) => x.key)
+        }
+      })
       if ('needCreds' in r) toast.error(t('fs.signInFirst'))
       else if (!r.found) toast.error(t('fs.syncNotFound'))
       else {
         const rels = r.addedRelatives?.length ?? 0
-        toast.success(rels > 0 ? t('fs.syncedWithRelatives', { count: rels }) : t('fs.syncedChanged'))
+        toast.success(rels > 0 ? t('fs.syncedWithRelatives', { count: rels }) : t('fs.syncedChanged'), {
+          description: r.removed ? t('fs.removedDone', { count: r.removed }) : undefined
+        })
+        // Up to date now: drop the tree-card badge, tick it off the scan list.
+        const store = useAppStore.getState()
+        store.setFsChange(personId, null)
+        store.markFsScanSynced(personId)
       }
       await onApplied()
       onOpenChange(false)
@@ -199,6 +237,42 @@ export function FsPersonSyncDialog({
                       <span className="font-medium">{r.name}</span>
                       <span className="ml-auto text-xs text-muted-foreground">{t(`fs.kind_${r.kind}`)}</span>
                     </div>
+                  )
+                })}
+              </section>
+            )}
+
+            {removed.length > 0 && (
+              <section className="space-y-1.5" data-testid="fs-sync-removed">
+                <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {t('fs.secRemoved')}
+                </h4>
+                <p className="text-xs leading-relaxed text-muted-foreground">{t('fs.removedHint')}</p>
+                {removed.map((r) => {
+                  const on = !keep.has(r.key)
+                  return (
+                    <label
+                      key={r.key}
+                      className={cn(
+                        'flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm transition-colors',
+                        on ? 'border-rose-500/40 bg-rose-500/5' : 'border-border'
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        className="mt-1 accent-rose-600"
+                        checked={on}
+                        disabled={applying}
+                        onChange={() => toggleKeep(r.key)}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-xs font-medium text-muted-foreground">{removedLabel(r)}</span>
+                        <span className={cn('block break-words', on && 'text-muted-foreground line-through decoration-rose-400/70')}>
+                          {r.text}
+                        </span>
+                      </span>
+                      <Trash2 className={cn('mt-0.5 h-4 w-4 shrink-0', on ? 'text-rose-600' : 'text-muted-foreground/40')} />
+                    </label>
                   )
                 })}
               </section>

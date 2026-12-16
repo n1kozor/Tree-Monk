@@ -275,6 +275,16 @@ CREATE TABLE IF NOT EXISTS collaborations (
 );
 CREATE INDEX IF NOT EXISTS idx_collaborations_person ON collaborations(person_id);
 
+-- What FamilySearch held for a person at the last import / sync (JSON). Lets a
+-- refresh tell data deleted on FamilySearch from the user's own local additions
+-- (main/fsRemovals.ts). fs_id = the record the snapshot belongs to.
+CREATE TABLE IF NOT EXISTS fs_snapshots (
+  person_id       TEXT PRIMARY KEY REFERENCES people(id) ON DELETE CASCADE,
+  fs_id           TEXT,
+  data            TEXT NOT NULL,
+  updated_at      TEXT NOT NULL
+);
+
 -- Famous-relatives verdicts: the user's manual confirm/reject of a famous match.
 CREATE TABLE IF NOT EXISTS famous_verdicts (
   person_id       TEXT PRIMARY KEY REFERENCES people(id) ON DELETE CASCADE,

@@ -1,8 +1,10 @@
 import { refreshFsPerson } from './fsPersonSync'
 import { app, BrowserWindow, dialog, ipcMain, shell, type WebContents } from 'electron'
-import { existsSync } from 'fs'
-import { join } from 'path'
+import { existsSync, readFileSync } from 'fs'
+import { basename, join } from 'path'
+import { randomUUID } from 'crypto'
 import { Channels } from '@shared/ipc'
+import { isGedcomEncoding } from '@shared/gedcomEncodings'
 import { isAppLanguage } from '@shared/languages'
 import {
   Aliases,
@@ -43,7 +45,8 @@ import { hiddenIssues, restoreHidden, runSanityCheck } from './db/sanity'
 import { findRelationshipPath } from './db/relationship'
 import { runPersonQuery, listSavedQueries, saveQuery, removeSavedQuery } from './db/query'
 import { createBackup, restoreBackup } from './backup'
-import { exportGedcomPackage, importGedcomPackage, isGedcomPackage } from './gedcom/package'
+import { exportGedcomPackage, extractGedcomPackage, importGedcomPackage, isGedcomPackage } from './gedcom/package'
+import { detectGedcomEncoding, gedcomEncodingSamples } from './gedcom/encoding'
 import {
   cancelFamilySearchImport,
   familySearchSyncPreview,
@@ -497,6 +500,61 @@ export function registerIpc(): void {
     markActiveWorkspaceKind('manual')
     return Audit.pause(() => importGedcomText(text))
   })
+  // Two-step import: pick + sniff the character set first, so a legacy file
+  // (ANSEL, a Windows/DOS code page) can be confirmed against a name preview
+  // before anything is written.
+  const inspectedGedcom = new Map<string, { gedPath: string; dispose?: () => void }>()
+  const forgetInspected = (token: string): void => {
+    const p = inspectedGedcom.get(token)
+    if (!p) return
+    inspectedGedcom.delete(token)
+    p.dispose?.()
+  }
+  ipcMain.handle(Channels.gedcom.inspect, async (e) => {
+    const win = BrowserWindow.fromWebContents(e.sender) ?? undefined!
+    const res = await dialog.showOpenDialog(win, {
+      title: 'Import GEDCOM',
+      properties: ['openFile'],
+      filters: [
+        { name: 'GEDCOM', extensions: ['ged', 'gedcom', 'zip'] },
+        { name: 'GEDCOM package (zip)', extensions: ['zip'] }
+      ]
+    })
+    if (res.canceled || !res.filePaths[0]) return null
+    const file = res.filePaths[0]
+    let gedPath = file
+    let dispose: (() => void) | undefined
+    if (isGedcomPackage(file)) {
+      const pkg = extractGedcomPackage(file)
+      if (!pkg) return null
+      gedPath = pkg.gedPath
+      dispose = pkg.dispose
+    }
+    // One pending pick at a time — an abandoned one is cleaned up here.
+    for (const token of [...inspectedGedcom.keys()]) forgetInspected(token)
+    const bytes = readFileSync(gedPath)
+    const guess = detectGedcomEncoding(bytes)
+    const token = randomUUID()
+    inspectedGedcom.set(token, { gedPath, dispose })
+    return { token, fileName: basename(file), ...guess, samples: gedcomEncodingSamples(bytes, guess.encoding) }
+  })
+  ipcMain.handle(Channels.gedcom.inspectSamples, (_e, token: string, encoding: unknown) => {
+    const p = inspectedGedcom.get(token)
+    if (!p || !isGedcomEncoding(encoding)) return []
+    return gedcomEncodingSamples(readFileSync(p.gedPath), encoding)
+  })
+  ipcMain.handle(Channels.gedcom.importInspected, (_e, token: string, encoding: unknown) => {
+    const p = inspectedGedcom.get(token)
+    if (!p) return null
+    inspectedGedcom.delete(token)
+    try {
+      markActiveWorkspaceKind('manual')
+      return Audit.pause(() => importGedcomFile(p.gedPath, isGedcomEncoding(encoding) ? encoding : null))
+    } finally {
+      p.dispose?.()
+    }
+  })
+  ipcMain.handle(Channels.gedcom.discardInspected, (_e, token: string) => forgetInspected(token))
 
   // FamilySearch streaming importer → live SQLite ingest
   ipcMain.handle(Channels.familysearch.import, async (e, options: FamilySearchImportOptions) => {
@@ -693,7 +751,7 @@ export function registerIpc(): void {
     })
   )
 
-  ipcMain.handle(Channels.familysearch.syncPerson, (_e, fid: string, options?: { includeRelatives?: boolean }) => refreshFsPerson(fid, options))
+  ipcMain.handle(Channels.familysearch.syncPerson, (_e, fid: string, options?: Parameters<typeof refreshFsPerson>[1]) => refreshFsPerson(fid, options))
 
   // Pre-fill data for an easy re-import: saved settings (no password) plus the
   // in-memory session login when still connected.

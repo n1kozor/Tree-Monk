@@ -1,5 +1,7 @@
 // Shared domain types — imported by both the Electron main process and the renderer.
 
+import type { GedcomEncoding } from './gedcomEncodings'
+
 export type Sex = 'M' | 'F' | 'U'
 
 /** An isolated family tree ("mandant") — its own database file. */
@@ -338,6 +340,37 @@ export interface GedcomImportResult {
   citations?: number
   /** Media references (OBJE → FILE) imported as link-documents. */
   documents?: number
+  /** Character set the file was decoded with (detected or chosen). */
+  encoding?: GedcomEncoding
+}
+
+/** A picked GEDCOM file, sniffed but not imported yet (two-step import). */
+/** Something that came from FamilySearch, is gone there now, and the local
+ *  person still carries unchanged — offered for removal by the one-person
+ *  refresh (main/fsRemovals.ts). Ticked = removed here too; unticked = kept as
+ *  local data and not offered again. */
+export interface FsRemoval {
+  /** Opaque id the refresh call echoes back (`removals.remove` / `.keep`). */
+  key: string
+  kind: 'field' | 'alias' | 'occupation' | 'event' | 'note' | 'source' | 'media'
+  /** Field name (kind 'field', e.g. deathPlace) or event type (kind 'event'). */
+  label: string | null
+  /** The local value that would go. */
+  text: string
+}
+
+export interface GedcomInspectResult {
+  /** Handle for gedcom.inspectSamples / importInspected / discardInspected. */
+  token: string
+  fileName: string
+  /** Detected character set. */
+  encoding: GedcomEncoding
+  /** The header's `1 CHAR` value as written (null when absent). */
+  declared: string | null
+  /** false = legacy encoding (ANSEL, code page): let the user confirm it. */
+  confident: boolean
+  /** Accented lines decoded with `encoding` (names first). */
+  samples: string[]
 }
 
 /** Live progress of the background remote-media (image) downloader. */

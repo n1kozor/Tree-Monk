@@ -27,12 +27,14 @@ import { getDb } from './db/connection'
 import { placeLang } from './geo'
 import { mediaDocId } from './mediaId'
 import type { FsNode } from './db/fsIngest'
+import { detectFsRemovals } from './fsRemovals'
 import { documentToNodes, findRawFact, personToNode, preferredNameId, relationshipNodes, type GxDocument, type GxPerson } from './fs/gedcomx'
 import type {
   FamilySearchImportOptions,
   FamilySearchPersonResult,
   FamilySearchPreview,
   FamilySearchStatus,
+  FsRemoval,
   Person
 } from '@shared/types'
 import { DEFAULT_IMPORT_PERSONS, MAX_IMPORT_PERSONS } from '@shared/familysearch'
@@ -780,6 +782,9 @@ export interface PersonExtras {
   sources: FsNode[]
   /** FamilySearch "Collaborate" discussions attached to the person. */
   di: { id?: string | null; ti?: string | null; bo?: string; cr?: number | null }[]
+  /** Which collections downloaded fine. A failed download yields an empty list
+   *  too — never conclude "deleted on FamilySearch" from one of those. */
+  ok: { media: boolean; notes: boolean; sources: boolean; di: boolean }
 }
 
 /**
@@ -904,10 +909,14 @@ async function fetchPersonExtras(fid: string): Promise<PersonExtras> {
       .map((r) => r.resourceId ?? (r.resource ? r.resource.replace(/^.*\/discussions\//, '').replace(/[/?].*$/, '') : null))
       .filter((x): x is string => !!x)
       .slice(0, 10)
+  let discussionsOk = true
   for (const id of refs) {
     const d = await gxGet(`/platform/discussions/${enc(id)}`, FS_MEDIA)
     const disc = (d.doc as unknown as DiscussionDoc | null)?.discussions?.[0]
-    if (!disc) continue
+    if (!disc) {
+      discussionsOk = false
+      continue
+    }
     const created =
       typeof disc.created === 'number'
         ? disc.created
@@ -965,7 +974,20 @@ async function fetchPersonExtras(fid: string): Promise<PersonExtras> {
     })
   }
 
-  return { media, notes, sources, di }
+  // 204 / 404 = "has none", a redirect = the portrait's location; anything
+  // else without a document (429, 5xx, timeout, signed out) = unknown.
+  const fine = (r: { status: number; doc: unknown }): boolean =>
+    r.status === 204 ||
+    r.status === 404 ||
+    (r.status >= 300 && r.status < 400) ||
+    (r.status >= 200 && r.status < 300 && r.doc != null)
+  const ok = {
+    media: fine(por) && fine(mem),
+    notes: fine(not),
+    sources: fine(src),
+    di: fine(dref) && discussionsOk
+  }
+  return { media, notes, sources, di, ok }
 }
 
 /** Fill any FS-linked person left EMPTY after an import (a stub created by a
@@ -1686,6 +1708,7 @@ export async function syncPersonFromFamilySearch(opts: { fid: string }): Promise
     if (extras.media.length) main.media = extras.media
     if (extras.notes.length) main.no = extras.notes
     if (extras.di.length) main.di = extras.di
+    main.xo = extras.ok
     nodes.push(...extras.sources)
   }
   return nodes
@@ -2000,6 +2023,8 @@ export interface FsSyncPreview {
   fields: FsFieldDiff[]
   newRelatives: FsRelative[]
   content: FsContentCounts
+  /** FamilySearch-sourced data deleted there but still held locally. */
+  removed: FsRemoval[]
 }
 
 /** Everything a one-person sync would change: field diffs, brand-new relatives
@@ -2090,7 +2115,17 @@ export async function familySearchSyncPreview(
     occupations: { local: Math.min(localOcc, remoteOcc), remote: remoteOcc },
     events: { local: remoteEv - evMissing, remote: remoteEv }
   }
-  return { fields: diff.pull, newRelatives, content }
+  // Data deleted on FamilySearch — only against the person's OWN record (a
+  // merge redirect is another record) and only from collections that downloaded.
+  const removed =
+    gp.id === p.fsId
+      ? detectFsRemovals(p, node, {
+          notes: extras.ok.notes ? extras.notes : null,
+          media: extras.ok.media ? extras.media : null,
+          sources: extras.ok.sources ? extras.sources : null
+        })
+      : []
+  return { fields: diff.pull, newRelatives, content, removed }
 }
 
 /** Pull the NEW FamilySearch relatives of one person into the local tree:

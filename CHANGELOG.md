@@ -2,6 +2,37 @@
 
 All notable changes to TreeMonk are documented here.
 
+## [2.0.1]
+
+### Added
+- FamilySearch change scan as a worklist: the result list stays after closing
+  (reopen it from the bottom-left pill until it is dismissed), every row opens
+  the full profile and leads back to the list, refreshed rows and rows ticked
+  off by hand are struck through at the end or hidden, a progress bar shows
+  what is finished and what is left, and rows sort by most or fewest changes,
+  name or scan order (remembered).
+- The FamilySearch refresh offers to delete data that came from FamilySearch
+  and has been deleted there since (vital details, religion, events,
+  occupations, other names, notes, source citations, images); kept items are
+  not offered again. Local edits are never touched and a failed download never
+  counts as a deletion. A per-person snapshot (`fs_snapshots` table) records
+  what FamilySearch provided; events are matched by their FamilySearch key.
+- GEDCOM import detects ANSEL (GenoPro, PAF, Legacy…), ANSEL mixed with UTF-8,
+  Windows-1250/1251/1252, ISO-8859-2, DOS 852/850/437/866, Mac Roman and
+  UTF-16. When detection is uncertain, an encoding dialog previews the file's
+  names before the import (desktop and web app).
+
+### Changed
+- The "Open on FS" button is always visible in the person side panel.
+- The FamilySearch change list shows names in the interface language's name
+  order.
+
+### Technical
+- New `main/fsRemovals.ts`, `main/gedcom/encoding.ts`,
+  `shared/gedcomEncodings.ts` and `renderer/src/lib/fsScanOrder.ts` with
+  tests. The change list and the one-person refresh dialog are mounted once,
+  globally (`FsScanHost`), so they outlive the family tree view.
+
 ## [2.0.0]
 
 ### Added

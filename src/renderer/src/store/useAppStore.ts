@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import i18n from '@/i18n'
 import type { Alias, DocumentRecord, Family, GedcomImportResult, Person, ResearchLog, Todo } from '@shared/types'
 import { isFamilySearchId } from '@/lib/familySearchSearch'
+import { fullName } from '@/lib/utils'
 
 export type View =
   | 'board'
@@ -40,6 +41,30 @@ export interface Tab {
 export type TabSpec = { kind: 'view'; view: View } | { kind: 'person' | 'document'; ref: string }
 const tabIdOf = (spec: TabSpec): string =>
   spec.kind === 'view' ? `view:${spec.view}` : `${spec.kind}:${spec.ref}`
+
+/** Pending FamilySearch changes of one person (tree-card badge + scan list). */
+export interface FsChangeSummary {
+  fields: number
+  relatives: number
+  content: number
+  /** Items deleted on FamilySearch that are still held locally. */
+  removed?: number
+}
+
+/** One row of the FamilySearch change scan's worklist. */
+export interface FsScanResult {
+  personId: string
+  name: string
+  status: 'changed' | 'deleted' | 'ok'
+  fields: number
+  relatives: number
+  content: number
+  /** Items deleted on FamilySearch that are still held locally. */
+  removed: number
+  /** Worked off: refreshed from FamilySearch since the scan, or ticked off
+   *  by hand (a person deleted on FamilySearch, a change the user skips). */
+  done?: 'synced' | 'manual'
+}
 
 interface AppState {
   view: View
@@ -147,26 +172,25 @@ interface AppState {
   bumpPersonSync: () => void
   bumpSources: () => void
   /** FamilySearch background watcher: personId → pending remote change summary. */
-  fsChanges: Record<string, { fields: number; relatives: number; content: number }>
-  setFsChange: (personId: string, summary: { fields: number; relatives: number; content: number } | null) => void
-  /** Read-only FamilySearch change scan (iterates every FS-linked person). */
+  fsChanges: Record<string, FsChangeSummary>
+  setFsChange: (personId: string, summary: FsChangeSummary | null) => void
+  /** Read-only FamilySearch change scan (iterates every FS-linked person). The
+   *  result list stays (minimized to a pill) until dismissed or re-scanned, so
+   *  the user can work through it — open a profile and come back. */
   fsScan: {
     running: boolean
     total: number
     done: number
-    results: {
-      personId: string
-      name: string
-      status: 'changed' | 'deleted' | 'ok'
-      fields: number
-      relatives: number
-      content: number
-    }[]
+    results: FsScanResult[]
   } | null
   fsScanMinimized: boolean
   startFsScan: () => Promise<void>
   cancelFsScan: () => void
   clearFsScan: () => void
+  /** Ticks a person off the scan list after a one-person refresh. */
+  markFsScanSynced: (personId: string) => void
+  /** Ticks a row off by hand, or puts it back on the worklist. */
+  setFsScanDone: (personId: string, done: boolean) => void
   setFsScanMinimized: (v: boolean) => void
   /** Background FamilySearch import (minimizable — watch the tree grow live). */
   fsImport: { running: boolean; phase: string; name: string; count: number; people: number; families: number } | null
@@ -495,6 +519,30 @@ export const useAppStore = create<AppState>((set, get) => ({
   cancelFsScan: () =>
     set((s) => (s.fsScan ? { fsScan: { ...s.fsScan, running: false } } : {})),
   clearFsScan: () => set({ fsScan: null, fsScanMinimized: false }),
+  markFsScanSynced: (personId) =>
+    set((s) =>
+      s.fsScan && s.fsScan.results.some((r) => r.personId === personId)
+        ? {
+            fsScan: {
+              ...s.fsScan,
+              results: s.fsScan.results.map((r) => (r.personId === personId ? { ...r, done: 'synced' as const } : r))
+            }
+          }
+        : {}
+    ),
+  setFsScanDone: (personId, done) =>
+    set((s) =>
+      s.fsScan && s.fsScan.results.some((r) => r.personId === personId)
+        ? {
+            fsScan: {
+              ...s.fsScan,
+              results: s.fsScan.results.map((r) =>
+                r.personId === personId ? { ...r, done: done ? (r.done ?? ('manual' as const)) : undefined } : r
+              )
+            }
+          }
+        : {}
+    ),
   fsImport: null,
   fsImportExpanded: false,
   setFsImportExpanded: (v) => set({ fsImportExpanded: v }),
@@ -558,36 +606,31 @@ export const useAppStore = create<AppState>((set, get) => ({
       fsScanMinimized: false
     })
     const checkOne = async (p: Person): Promise<void> => {
-      const name = `${p.givenName ?? ''} ${p.surname ?? ''}`.trim() || p.id
-      let entry: {
-        personId: string
-        name: string
-        status: 'changed' | 'deleted' | 'ok'
-        fields: number
-        relatives: number
-        content: number
-      } | null = null
+      const name = fullName(p)
+      let entry: FsScanResult | null = null
       try {
         const r = await window.api.familysearch.syncPreview(p.id)
         if ('error' in r) {
           if (r.error === 'FS_NOT_FOUND') {
-            entry = { personId: p.id, name, status: 'deleted', fields: 0, relatives: 0, content: 0 }
+            entry = { personId: p.id, name, status: 'deleted', fields: 0, relatives: 0, content: 0, removed: 0 }
             get().setFsChange(p.id, { fields: 0, relatives: 0, content: 1 })
           }
         } else {
           const contentNew = Object.values(r.content).reduce((n, c) => n + Math.max(0, c.remote - c.local), 0)
-          const total = r.fields.length + r.newRelatives.length + contentNew
+          const removed = r.removed?.length ?? 0
+          const total = r.fields.length + r.newRelatives.length + contentNew + removed
           entry = {
             personId: p.id,
             name,
             status: total > 0 ? 'changed' : 'ok',
             fields: r.fields.length,
             relatives: r.newRelatives.length,
-            content: contentNew
+            content: contentNew,
+            removed
           }
           get().setFsChange(
             p.id,
-            total > 0 ? { fields: r.fields.length, relatives: r.newRelatives.length, content: contentNew } : null
+            total > 0 ? { fields: r.fields.length, relatives: r.newRelatives.length, content: contentNew, removed } : null
           )
         }
       } catch {

@@ -45,10 +45,11 @@ export function useFsChangeWatcher(active: boolean): void {
               if (cancelled) return
               if ('error' in r) continue
               const content = Object.values(r.content).reduce((n, c) => n + Math.max(0, c.remote - c.local), 0)
-              const summary = { fields: r.fields.length, relatives: r.newRelatives.length, content }
+              const removed = r.removed?.length ?? 0
+              const summary = { fields: r.fields.length, relatives: r.newRelatives.length, content, removed }
               useAppStore
                 .getState()
-                .setFsChange(p.id, summary.fields + summary.relatives + summary.content > 0 ? summary : null)
+                .setFsChange(p.id, summary.fields + summary.relatives + summary.content + removed > 0 ? summary : null)
             } catch {
               /* per-person check is best-effort */
             }
