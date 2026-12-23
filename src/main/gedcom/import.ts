@@ -155,6 +155,37 @@ export function importGedcomFile(filePath: string, encoding?: GedcomEncoding | n
   return { ...importGedcomText(decoded.text, dirname(filePath)), encoding: decoded.encoding }
 }
 
+/**
+ * The families of a file, those of one person in the order the person lists them: where
+ * no date says which marriage came first, the order they are stored in does.
+ */
+function familiesInOrder(roots: readonly GedNode[]): GedNode[] {
+  const families = roots.filter((r) => r.tag === 'FAM' && r.xref)
+  const byXref = new Map<string, GedNode>()
+  for (const fam of families) if (!byXref.has(fam.xref!)) byXref.set(fam.xref!, fam)
+  /** Which ones somebody lists right before a family. */
+  const before = new Map<string, string[]>()
+  for (const indi of roots) {
+    if (indi.tag !== 'INDI') continue
+    const own = indi.children.filter((c) => c.tag === 'FAMS' && byXref.has(c.value)).map((c) => c.value)
+    for (let i = 1; i < own.length; i++) before.set(own[i], [...(before.get(own[i]) ?? []), own[i - 1]])
+  }
+  const placed = new Set<GedNode>()
+  for (const fam of families) {
+    const waiting = [fam]
+    while (waiting.length) {
+      const next = waiting[waiting.length - 1]
+      const first = (before.get(next.xref!) ?? [])
+        .map((x) => byXref.get(x)!)
+        // Two people can contradict each other; then the file's own order decides.
+        .find((f) => !placed.has(f) && !waiting.includes(f))
+      if (first) waiting.push(first)
+      else placed.add(waiting.pop()!)
+    }
+  }
+  return [...placed]
+}
+
 /** Imports GEDCOM content, extracting people, families, sources, notes & citations. */
 export function importGedcomText(text: string, mediaBaseDir: string | null = null): GedcomImportResult {
   const roots = parseGedcom(text)
@@ -642,7 +673,9 @@ export function importGedcomText(text: string, mediaBaseDir: string | null = nul
 
     // --- Families ---
     const resolve = (x: string | null): string | null => (x ? personByXref.get(x) ?? null : null)
-    for (const fam of roots.filter((r) => r.tag === 'FAM' && r.xref)) {
+    /** The families this file has brought so far, new or known before. */
+    const met = new Set<string>()
+    for (const fam of familiesInOrder(roots)) {
       const xref = fam.xref!
       const marr = eventDetails(fam, 'MARR')
       const relRaw = (childValue(fam, '_REL') ?? '').toLowerCase()
@@ -679,7 +712,11 @@ export function importGedcomText(text: string, mediaBaseDir: string | null = nul
       // Match by xref first, then by parent pair, so re-imports merge instead
       // of duplicating. Existing families are filled NON-destructively and their
       // children are UNIONed (never dropped).
-      const matched = Families.findByGedcomId(xref) || Families.findByParents(input.husbandId, input.wifeId)
+      const matched =
+        Families.findByGedcomId(xref) ||
+        (input.husbandId && input.wifeId
+          ? Families.findByParents(input.husbandId, input.wifeId)
+          : Families.findByOneParent(input.husbandId, input.wifeId, input.childIds, met))
       let family: Family
       if (matched) {
         const childIds = Array.from(new Set([...matched.childIds, ...input.childIds]))
@@ -703,6 +740,7 @@ export function importGedcomText(text: string, mediaBaseDir: string | null = nul
         if (wid) Witnesses.add('family', family.id, wid)
       }
       famIdByXref.set(xref, family.id)
+      met.add(family.id)
       // Per-parent child relations (FTM-style _FREL/_MREL under CHIL).
       const mapRel = (v: string | null): 'adopted' | 'foster' | 'step' | null => {
         const t = (v ?? '').toLowerCase()

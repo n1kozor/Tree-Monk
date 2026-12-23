@@ -93,9 +93,10 @@ drill into the people behind it, plus a multi-page **PDF export**.
 Import any **GEDCOM** file and export a valid GEDCOM 5.5.1 (whole tree or a
 subset). Place names are standardized automatically on import.
 
-> **FamilySearch sync** and a **Pro** edition — two-way contribution back to the
-> FamilySearch tree plus advanced research tools — are in development. See
-> [treemonk.eu](https://treemonk.eu).
+> **TreeMonk Pro**, a paid edition, adds uploading to the FamilySearch tree,
+> print-ready family books and reports, and tools for research on behalf of
+> clients. See [treemonk.eu/en/pro](https://treemonk.eu/en/pro). This edition
+> stays free.
 
 ### Data quality & history
 A **data-issue checker** (impossible dates, duplicates, …), one-click

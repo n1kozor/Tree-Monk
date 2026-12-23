@@ -1539,6 +1539,9 @@
     "name": "Név",
     "illegitimate": "Törvénytelen gyermek",
     "unlinkSpouse": "Házastárs leválasztása",
+    "removeMarriage": "Házasság törlése",
+    "marriageRemoved": "Házasság törölve",
+    "marriageChildren": "Ehhez a házassághoz {{count}} gyermek tartozik. A gyermekek nem törlődnek, de {{name}} többé nem lesz a szülőjük.",
     "verifiedOn": "Ellenőrizve",
     "markVerified": "Ellenőrzöttnek jelöl",
     "callName": "Hívónév",
@@ -1919,6 +1922,34 @@
   "topbar": {
     "import": "Importálás",
     "export": "Exportálás"
+  },
+  "proOffer": {
+    "button": "Váltás Pro-ra",
+    "intro": "Fizetős kiadás. Tudja mindazt, amit az ingyenes, és ezeket is:",
+    "familysearch": {
+      "name": "Feltöltés a FamilySearch-be",
+      "about": "Személyeket, kapcsolatokat, forrásokat, jegyzeteket és fényképeket is feltölthetsz. Egyszerre 25 000 személyt importálhatsz 3000 helyett."
+    },
+    "books": {
+      "name": "Családkönyv és kimutatás",
+      "about": "Nyomdakész PDF négy stílusban és kilenc nyelven, tartalomjegyzékkel, mutatókkal és forrásokkal."
+    },
+    "clients": {
+      "name": "Ügyfelek és megbízások",
+      "about": "Határidők, munkaórák, ajánlatok, kiadások és kész dokumentumok azoknak, akik megbízásra kutatnak."
+    },
+    "templates": {
+      "name": "Öt további családfasablon",
+      "about": "Nyomtatáshoz, A1-es méretig éles rajzolattal."
+    },
+    "lock": {
+      "name": "Jelszavas zár",
+      "about": "Tétlenség után vagy egy billentyűparanccsal zárolja a programot."
+    },
+    "stays": "Az ingyenes TreeMonk megmarad.",
+    "staysNote": "Nem kell váltanod: továbbra is ingyenes, és egyetlen funkcióját sem veszíti el.",
+    "switching": "Ha váltasz: a Pro Windowson és Macen az ingyenes program helyére települ, és rendszerint ugyanazokat a családfákat nyitja meg. Készíts előtte biztonsági mentést ({{place}}), abból visszaállíthatod őket.",
+    "look": "Ár és részletek a weboldalon"
   },
   "export": {
     "dbFile": "Adatbázisfájl (.db)",

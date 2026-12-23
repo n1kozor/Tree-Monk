@@ -1573,6 +1573,9 @@
     "name": "Nombre",
     "illegitimate": "Hijo ilegítimo",
     "unlinkSpouse": "Desvincular cónyuge",
+    "removeMarriage": "Eliminar matrimonio",
+    "marriageRemoved": "Matrimonio eliminado",
+    "marriageChildren": "Hijos en este matrimonio: {{count}}. No se eliminan, pero {{name}} dejará de figurar como su progenitor.",
     "verifiedOn": "Verificado",
     "markVerified": "Marcar como verificado",
     "callName": "Nombre de uso",
@@ -1956,6 +1959,34 @@
   "topbar": {
     "import": "Importar",
     "export": "Exportar"
+  },
+  "proOffer": {
+    "button": "Pasar a Pro",
+    "intro": "Una edición de pago. Hace todo lo que hace la gratuita y además:",
+    "familysearch": {
+      "name": "Subir a FamilySearch",
+      "about": "Sube también personas, relaciones, fuentes, notas y fotos. Importa 25 000 personas de una vez en lugar de 3000."
+    },
+    "books": {
+      "name": "Libro de familia e informe",
+      "about": "PDF listo para imprimir en cuatro estilos y nueve idiomas, con índice de contenidos, índices alfabéticos y fuentes."
+    },
+    "clients": {
+      "name": "Clientes y encargos",
+      "about": "Plazos, horas, presupuestos, gastos y documentos listos para quienes investigan por encargo."
+    },
+    "templates": {
+      "name": "Cinco plantillas de árbol más",
+      "about": "Para imprimir, nítidas hasta el tamaño A1."
+    },
+    "lock": {
+      "name": "Bloqueo con contraseña",
+      "about": "Bloquea el programa tras un tiempo de inactividad o con un atajo de teclado."
+    },
+    "stays": "El TreeMonk gratuito se mantiene.",
+    "staysNote": "No tienes que cambiar: sigue siendo gratuito y no pierde ninguna función.",
+    "switching": "Si cambias: en Windows y Mac, Pro se instala en lugar del programa gratuito y normalmente abre los mismos árboles. Haz antes una copia de seguridad ({{place}}) para poder restaurarlos.",
+    "look": "Precio y detalles en la web"
   },
   "export": {
     "dbFile": "Archivo de base de datos (.db)",

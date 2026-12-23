@@ -8,7 +8,7 @@ import { SCHEMA_SQL } from '../schema'
 let db: WasmDatabase
 vi.mock('../connection', () => ({ getDb: () => db, mediaDir: () => '/media' }))
 
-const { AppSettings, Documents, People } = await import('../repo')
+const { AppSettings, Documents, Families, People } = await import('../repo')
 const { mergePeople, undoMerge } = await import('../duplicates')
 
 type Row = Record<string, string | number | null>
@@ -89,6 +89,53 @@ describe('undoing the deletion of a person', () => {
     expect(People.get('anna')).not.toBeNull()
     expect(db.prepare("SELECT title FROM occupations WHERE person_id = 'anna'").get()).toEqual({ title: 'varrónő' })
     expect(db.prepare("SELECT 1 FROM godparents WHERE person_id = 'anna'").get()).toBeUndefined()
+  })
+})
+
+describe('deleting the partner of somebody', () => {
+  const familiesOf = (id: string): string[] =>
+    Families.list().flatMap((f) => (f.husbandId === id || f.wifeId === id ? [f.id] : []))
+
+  it('leaves no nameless partner behind where nothing else is known', () => {
+    db.exec("INSERT INTO families (id, husband_id, wife_id) VALUES ('bare', 'neighbour', 'anna')")
+    const before = everything()
+    const snapshot = People.remove('anna')!
+    expect(familiesOf('neighbour')).toEqual([])
+    People.restore(structuredClone(snapshot))
+    expect(everything()).toEqual(before)
+  })
+
+  it('keeps what is known about the marriage', () => {
+    db.exec(`
+      INSERT INTO families (id, husband_id, wife_id, marriage_order) VALUES ('second', 'neighbour', 'anna', 2);
+      INSERT INTO families (id, husband_id, wife_id) VALUES ('witnessed', 'neighbour', 'anna'), ('told', 'neighbour', 'anna');
+      INSERT INTO witnesses (owner_type, owner_id, witness_id) VALUES ('family', 'witnessed', 'father');
+      INSERT INTO events (id, owner_type, owner_id, type) VALUES ('e9', 'family', 'told', 'banns');
+    `)
+    People.remove('anna')
+    expect(familiesOf('neighbour')).toEqual(['second', 'witnessed', 'told'])
+    expect(familiesOf('husband')).toEqual(['marriage'])
+  })
+})
+
+describe('undoing the deletion of a marriage', () => {
+  it('brings back the couple, the children and all that was told about them', () => {
+    db.exec(`
+      UPDATE family_children SET mother_relation = 'step' WHERE family_id = 'marriage';
+      INSERT INTO events (id, owner_type, owner_id, type) VALUES ('e9', 'family', 'marriage', 'banns');
+      INSERT INTO event_participants (event_id, person_id, role) VALUES ('e9', 'neighbour', 'tanú');
+      INSERT INTO citations (id, source_id, owner_type, owner_id) VALUES ('c9', 's1', 'family', 'marriage');
+      INSERT INTO notes (id, text) VALUES ('n9', 'Jegyzet');
+      INSERT INTO note_links (note_id, owner_type, owner_id) VALUES ('n9', 'family', 'marriage');
+    `)
+    const before = everything()
+    const rows = Families.remove('marriage')
+    const after = everything()
+    expect(after.people).toEqual(before.people)
+    expect(Object.entries(after).flatMap(([table, all]) => (JSON.stringify(all).includes('"marriage"') ? [table] : []))).toEqual([])
+    expect(after.event_participants).toHaveLength(before.event_participants.length - 1)
+    Families.restore(structuredClone(rows))
+    expect(everything()).toEqual(before)
   })
 })
 

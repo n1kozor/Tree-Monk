@@ -37,9 +37,6 @@ jobs:
             script: dist:win
           - os: ubuntu-latest
             script: dist:linux
-          # Apple Silicon (arm64) .dmg — unsigned (see electron-builder.yml mac).
-          - os: macos-latest
-            script: dist:mac
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -69,6 +66,59 @@ jobs:
           MAIN_VITE_FS_CLIENT_ID: ${{ secrets.FS_CLIENT_ID }}
           MAIN_VITE_FS_ENV: production
           MAIN_VITE_FS_REDIRECT_URI: http://127.0.0.1:4321/auth/callback
+
+  # The Apple Silicon (arm64) .dmg, ad-hoc signed (see scripts/afterPack.cjs). It is
+  # cross-built on Intel, because GitHub often has no free Apple Silicon machine; only
+  # better-sqlite3 depends on the processor, and it brings both Mac variants along.
+  # Publishing does not wait for this job: should it fail, "Re-run failed jobs" adds
+  # the installer to the release that is already out.
+  build-mac:
+    needs: prepare
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the signed app
+        run: npm run dist:mac -- --arm64 --dir --publish never
+        env:
+          MAIN_VITE_FS_CLIENT_ID: ${{ secrets.FS_CLIENT_ID }}
+          MAIN_VITE_FS_ENV: production
+          MAIN_VITE_FS_REDIRECT_URI: http://127.0.0.1:4321/auth/callback
+
+      - name: Create the disk image
+        run: |
+          staging=$(mktemp -d)
+          ditto release/mac-arm64/TreeMonk.app "$staging/TreeMonk.app"
+          ln -s /Applications "$staging/Applications"
+          for attempt in 1 2 3; do
+            hdiutil create -ov -srcfolder "$staging" -volname TreeMonk -nospotlight -format UDZO "TreeMonk-${GITHUB_REF_NAME#v}-arm64.dmg" && break
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep 10
+          done
+
+      - name: Verify the processor type and the signature inside the disk image
+        run: |
+          mountpoint=$(mktemp -d)
+          hdiutil attach -nobrowse -readonly -mountpoint "$mountpoint" "TreeMonk-${GITHUB_REF_NAME#v}-arm64.dmg"
+          trap 'hdiutil detach "$mountpoint" || hdiutil detach -force "$mountpoint"' EXIT
+          codesign --verify --deep --strict "$mountpoint/TreeMonk.app"
+          app="$mountpoint/TreeMonk.app/Contents"
+          lipo "$app/MacOS/TreeMonk" -verify_arch arm64
+          lipo "$app/Resources/app.asar.unpacked/node_modules/better-sqlite3/prebuilds/darwin-arm64.node" -verify_arch arm64
+
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload "${GITHUB_REF_NAME}" "TreeMonk-${GITHUB_REF_NAME#v}-arm64.dmg" --clobber
 
   # Build the LOCAL web app (treemonk.eu/demo): the full TreeMonk running in the
   # browser, with the database persisted in the visitor's OWN browser storage
@@ -108,7 +158,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: gh release upload "${GITHUB_REF_NAME}" treemonk-demo.tar.gz --clobber
 
-  # All artifacts uploaded → set the localized release notes and publish.
+  # Windows, Linux and the web app are uploaded → set the localized release notes and publish.
   finalize:
     needs: [build, web-demo]
     runs-on: ubuntu-latest

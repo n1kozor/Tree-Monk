@@ -1595,6 +1595,9 @@
     "name": "Nom",
     "illegitimate": "Enfant illégitime",
     "unlinkSpouse": "Dissocier le conjoint",
+    "removeMarriage": "Supprimer le mariage",
+    "marriageRemoved": "Mariage supprimé",
+    "marriageChildren": "Enfants dans ce mariage : {{count}}. Ils ne sont pas supprimés, mais {{name}} ne sera plus leur parent.",
     "verifiedOn": "Vérifié(e)",
     "markVerified": "Marquer comme vérifié(e)",
     "callName": "Prénom usuel",
@@ -1974,6 +1977,34 @@
     "startEmpty": "Commencer avec un arbre vide",
     "loadSample": "Charger la famille d'exemple (pour explorer)",
     "desktopOnlyToast": "Cette fonctionnalité est disponible uniquement dans l'application de bureau."
+  },
+  "proOffer": {
+    "button": "Passer à Pro",
+    "intro": "Une édition payante. Elle fait tout ce que fait la version gratuite, et aussi :",
+    "familysearch": {
+      "name": "Envoi vers FamilySearch",
+      "about": "Envoyez aussi des personnes, des liens, des sources, des notes et des photos. Importez 25 000 personnes à la fois au lieu de 3 000."
+    },
+    "books": {
+      "name": "Livre de famille et rapport",
+      "about": "PDF prêt à imprimer en quatre styles et neuf langues, avec table des matières, index et sources."
+    },
+    "clients": {
+      "name": "Clients et missions",
+      "about": "Échéances, heures, devis, dépenses et documents prêts à l’emploi pour ceux qui font des recherches pour autrui."
+    },
+    "templates": {
+      "name": "Cinq modèles d’arbre de plus",
+      "about": "Pour l’impression, nets jusqu’au format A1."
+    },
+    "lock": {
+      "name": "Verrouillage par mot de passe",
+      "about": "Verrouille le programme en cas d’inactivité ou par un raccourci clavier."
+    },
+    "stays": "Le TreeMonk gratuit reste.",
+    "staysNote": "Vous n’êtes pas obligé de changer : il reste gratuit et ne perd aucune fonction.",
+    "switching": "Si vous changez : sous Windows et sur Mac, Pro s’installe à la place du programme gratuit et ouvre normalement les mêmes arbres. Faites d’abord une sauvegarde ({{place}}) pour pouvoir les restaurer.",
+    "look": "Prix et détails sur le site"
   },
   "export": {
     "dbFile": "Fichier de base de données (.db)",

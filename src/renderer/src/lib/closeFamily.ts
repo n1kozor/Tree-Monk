@@ -1,5 +1,6 @@
 import { dateSortKey } from '@shared/dates'
 import type { Family, Person } from '@shared/types'
+import { inOrderOfMarriage } from '@shared/unions'
 import { isBirthChild } from '@/lib/parentLinks'
 
 export interface Union {
@@ -17,28 +18,6 @@ export interface CloseFamily {
   half: { family: Family; otherParent?: Person; children: Person[] }[]
   /** The couples the person is one of, first to last. */
   unions: Union[]
-}
-
-/** When a couple came together: if nobody knows, before their first child, or when the
- *  partner was of an age for it. */
-const began = ({ family, partner, children }: Union): number =>
-  dateSortKey(family.marriageDate, 0) ||
-  dateSortKey(children[0]?.birthDate, 0) ||
-  dateSortKey(partner?.birthDate) + 25 * 10_000
-
-/** The number somebody gave a marriage says more than its date; the others take the
- *  places that are left. */
-function numbered(unions: Union[]): Union[] {
-  const taken = new Set(unions.map((u) => u.family.marriageOrder))
-  let free = 1
-  const place = new Map(
-    unions.map((u) => {
-      if (u.family.marriageOrder) return [u, u.family.marriageOrder]
-      while (taken.has(free)) free++
-      return [u, free++]
-    })
-  )
-  return [...unions].sort((a, b) => place.get(a)! - place.get(b)!)
 }
 
 export function closeFamily(
@@ -70,18 +49,16 @@ export function closeFamily(
     else half.push({ family: f, otherParent: personOf(isParent(f.husbandId) ? f.wifeId : f.husbandId), children })
   }
 
-  const unions = families
-    .filter((f) => f.husbandId === id || f.wifeId === id)
-    .map((family) => ({
-      family,
-      partner: personOf(family.husbandId === id ? family.wifeId : family.husbandId),
-      children: childrenOf(family)
-    }))
-    .sort((a, b) => began(a) - began(b))
+  const own = families.filter((f) => f.husbandId === id || f.wifeId === id)
+  const unions = inOrderOfMarriage(own, id, peopleById).map((family) => ({
+    family,
+    partner: personOf(family.husbandId === id ? family.wifeId : family.husbandId),
+    children: childrenOf(family)
+  }))
   return {
     bornInto,
     siblings: siblings.sort(byBirth),
     half: half.sort((a, b) => byBirth(a.children[0], b.children[0])),
-    unions: numbered(unions)
+    unions
   }
 }

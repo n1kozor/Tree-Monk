@@ -165,6 +165,7 @@ export function createBrowserApi(): TreeMonkApi {
       create: async (input) => Families.create(input),
       update: async (id, input) => Families.update(id, input),
       remove: async (id) => Families.remove(id),
+      restore: async (rows) => Families.restore(rows),
       setChildRelation: async (id, childId, side, relation) => Families.setChildRelation(id, childId, side, relation)
     },
     eventParticipants: {

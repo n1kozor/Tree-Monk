@@ -105,15 +105,32 @@ export async function leaveFamily(family: Family, personId: string): Promise<voi
   const change: FamilyInput = was.childIds.includes(personId)
     ? { childIds: was.childIds.filter((each) => each !== personId) }
     : { [was.wifeId === personId ? 'wifeId' : 'husbandId']: null }
-  const gone = await isEmpty({ ...family, ...change })
-  await (gone ? families.remove(id) : families.update(id, change))
+  const gone = (await isEmpty({ ...family, ...change })) && (await families.remove(id))
+  if (!gone) await families.update(id, change)
   await refresh()
 
   const person = useAppStore.getState().peopleById.get(personId)
   const name = (person && fullName(person)) || i18n.t('common.unknown')
   toastUndo(i18n.t('common.unlinked', { name }), async () => {
-    const again = await (gone ? families.create(was) : families.update(id, was))
-    await setRelations(again.id, childRelations)
+    if (gone) await families.restore(gone)
+    else {
+      await families.update(id, was)
+      await setRelations(id, childRelations)
+    }
+    await refresh()
+  })
+}
+
+/**
+ * Deletes a marriage with everything told about it, even one of which only a nameless
+ * partner is left. Its people stay. It can be undone.
+ */
+export async function removeMarriage({ id }: Family): Promise<void> {
+  const { families } = window.api
+  const gone = await families.remove(id)
+  await refresh()
+  toastUndo(i18n.t('person.marriageRemoved'), async () => {
+    await families.restore(gone)
     await refresh()
   })
 }

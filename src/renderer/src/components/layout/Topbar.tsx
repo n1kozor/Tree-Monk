@@ -18,6 +18,7 @@ import { FamilySearchState } from '@/components/layout/FamilySearchState'
 import { GlobalSearch } from '@/components/layout/GlobalSearch'
 import { HelpButton } from '@/components/layout/HelpButton'
 import { LanguageItems, LanguageSwitcher } from '@/components/layout/LanguageSwitcher'
+import { ProOffer } from '@/components/layout/ProOffer'
 import { RootSwitcher } from '@/components/layout/RootSwitcher'
 import { WorkspaceSwitcher } from '@/components/layout/WorkspaceSwitcher'
 import { Button } from '@/components/ui/button'
@@ -78,8 +79,9 @@ export function Topbar(): JSX.Element {
       <FamilySearchState />
 
       <div className="-mr-2.5 flex shrink-0 items-center">
+        <ProOffer />
         {/* With room to spare, everything is one click away… */}
-        <div className="hidden items-center lg:flex">
+        <div className="hidden items-center min-[1200px]:flex">
           {canImport && (
             <Button variant="ghost" size="tool" title={t('topbar.import')} onClick={() => void importGedcom(t)}>
               <Upload />
@@ -103,7 +105,7 @@ export function Topbar(): JSX.Element {
         </div>
         <AccessibilityMenu />
         <HelpButton />
-        <div className="hidden lg:block">
+        <div className="hidden min-[1200px]:block">
           <LanguageSwitcher />
         </div>
 
@@ -114,7 +116,7 @@ export function Topbar(): JSX.Element {
             <Button
               variant="ghost"
               size="tool"
-              className="lg:hidden"
+              className="min-[1200px]:hidden"
               title={t('person.moreActions')}
               aria-label={t('person.moreActions')}
             >

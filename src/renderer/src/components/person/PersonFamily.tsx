@@ -1,7 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ArrowLeftRight, Heart, Link2, Pencil, Plus, Unlink2, Users } from 'lucide-react'
+import { ArrowLeftRight, Heart, Link2, Pencil, Plus, Trash2, Unlink2, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { Family, Person, Sex } from '@shared/types'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { EventDot } from '@/components/common/EventDot'
 import { PersonRow } from '@/components/common/PersonRow'
 import { kindIcon } from '@/components/families/parts'
@@ -25,6 +26,7 @@ import {
   leaveFamily,
   parentPlace,
   partnerPlace,
+  removeMarriage,
   swapRoles,
   type OpenPlace
 } from '@/lib/familyEdits'
@@ -46,6 +48,8 @@ interface Actions {
   add: (place: OpenPlace) => void
   relate: (family: Family, child: Person) => void
   edit: (family: Family) => void
+  /** Asks first if children belong to it. */
+  removeMarriage: (family: Family) => void
 }
 
 function Group({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }): JSX.Element {
@@ -187,6 +191,13 @@ function Couple({ person, union, actions }: { person: Person; union: Union; acti
     family.marriageDate ? formatDate(family.marriageDate) : !family.marriagePlace && t('families.noDate'),
     family.marriagePlace
   ]
+  const editItem = { icon: Pencil, label: t('person.marriageDetails'), onClick: () => actions.edit(family) }
+  const removeItem = {
+    icon: Trash2,
+    label: t('person.removeMarriage'),
+    onClick: () => actions.removeMarriage(family),
+    danger: true
+  }
   return (
     <div>
       {partner ? (
@@ -197,14 +208,20 @@ function Couple({ person, union, actions }: { person: Person; union: Union; acti
         >
           <MoreMenu
             items={[
-              { icon: Pencil, label: t('person.marriageDetails'), onClick: () => actions.edit(family) },
+              editItem,
               swapItem(t('person.swapRoles'), family),
-              { icon: Unlink2, label: t('person.unlinkSpouse'), onClick: () => leaveFamily(family, partner.id) }
+              { icon: Unlink2, label: t('person.unlinkSpouse'), onClick: () => leaveFamily(family, partner.id) },
+              !family.childIds.length && removeItem
             ]}
           />
         </PersonRow>
       ) : (
-        <EmptyPlace onClick={() => actions.add(partnerPlace(person, family))}>{t('person.addSpouse')}</EmptyPlace>
+        <div data-testid="nameless-partner" className="flex items-center gap-1 pr-2">
+          <div className="min-w-0 flex-1">
+            <EmptyPlace onClick={() => actions.add(partnerPlace(person, family))}>{t('person.addSpouse')}</EmptyPlace>
+          </div>
+          <MoreMenu items={[editItem, removeItem]} />
+        </div>
       )}
       <RolesNotice family={family} />
 
@@ -260,6 +277,7 @@ export function PersonFamily({ person }: { person: Person }): JSX.Element {
   const [adding, setAdding] = useState<OpenPlace | null>(null)
   const [editing, setEditing] = useState<Family | null>(null)
   const [relating, setRelating] = useState<{ family: Family; child: Person } | null>(null)
+  const [removing, setRemoving] = useState<Family | null>(null)
   /** Room for another pair of parents, until one of them is known. */
   const [morePairs, setMorePairs] = useState(false)
 
@@ -271,7 +289,8 @@ export function PersonFamily({ person }: { person: Person }): JSX.Element {
     open: selectPerson,
     add: setAdding,
     relate: (family, child) => setRelating({ family, child }),
-    edit: setEditing
+    edit: setEditing,
+    removeMarriage: (family) => (family.childIds.length ? setRemoving(family) : void removeMarriage(family))
   }
   const pairs: (Family | undefined)[] = [...bornInto, ...(morePairs || !bornInto.length ? [undefined] : [])]
   const people = (list: readonly Person[]): JSX.Element[] =>
@@ -363,6 +382,20 @@ export function PersonFamily({ person }: { person: Person }): JSX.Element {
         )}
       </FadeOut>
       <FadeOut>{relating && <ChildRelationDialog {...relating} onClose={() => setRelating(null)} />}</FadeOut>
+      <FadeOut>
+        {removing && (
+          <ConfirmDialog
+            open
+            onOpenChange={(open) => !open && setRemoving(null)}
+            title={t('person.removeMarriage')}
+            confirmLabel={t('common.delete')}
+            onConfirm={() => void removeMarriage(removing)}
+          >
+            <p>{t('person.marriageChildren', { count: removing.childIds.length, name: fullName(person) || t('common.unknown') })}</p>
+            <p>{t('delete.undoHint')}</p>
+          </ConfirmDialog>
+        )}
+      </FadeOut>
     </>
   )
 }

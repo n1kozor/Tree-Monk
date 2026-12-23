@@ -2,6 +2,7 @@ import { Families, People } from './repo'
 import { documentCountsByPerson } from './documentCounts'
 import type { Family, PedigreeCouple, PedigreePerson, Person, UnionRef } from '@shared/types'
 import { displayName, givenWithPatronymic } from '@shared/personName'
+import { inOrderOfMarriage } from '@shared/unions'
 
 // Deep enough for large printable pedigrees (the interactive view still expands
 // lazily, so a deep cap costs nothing until those branches are opened/exported).
@@ -55,14 +56,9 @@ function pedigreeContext() {
       if (!childFamilyOf.has(c)) childFamilyOf.set(c, f)
     }
   }
-  // A person's unions in a sensible order: the user-set marriage number wins,
-  // then the marriage year — so "first union" (spouse switcher default, the
-  // descendant line) is the actual first marriage.
-  const unionKey = (f: Family): number => {
-    if (f.marriageOrder) return f.marriageOrder
-    return 100 + (Number(yearOf(f.marriageDate)) || 9999)
-  }
-  for (const arr of spouseFamiliesOf.values()) arr.sort((a, b) => unionKey(a) - unionKey(b))
+  // In the order the profile has them, so "first union" (spouse switcher default,
+  // the descendant line) is the actual first marriage.
+  for (const [id, unions] of spouseFamiliesOf) spouseFamiliesOf.set(id, inOrderOfMarriage(unions, id, byId))
 
   // Children of a union, oldest first: full birth date when known, year as a
   // fallback; undated children keep their stored (GEDCOM/insertion) order at

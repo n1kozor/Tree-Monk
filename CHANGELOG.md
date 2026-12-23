@@ -2,6 +2,29 @@
 
 All notable changes to TreeMonk are documented here.
 
+## [2.0.3]
+
+### Added
+- A button in the top bar that introduces TreeMonk Pro, the paid edition, and
+  links to its page. The free edition stays as it is.
+- "Delete marriage" on the Family tab, also for a marriage of which only a
+  nameless spouse is left. It can be undone; if children belong to it, the app
+  asks first.
+
+### Fixed
+- Deleting a person no longer leaves a nameless spouse behind where nothing else
+  is known about the marriage.
+- GEDCOM import keeps the order in which the file lists somebody's marriages when
+  neither a wedding nor a child's birth is dated.
+- GEDCOM import no longer merges two marriages of one person whose spouses are
+  both unknown, which made their children full siblings.
+- The profile, the tree, the exported website and the GEDCOM export put marriages
+  in the same order.
+
+### Technical
+- The Apple Silicon installer is cross-built on Intel and publishing no longer
+  waits for it: GitHub often has no free Apple Silicon machine.
+
 ## [2.0.2]
 
 ### Added

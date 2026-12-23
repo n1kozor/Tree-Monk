@@ -53,6 +53,7 @@ import type {
   PersonQuery,
   SavedQuery,
   PersonSnapshot,
+  SnapshotRow,
   RelationshipPath,
   ResearchLog,
   ResearchLogInput,
@@ -91,6 +92,7 @@ export const Channels = {
     create: 'families:create',
     update: 'families:update',
     remove: 'families:remove',
+    restore: 'families:restore',
     setChildRelation: 'families:setChildRelation'
   },
   eventParticipants: {
@@ -390,7 +392,9 @@ export interface TreeMonkApi {
     list(): Promise<Family[]>
     create(input: FamilyInput): Promise<Family>
     update(id: string, input: FamilyInput): Promise<Family>
-    remove(id: string): Promise<void>
+    /** Deletes a couple but none of its people, returning what went for undo. */
+    remove(id: string): Promise<SnapshotRow[]>
+    restore(rows: SnapshotRow[]): Promise<void>
     /** How a child relates to ONE parent (or both) of the family; null = birth. */
     setChildRelation(
       familyId: string,

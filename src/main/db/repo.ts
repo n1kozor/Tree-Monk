@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto'
 import type Database from 'better-sqlite3'
 import { getDb } from './connection'
+import { OWNED } from './familyRepair'
 import { VoiceNotes } from './voiceNotes'
 import type {
   AttributeInput,
@@ -115,6 +116,40 @@ function mapPerson(r: PersonRow): Person {
 
 type Parent = 'people' | 'documents'
 
+const OF_FAMILY = "owner_type = 'family' AND owner_id = @id"
+
+/** What goes with a family, itself included, each with the condition that finds it. What
+ *  others point to comes before them. */
+const ABOUT_FAMILY: readonly (readonly [table: string, condition: string])[] = [
+  ['families', 'id = @id'],
+  ['family_children', 'family_id = @id'],
+  ...OWNED.map((table) => [table, OF_FAMILY] as const),
+  ['event_participants', `event_id IN (SELECT id FROM events WHERE ${OF_FAMILY})`]
+]
+
+/** Deletes a family with everything told about it; the people stay. Returns what went. */
+function takeFamily(db: Database.Database, id: string): SnapshotRow[] {
+  const rows = ABOUT_FAMILY.flatMap(([table, condition]) => rowsWhere(db, table, condition, { id }))
+  for (const [table, condition] of [...ABOUT_FAMILY].reverse())
+    db.prepare(`DELETE FROM ${table} WHERE ${condition}`).run({ id })
+  return rows
+}
+
+/** Whether a family says nothing: not more than one person in it, and not a word about it. */
+function saysNothing(db: Database.Database, id: string): boolean {
+  const told = OWNED.map((table) => `SELECT 1 FROM ${table} WHERE ${OF_FAMILY}`).join(' UNION ALL ')
+  return !!db
+    .prepare(
+      `SELECT 1 FROM families WHERE id = @id
+        AND (husband_id IS NOT NULL) + (wife_id IS NOT NULL)
+          + (SELECT COUNT(*) FROM family_children WHERE family_id = @id) <= 1
+        AND coalesce(marriage_date, '') = '' AND coalesce(marriage_place, '') = ''
+        AND coalesce(notes, '') = '' AND marriage_order IS NULL AND relationship IS NULL
+        AND NOT EXISTS (${told})`
+    )
+    .get({ id })
+}
+
 function rowsWhere(
   db: Database.Database,
   table: string,
@@ -167,7 +202,7 @@ const rowsAbout = (db: Database.Database, parent: Parent, id: string): SnapshotR
   [...tablesAbout(db, parent)].flatMap(([table, condition]) => rowsWhere(db, table, condition, { id }))
 
 function putRowsBack(db: Database.Database, parent: Parent, rows: readonly SnapshotRow[]): void {
-  const known = new Set([parent, 'families', ...tablesAbout(db, parent).keys()])
+  const known = new Set([parent, ...ABOUT_FAMILY.map(([table]) => table), ...tablesAbout(db, parent).keys()])
   insertRows(db, rows.filter(({ table }) => known.has(table)))
 }
 
@@ -483,24 +518,16 @@ export const People = {
     // here; the witness side itself cascade-deletes with the person.
     db.prepare("DELETE FROM witnesses WHERE owner_type = 'person' AND owner_id = ?").run(id)
     // Deleting the person nulls their husband_id/wife_id (ON DELETE SET NULL) and
-    // cascades their child links. Any family that is now completely empty — no
-    // husband, no wife, no children — is an orphan "ghost" couple that would
-    // otherwise linger on the tree, so remove it (and remember it for undo).
-    for (const fid of new Set([...snapshot.husbandOf, ...snapshot.wifeOf])) {
-      const [family] = rowsWhere(
-        db,
-        'families',
-        `id = @fid AND husband_id IS NULL AND wife_id IS NULL
-          AND NOT EXISTS (SELECT 1 FROM family_children WHERE family_id = @fid)`,
-        { fid }
-      )
-      if (!family) continue
-      const witnesses = rowsWhere(db, 'witnesses', "owner_type = 'family' AND owner_id = @fid", { fid })
+    // cascades their child links. A family with nobody left in it, or with one person
+    // and nothing told about it, would linger on the tree as a nameless spouse, so
+    // remove it (and remember it for undo).
+    const nobodyLeft = db.prepare(
+      `SELECT 1 FROM families WHERE id = @fid AND husband_id IS NULL AND wife_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM family_children WHERE family_id = @fid)`
+    )
+    for (const fid of new Set([...snapshot.husbandOf, ...snapshot.wifeOf]))
       // Before everything else: other rows point to it.
-      snapshot.rows.unshift(family, ...witnesses)
-      db.prepare('DELETE FROM families WHERE id = ?').run(fid)
-      db.prepare("DELETE FROM witnesses WHERE owner_type = 'family' AND owner_id = ?").run(fid)
-    }
+      if (nobodyLeft.get({ fid }) || saysNothing(db, fid)) snapshot.rows.unshift(...takeFamily(db, fid))
     return snapshot
   },
   /** Re-creates a person and all their relationships from a snapshot. */
@@ -658,10 +685,18 @@ export const Families = {
     if (input.childIds) writeChildren(db, id, input.childIds)
     return this.get(id)!
   },
-  remove(id: string): void {
-    getDb().prepare('DELETE FROM families WHERE id = ?').run(id)
-    // Marriage witnesses point at the family without an FK — clean them up here.
-    getDb().prepare("DELETE FROM witnesses WHERE owner_type = 'family' AND owner_id = ?").run(id)
+  /** Deletes a couple with its events, witnesses, notes and citations, but none of the
+   *  people. Returns what went, so that it can be undone. */
+  remove(id: string): SnapshotRow[] {
+    const db = getDb()
+    return db.transaction(() => takeFamily(db, id))()
+  },
+  /** Puts back what `remove` returned. */
+  restore(rows: readonly SnapshotRow[]): void {
+    const db = getDb()
+    db.transaction(() =>
+      insertRows(db, rows.filter(({ table }) => ABOUT_FAMILY.some(([about]) => about === table)))
+    )()
   },
   /** How a child relates to ONE parent of this family (GEDCOM PEDI / _FREL/_MREL);
    *  null = birth. `side: 'both'` sets father and mother together (add dialogs). */
@@ -687,6 +722,30 @@ export const Families = {
       | FamilyRow
       | undefined
     return row ? mapFamily(db, row) : null
+  },
+  /**
+   * The family a file means when it knows only one of the couple. Somebody can have had
+   * children with two people nobody knows: only a child in common, or no children on one
+   * of the two sides, makes it the same. In the second case it is none of those in `met`.
+   */
+  findByOneParent(
+    husbandId: string | null,
+    wifeId: string | null,
+    childIds: readonly string[],
+    met: ReadonlySet<string>
+  ): Family | null {
+    if (!husbandId && !wifeId) return null
+    const db = getDb()
+    const candidates = (
+      db.prepare('SELECT * FROM families WHERE husband_id IS ? AND wife_id IS ?').all(husbandId, wifeId) as FamilyRow[]
+    ).map((row) => mapFamily(db, row))
+    const others = candidates.filter((f) => !met.has(f.id))
+    return (
+      candidates.find((f) => f.childIds.some((id) => childIds.includes(id))) ??
+      others.find((f) => !f.childIds.length) ??
+      (childIds.length ? null : others[0]) ??
+      null
+    )
   },
   /** Finds a family by its (husband, wife) pair — used to dedup on re-import. */
   findByParents(husbandId: string | null, wifeId: string | null): Family | null {

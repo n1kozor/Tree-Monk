@@ -1,5 +1,6 @@
 import { dateSortKey } from '@shared/dates'
 import type { Family, Person } from '@shared/types'
+import { inOrderOfMarriage } from '@shared/unions'
 
 type ById = ReadonlyMap<string, Person>
 
@@ -29,17 +30,6 @@ export function childrenOf(family: Family, byId: ById): Person[] {
   return family.childIds.flatMap((id) => byId.get(id) ?? []).sort(byBirth)
 }
 
-/** By the date of the wedding, or else by the age of the spouse; one that is known to
- *  be, say, the second marriage goes to the second place. */
-function inOrder(unions: readonly Family[], personId: string, byId: ById): Family[] {
-  const age = (f: Family): number => dateSortKey(byId.get(spouseIn(f, personId) ?? '')?.birthDate)
-  const when = (f: Family): number => dateSortKey(f.marriageDate, 0) || age(f)
-  const ordered = unions.filter((f) => !f.marriageOrder).sort((a, b) => when(a) - when(b))
-  const numbered = unions.filter((f) => f.marriageOrder).sort((a, b) => a.marriageOrder! - b.marriageOrder!)
-  for (const f of numbered) ordered.splice(f.marriageOrder! - 1, 0, f)
-  return ordered
-}
-
 export function closeFamily(personId: string, families: readonly Family[], byId: ById): CloseFamily {
   const parents = families.filter((f) => f.childIds.includes(personId))
   const others = (family: Family): Person[] => childrenOf(family, byId).filter((p) => p.id !== personId)
@@ -56,7 +46,7 @@ export function closeFamily(personId: string, families: readonly Family[], byId:
     parents,
     siblings: first ? others(first) : [],
     halfSiblings: halfSiblings.sort((a, b) => byBirth(a.children[0], b.children[0])),
-    unions: inOrder(
+    unions: inOrderOfMarriage(
       families.filter((f) => f.husbandId === personId || f.wifeId === personId),
       personId,
       byId

@@ -17,6 +17,7 @@ const api: TreeMonkApi = {
     create: (input) => ipcRenderer.invoke(Channels.families.create, input),
     update: (id, input) => ipcRenderer.invoke(Channels.families.update, id, input),
     remove: (id) => ipcRenderer.invoke(Channels.families.remove, id),
+    restore: (rows) => ipcRenderer.invoke(Channels.families.restore, rows),
     setChildRelation: (fid, cid, side, rel) =>
       ipcRenderer.invoke(Channels.families.setChildRelation, fid, cid, side, rel)
   },

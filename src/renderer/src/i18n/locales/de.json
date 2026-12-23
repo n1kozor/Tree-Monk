@@ -1569,6 +1569,9 @@
     "name": "Name",
     "illegitimate": "Uneheliches Kind",
     "unlinkSpouse": "Ehepartner trennen",
+    "removeMarriage": "Ehe löschen",
+    "marriageRemoved": "Ehe gelöscht",
+    "marriageChildren": "Kinder in dieser Ehe: {{count}}. Sie werden nicht gelöscht, aber {{name}} ist dann nicht mehr als Elternteil eingetragen.",
     "verifiedOn": "Verifiziert",
     "markVerified": "Als verifiziert markieren",
     "callName": "Rufname",
@@ -1952,6 +1955,34 @@
   "topbar": {
     "import": "Importieren",
     "export": "Exportieren"
+  },
+  "proOffer": {
+    "button": "Auf Pro umsteigen",
+    "intro": "Eine kostenpflichtige Edition. Sie kann alles, was die kostenlose kann, und dazu:",
+    "familysearch": {
+      "name": "Hochladen zu FamilySearch",
+      "about": "Auch Personen, Beziehungen, Quellen, Notizen und Fotos hochladen. Auf einmal 25.000 statt 3.000 Personen importieren."
+    },
+    "books": {
+      "name": "Familienbuch und Forschungsbericht",
+      "about": "Druckfertige PDF in vier Stilen und neun Sprachen, mit Inhaltsverzeichnis, Registern und Quellen."
+    },
+    "clients": {
+      "name": "Kunden und Aufträge",
+      "about": "Fristen, Arbeitsstunden, Angebote, Ausgaben und fertige Dokumente für alle, die im Auftrag forschen."
+    },
+    "templates": {
+      "name": "Fünf weitere Stammbaumvorlagen",
+      "about": "Zum Drucken, gestochen scharf bis A1."
+    },
+    "lock": {
+      "name": "Passwortsperre",
+      "about": "Sperrt das Programm bei Inaktivität oder per Tastenkürzel."
+    },
+    "stays": "Das kostenlose TreeMonk bleibt.",
+    "staysNote": "Du musst nicht umsteigen: Es bleibt kostenlos und verliert keine einzige Funktion.",
+    "switching": "Wenn du umsteigst: Unter Windows und auf dem Mac wird Pro anstelle des kostenlosen Programms installiert und öffnet in der Regel dieselben Stammbäume. Erstelle vorher eine Sicherung ({{place}}), aus der du sie wiederherstellen kannst.",
+    "look": "Preis und Details auf der Website"
   },
   "export": {
     "dbFile": "Datenbankdatei (.db)",

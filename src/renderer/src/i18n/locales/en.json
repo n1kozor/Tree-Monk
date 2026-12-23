@@ -1572,6 +1572,9 @@
     "name": "Name",
     "illegitimate": "Illegitimate child",
     "unlinkSpouse": "Unlink spouse",
+    "removeMarriage": "Delete marriage",
+    "marriageRemoved": "Marriage deleted",
+    "marriageChildren": "Children in this marriage: {{count}}. They are not deleted, but {{name}} will no longer be their parent.",
     "verifiedOn": "Verified",
     "markVerified": "Mark as verified",
     "callName": "Call name",
@@ -1955,6 +1958,34 @@
   "topbar": {
     "import": "Import",
     "export": "Export"
+  },
+  "proOffer": {
+    "button": "Switch to Pro",
+    "intro": "A paid edition. It does everything the free one does, plus:",
+    "familysearch": {
+      "name": "Upload to FamilySearch",
+      "about": "Upload people, relationships, sources, notes and photos as well. Import 25,000 people at once instead of 3,000."
+    },
+    "books": {
+      "name": "Family book and report",
+      "about": "Print-ready PDF in four styles and nine languages, with a table of contents, indexes and sources."
+    },
+    "clients": {
+      "name": "Clients and projects",
+      "about": "Deadlines, hours, quotations, expenses and ready-made documents for those who do research for others."
+    },
+    "templates": {
+      "name": "Five more tree templates",
+      "about": "For printing, sharp up to A1 size."
+    },
+    "lock": {
+      "name": "Password lock",
+      "about": "Locks the program when idle or with a keyboard shortcut."
+    },
+    "stays": "The free TreeMonk stays.",
+    "staysNote": "You do not have to switch: it remains free and loses none of its features.",
+    "switching": "If you switch: on Windows and Mac, Pro is installed in place of the free program and normally opens the same family trees. Make a backup first ({{place}}); you can restore them from it.",
+    "look": "Price and details on the website"
   },
   "export": {
     "dbFile": "Database file (.db)",

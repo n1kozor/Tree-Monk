@@ -4,6 +4,7 @@ import { Aliases, Attributes, Citations, Documents, EventParticipants, Events, F
 import { resolveMediaPath } from '../db/connection'
 import type { Alias, DocumentRecord, EventRecord, Occupation, Person } from '@shared/types'
 import { givenWithPatronymic } from '@shared/personName'
+import { inOrderOfMarriage } from '@shared/unions'
 
 function line(level: number, tag: string, value?: string | null): string {
   return value ? `${level} ${tag} ${value}` : `${level} ${tag}`
@@ -325,11 +326,8 @@ export function exportGedcom(
     out.push(line(level + 1, '_LOC', x))
   }
 
-  // Reverse lookups: person -> families they belong to. Spouse families are
-  // sorted (marriage order, then date) so multiple marriages export in
-  // sequence — FAMS order is how GEDCOM readers infer it.
-  const famsSortKey = (f: { marriageOrder: number | null; marriageDate: string | null }): string =>
-    `${String(f.marriageOrder ?? 9999).padStart(4, '0')}|${f.marriageDate ?? '9999'}`
+  // Reverse lookups: person -> families they belong to. Marriages go out first
+  // to last — FAMS order is how GEDCOM readers infer it.
   const spouseFams = new Map<string, typeof families>()
   const childIn = new Map<string, string[]>()
   // (childId|famXref) -> per-parent relations. Equal sides export as the
@@ -358,7 +356,7 @@ export function exportGedcom(
   for (const [pid, fams] of spouseFams) {
     spouseIn.set(
       pid,
-      [...fams].sort((a, b) => famsSortKey(a).localeCompare(famsSortKey(b))).map((f) => famXref.get(f.id)!)
+      inOrderOfMarriage(fams, pid, byId).map((f) => famXref.get(f.id)!)
     )
   }
 

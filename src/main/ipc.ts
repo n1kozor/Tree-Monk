@@ -75,7 +75,7 @@ import {
   trashVoiceFiles,
   untrashVoiceFiles
 } from './voice'
-import type { PersonSnapshot, VoiceNoteCreate, VoiceNotePatch } from '@shared/types'
+import type { PersonSnapshot, SnapshotRow, VoiceNoteCreate, VoiceNotePatch } from '@shared/types'
 import { closeDb } from './db/connection'
 import { Audit } from './db/audit'
 import { scanDuplicates, mergePeople, dismissMerge } from './db/duplicates'
@@ -176,6 +176,7 @@ export function registerIpc(): void {
     Families.update(id, input)
   )
   ipcMain.handle(Channels.families.remove, (_e, id: string) => Families.remove(id))
+  ipcMain.handle(Channels.families.restore, (_e, rows: SnapshotRow[]) => Families.restore(rows))
   ipcMain.handle(
     Channels.families.setChildRelation,
     (_e, fid: string, cid: string, side: 'father' | 'mother' | 'both', rel: ChildRelation | null) =>
