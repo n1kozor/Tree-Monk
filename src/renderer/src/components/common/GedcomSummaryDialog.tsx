@@ -1,65 +1,67 @@
+import { CircleCheck, Network, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle2, Network, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, FadeOut } from '@/components/ui/dialog'
+import { isWeb } from '@/lib/demo'
+import { gedcomEncodingLabel } from '@/lib/gedcomEncodingPrompt'
+import { formatNumber } from '@/lib/utils'
 import { useAppStore } from '@/store/useAppStore'
 
-/**
- * Unmissable end-of-import summary. A transient toast is easy to miss (and on
- * the corkboard nothing visibly changes after an import) — this dialog stays
- * until dismissed and offers to jump straight to the imported people/tree.
- */
-export function GedcomSummaryDialog(): JSX.Element | null {
-  const { t } = useTranslation()
+type Summary = NonNullable<ReturnType<typeof useAppStore.getState>['gedcomSummary']>
+
+/** What a GEDCOM file has brought. It stays until it is closed: on a page that does not
+ *  change, a passing message would leave one wondering whether anything happened. */
+export function GedcomSummaryDialog(): JSX.Element {
   const summary = useAppStore((s) => s.gedcomSummary)
-  const setGedcomSummary = useAppStore((s) => s.setGedcomSummary)
+  return <FadeOut>{summary && <SummaryDialog {...summary} />}</FadeOut>
+}
+
+function SummaryDialog({
+  encoding,
+  families,
+  people,
+  peopleCreated = people,
+  peopleUpdated = 0
+}: Summary): JSX.Element {
+  const { t } = useTranslation()
+  const setSummary = useAppStore((s) => s.setGedcomSummary)
   const setView = useAppStore((s) => s.setView)
-
-  if (!summary) return null
-  const created = summary.peopleCreated ?? summary.people
-  const updated = summary.peopleUpdated ?? 0
-
-  const go = (view: 'people' | 'tree'): void => {
-    setGedcomSummary(null)
+  const go = (view: 'people' | 'tree') => () => {
+    setSummary(null)
     setView(view)
   }
-
   return (
-    <Dialog open onOpenChange={(o) => !o && setGedcomSummary(null)}>
+    <Dialog open onOpenChange={() => setSummary(null)}>
       <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <CheckCircle2 className="h-5 w-5 text-emerald-500" />
-            {t('gedcom.summaryTitle')}
-          </DialogTitle>
-        </DialogHeader>
-
-        <div className="grid grid-cols-3 gap-2 text-center">
-          {(
-            [
-              { n: created, label: t('gedcom.summaryCreated') },
-              { n: updated, label: t('gedcom.summaryUpdated') },
-              { n: summary.families, label: t('gedcom.summaryFamilies') }
-            ] as const
-          ).map(({ n, label }, i) => (
-            <div key={i} className="rounded-xl bg-secondary/40 px-2 py-3">
-              <p className="text-2xl font-bold tabular-nums text-primary">{n}</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">{label}</p>
+        {/* Nothing goes on in the background in the browser version. */}
+        <DialogHeader icon={CircleCheck} title={t('gedcom.summaryTitle')} note={!isWeb() && t('gedcom.summaryHint')} />
+        <dl className="grid grid-cols-3 divide-x divide-border rounded-2xl bg-foreground/[0.04] py-4 text-center">
+          {[
+            [peopleCreated, 'gedcom.summaryCreated'],
+            [peopleUpdated, 'gedcom.summaryUpdated'],
+            [families, 'gedcom.summaryFamilies']
+          ].map(([count, label]) => (
+            <div key={label} className="flex flex-col-reverse px-2">
+              <dt className="text-xs leading-4 text-muted-foreground">{t(label as string)}</dt>
+              <dd className="text-2xl font-semibold leading-8 tabular-nums">{formatNumber(count as number)}</dd>
             </div>
           ))}
-        </div>
-        <p className="text-xs text-muted-foreground">{t('gedcom.summaryHint')}</p>
-
-        <div className="flex gap-2">
-          <Button className="flex-1 gap-2" onClick={() => go('people')}>
-            <Users className="h-4 w-4" />
-            {t('gedcom.summaryOpenPeople')}
-          </Button>
-          <Button variant="outline" className="flex-1 gap-2" onClick={() => go('tree')}>
-            <Network className="h-4 w-4" />
+        </dl>
+        {encoding && encoding !== 'utf-8' && (
+          <p className="text-xs leading-4 text-muted-foreground">
+            {t('gedcomEnc.usedEncoding', { name: gedcomEncodingLabel(t, encoding) })}
+          </p>
+        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={go('tree')}>
+            <Network />
             {t('gedcom.summaryOpenTree')}
           </Button>
-        </div>
+          <Button onClick={go('people')}>
+            <Users />
+            {t('gedcom.summaryOpenPeople')}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

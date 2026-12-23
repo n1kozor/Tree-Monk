@@ -2,9 +2,10 @@ import { protocol, net, nativeImage } from 'electron'
 import { mediaAuthHeaders } from './familysearch'
 import { readFile, writeFile } from 'fs/promises'
 import { existsSync, mkdirSync, statSync } from 'fs'
-import { extname, join } from 'path'
+import { join } from 'path'
 import { Documents } from './db/repo'
 import { mediaDir, resolveMediaPath } from './db/connection'
+import { mimeTypeOf } from '@shared/fileTypes'
 
 /**
  * Custom `tmedia://media/<documentId>` scheme that streams a stored document's
@@ -14,19 +15,6 @@ import { mediaDir, resolveMediaPath } from './db/connection'
  * reads, which previously froze the UI when many photos rendered at once.
  */
 const SCHEME = 'tmedia'
-
-const EXT_MIME: Record<string, string> = {
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.png': 'image/png',
-  '.gif': 'image/gif',
-  '.webp': 'image/webp',
-  '.bmp': 'image/bmp',
-  '.tif': 'image/tiff',
-  '.tiff': 'image/tiff',
-  '.svg': 'image/svg+xml',
-  '.pdf': 'application/pdf'
-}
 
 // Two-level thumbnail cache so a grid/tree of thousands of photos decodes each
 // original AT MOST ONCE — ever. Hot thumbnails stay in memory; everything is
@@ -210,7 +198,7 @@ export function registerMediaProtocol(): void {
         if (thumb) return new Response(thumb, { headers: jpegHeaders })
       }
       // Full size (the viewer) or a format nativeImage can't thumbnail.
-      const mime = doc.mimeType || EXT_MIME[extname(filePath).toLowerCase()] || 'application/octet-stream'
+      const mime = doc.mimeType || mimeTypeOf(filePath)
       const data = await readFile(filePath)
       return new Response(data, {
         headers: { 'Content-Type': mime, 'Cache-Control': 'no-cache' }

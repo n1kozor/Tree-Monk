@@ -1,6 +1,8 @@
 import type Database from 'better-sqlite3'
 import { getDb } from './connection'
 import { undoMerge } from './duplicates'
+import { norm } from '@shared/nameMatch'
+import { displayName } from '@shared/personName'
 import type { AuditEntry, AuditFilter, AuditImpact, AuditPage } from '@shared/types'
 
 /**
@@ -47,8 +49,7 @@ const TABLES: AuditTable[] = [
 
 const BY_TABLE = new Map(TABLES.map((t) => [t.table, t]))
 
-/** Text columns folded into the denormalized `label` column so search at scale
- *  is a single indexed-then-LIKE scan, never a JSON walk over millions of rows. */
+/** Text columns written together into the `label` column, for the search. */
 const LABEL_COLS: Record<string, string[]> = {
   people: ['given_name', 'surname', 'birth_place', 'death_place'],
   families: ['marriage_place'],
@@ -70,6 +71,10 @@ const labelExpr = (ref: 'NEW' | 'OLD', table: string): string => {
   if (!cols?.length) return "''"
   return cols.map((c) => `COALESCE(${ref}.${c}, '')`).join(" || ' ' || ")
 }
+
+/** Saving a form that says the same as before is no change. */
+const changed = (cols: string[]): string =>
+  cols.filter((c) => c !== 'updated_at').map((c) => `OLD.${c} IS NOT NEW.${c}`).join(' OR ')
 
 /** The full audit DDL: state flag, log table, and per-table triggers. */
 function auditSql(): string {
@@ -109,7 +114,7 @@ BEGIN
   VALUES ('${t.entity}', '${t.table}', ${idExpr('NEW', t.pk)}, 'create', ${labelExpr('NEW', t.table)}, ${jsonObj('NEW', t.cols)});
 END;
 DROP TRIGGER IF EXISTS audit_${t.table}_upd;
-CREATE TRIGGER audit_${t.table}_upd AFTER UPDATE ON ${t.table} ${guard}
+CREATE TRIGGER audit_${t.table}_upd AFTER UPDATE ON ${t.table} ${guard} AND (${changed(t.cols)})
 BEGIN
   INSERT INTO audit_log (entity, table_name, entity_id, action, label, before, after)
   VALUES ('${t.entity}', '${t.table}', ${idExpr('NEW', t.pk)}, 'update', ${labelExpr('NEW', t.table)}, ${jsonObj('OLD', t.cols)}, ${jsonObj('NEW', t.cols)});
@@ -149,9 +154,6 @@ interface AuditRow {
   undone: number
 }
 
-/** Escapes LIKE wildcards so a search for "50%" matches the literal text. */
-const escapeLike = (s: string): string => s.replace(/[\\%_]/g, (m) => '\\' + m)
-
 type Json = Record<string, unknown>
 const parse = (s: string | null): Json | null => {
   if (!s) return null
@@ -163,51 +165,70 @@ const parse = (s: string | null): Json | null => {
 }
 const str = (v: unknown): string | null => (v == null ? null : String(v))
 
-/** Best-effort human label + the related person id (for click-through). */
-function describe(row: AuditRow): { label: string; personId: string | null } {
+const ids = (...values: unknown[]): string[] => values.flatMap((v) => str(v) ?? [])
+
+/** The couple, for what is written about a family; the family may be gone. */
+function coupleOf(familyId: unknown): string[] {
+  const row = getDb().prepare('SELECT husband_id, wife_id FROM families WHERE id = ?').get(str(familyId)) as Json | undefined
+  return row ? ids(row.husband_id, row.wife_id) : []
+}
+const ownerOf = ({ owner_type, owner_id }: Json): string[] =>
+  owner_type === 'person' ? ids(owner_id) : owner_type === 'family' ? coupleOf(owner_id) : []
+
+const titleOf = (table: 'documents' | 'sources', id: unknown): string =>
+  str((getDb().prepare(`SELECT title FROM ${table} WHERE id = ?`).get(str(id)) as Json | undefined)?.title) ?? ''
+
+const nameIn = (data: Json): NonNullable<AuditEntry['name']> => ({
+  givenName: str(data.given_name) ?? '',
+  patronymic: str(data.patronymic),
+  surname: str(data.surname) ?? ''
+})
+
+/** What the row is called, and whom it is about. */
+function describe(row: AuditRow): Pick<AuditEntry, 'name' | 'label' | 'personIds'> {
   const data = parse(row.after) ?? parse(row.before) ?? {}
-  const name = `${str(data.given_name) ?? ''} ${str(data.surname) ?? ''}`.trim()
+  const about = (personIds: string[], label = ''): ReturnType<typeof describe> => ({ name: null, label, personIds })
   switch (row.entity) {
+    case 'merge':
+      return about([row.entity_id], row.label ?? '')
     case 'person':
-      return { label: name, personId: str(data.id) }
+      return { ...about(ids(data.id)), name: nameIn(data) }
     case 'alias':
-      return { label: name, personId: str(data.person_id) }
+      return { ...about(ids(data.person_id)), name: nameIn(data) }
+    case 'family':
+      return about(ids(data.husband_id, data.wife_id))
+    case 'family_child':
+      return about(ids(data.child_id))
     case 'occupation':
-      return { label: str(data.title) ?? '', personId: str(data.person_id) }
+      return about(ids(data.person_id))
     case 'event':
-      return { label: str(data.value) || str(data.type) || '', personId: data.owner_type === 'person' ? str(data.owner_id) : null }
+      return about(ownerOf(data))
     case 'citation':
-      return { label: str(data.page) ?? '', personId: data.owner_type === 'person' ? str(data.owner_id) : null }
-    case 'document':
-    case 'source':
-      return { label: str(data.title) ?? '', personId: null }
-    case 'note':
-      return { label: (str(data.text) ?? '').slice(0, 60), personId: null }
+      return about(ownerOf(data), titleOf('sources', data.source_id))
     case 'person_document':
-      return { label: '', personId: str(data.person_id) }
+      return about(ids(data.person_id), titleOf('documents', data.document_id))
     default:
-      return { label: '', personId: null }
+      return about([], str(data.title) ?? '')
   }
 }
 
-/** For an update, the columns whose value actually changed (timestamps hidden). */
+/** Columns that mean nothing to people, or say again what `describe` says. */
+const UNTOLD = new Set([
+  'id', 'gedcom_id', 'fs_key', 'owner_type', 'owner_id', 'person_id', 'child_id', 'source_id', 'document_id',
+  'repository_id', 'event_tag', 'ordinal', 'created_at', 'updated_at', 'file_path', 'mime_type'
+])
+
 function changedFields(row: AuditRow): AuditEntry['fields'] {
-  if (row.action !== 'update' || row.entity === 'merge') return []
+  if (row.entity === 'merge') return []
   const before = parse(row.before) ?? {}
   const after = parse(row.after) ?? {}
-  const out: AuditEntry['fields'] = []
-  for (const c of Object.keys(after)) {
-    if (c === 'updated_at') continue
-    const a = str(before[c])
-    const b = str(after[c])
-    if (a !== b) out.push({ field: c, from: a, to: b })
-  }
-  return out
+  return Object.keys({ ...before, ...after }).flatMap((field) => {
+    const [from, to] = [str(before[field]) || null, str(after[field]) || null]
+    return from === to || UNTOLD.has(field) ? [] : { field, from, to }
+  })
 }
 
 function toEntry(row: AuditRow): AuditEntry {
-  const isMerge = row.entity === 'merge'
-  const { label, personId } = describe(row)
   return {
     seq: row.seq,
     ts: row.ts,
@@ -215,11 +236,21 @@ function toEntry(row: AuditRow): AuditEntry {
     table: row.table_name,
     entityId: row.entity_id,
     action: row.action,
-    // A merge entry carries its label in the column and points at the survivor.
-    label: isMerge ? row.label ?? '' : label,
-    personId: isMerge ? row.entity_id : personId,
+    ...describe(row),
     fields: changedFields(row),
     undone: !!row.undone
+  }
+}
+
+/** Finds the words in what an entry says and in the names of those it is about,
+ *  in whatever order and with or without accents. */
+function matcher(words: string[]): (row: AuditRow) => boolean {
+  const people = getDb().prepare('SELECT id, given_name, patronymic, surname FROM people').all() as Json[]
+  const names = new Map(people.map((p) => [p.id, displayName(nameIn(p))]))
+  return (row) => {
+    const { label, personIds } = describe(row)
+    const text = norm([row.label, label, ...personIds.map((id) => names.get(id))].join(' '))
+    return words.every((word) => text.includes(word))
   }
 }
 
@@ -257,45 +288,44 @@ export const Audit = {
   },
 
   /**
-   * A filtered, keyset-paged slice of the history. Designed for millions of rows:
-   * filters hit compound indexes, paging uses `seq < cursor` (NOT OFFSET, which
-   * degrades linearly), and search is a single LIKE on the lean `label` column.
+   * A filtered slice of the history, the latest first. Made for millions of rows:
+   * the filters and the cursor (`seq < ?`, not an OFFSET) are served by indexes.
+   * Only a search has to look at every row.
    */
-  query(filter: AuditFilter = {}): AuditPage {
+  query({ search, entity, action, beforeSeq, limit = 100 }: AuditFilter = {}): AuditPage {
     const db = getDb()
-    const limit = Math.min(Math.max(filter.limit ?? 100, 1), 500)
-
+    const size = Math.min(Math.max(limit, 1), 500)
     const where: string[] = []
     const args: unknown[] = []
-    if (filter.entity) {
+    if (entity) {
       where.push('entity = ?')
-      args.push(filter.entity)
+      args.push(entity)
     }
-    if (filter.action) {
+    if (action) {
       where.push('action = ?')
-      args.push(filter.action)
+      args.push(action)
     }
-    if (filter.search && filter.search.trim()) {
-      where.push("label LIKE ? ESCAPE '\\'")
-      args.push('%' + escapeLike(filter.search.trim()) + '%')
-    }
-    const whereSql = where.length ? 'WHERE ' + where.join(' AND ') : ''
+    const select = (what: string, ...conditions: string[]): string =>
+      `SELECT ${what} FROM audit_log ${conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''}`
 
-    const total = (db.prepare(`SELECT COUNT(*) AS n FROM audit_log ${whereSql}`).get(...args) as { n: number }).n
-
-    const pageWhere = [...where]
-    const pageArgs = [...args]
-    if (filter.beforeSeq != null) {
-      pageWhere.push('seq < ?')
-      pageArgs.push(filter.beforeSeq)
+    const words = (search ?? '').split(/\s+/).map(norm).filter(Boolean)
+    if (words.length) {
+      const all = db.prepare(`${select('*', ...where)} ORDER BY seq DESC`).all(...args) as AuditRow[]
+      const found = all.filter(matcher(words))
+      const rest = beforeSeq == null ? found : found.filter((row) => row.seq < beforeSeq)
+      return { entries: rest.slice(0, size).map(toEntry), total: found.length, hasMore: rest.length > size }
     }
-    const pageWhereSql = pageWhere.length ? 'WHERE ' + pageWhere.join(' AND ') : ''
-    // Fetch one extra row to know whether another page exists.
+
+    const { n: total } = db.prepare(select('COUNT(*) AS n', ...where)).get(...args) as { n: number }
+    if (beforeSeq != null) {
+      where.push('seq < ?')
+      args.push(beforeSeq)
+    }
+    // One more than asked for, to know whether there is another page.
     const rows = db
-      .prepare(`SELECT * FROM audit_log ${pageWhereSql} ORDER BY seq DESC LIMIT ?`)
-      .all(...pageArgs, limit + 1) as AuditRow[]
-    const hasMore = rows.length > limit
-    return { entries: rows.slice(0, limit).map(toEntry), total, hasMore }
+      .prepare(`${select('*', ...where)} ORDER BY seq DESC LIMIT ?`)
+      .all(...args, size + 1) as AuditRow[]
+    return { entries: rows.slice(0, size).map(toEntry), total, hasMore: rows.length > size }
   },
 
   /** What reverting this entry would touch — drives the warning shown to the user. */
@@ -305,10 +335,10 @@ export const Audit = {
     if (!row) return { laterEdits: 0, cascadeCount: 0, missingRefs: [] }
 
     // The change the user explicitly worries about: later edits to the SAME row
-    // that an undo would silently overwrite.
+    // that an undo would silently overwrite. With a merge that is the person's own.
     const laterEdits = (
       db.prepare('SELECT COUNT(*) AS n FROM audit_log WHERE table_name = ? AND entity_id = ? AND seq > ? AND undone = 0')
-        .get(row.table_name, row.entity_id, seq) as { n: number }
+        .get(row.table_name === '__merge__' ? 'people' : row.table_name, row.entity_id, seq) as { n: number }
     ).n
 
     let cascadeCount = 0
@@ -338,7 +368,7 @@ export const Audit = {
         if (str(data.wife_id) && !exists('people', str(data.wife_id))) missingRefs.push('wife')
       } else if (row.table_name === 'family_children') {
         if (!exists('families', str(data.family_id))) missingRefs.push('family')
-        if (!exists('people', str(data.child_id))) missingRefs.push('child')
+        if (!exists('people', str(data.child_id))) missingRefs.push('person')
       } else if (['occupations', 'aliases'].includes(row.table_name)) {
         if (!exists('people', str(data.person_id))) missingRefs.push('person')
       } else if (row.table_name === 'events' && data.owner_type === 'person') {

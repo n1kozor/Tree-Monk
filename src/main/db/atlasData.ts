@@ -29,7 +29,6 @@ interface EventPlaceRow {
   sex: Sex
 }
 
-
 /** Display name in the stored UI language's order (hu: surname first). */
 function orderedName(given: string | null | undefined, surname: string | null | undefined, patronymic?: string | null): string {
   const hu = (AppSettings.get('app_language') ?? '').startsWith('hu')
@@ -51,8 +50,7 @@ export function buildAtlasPoints(): AtlasPoint[] {
     personId: string,
     place: string | null,
     date: string | null,
-    endDate: string | null = null,
-    detail: string | null = null
+    endDate: string | null = null
   ): void => {
     if (!place) return
     const pl = coord.get(place.trim())
@@ -70,7 +68,8 @@ export function buildAtlasPoints(): AtlasPoint[] {
       place: pl.name,
       lat: pl.lat,
       lon: pl.lon,
-      detail
+      detail: null,
+      type: null
     })
   }
 
@@ -121,7 +120,8 @@ export function buildAtlasPoints(): AtlasPoint[] {
       place: pl.name,
       lat: pl.lat,
       lon: pl.lon,
-      detail: residence ? null : r.value || r.type
+      detail: residence ? null : r.value || r.type,
+      type: residence ? null : r.type
     })
   }
 

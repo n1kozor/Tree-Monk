@@ -8,9 +8,8 @@ import { closeDb, dataDir, getDb } from './db/connection'
 export async function createBackup(win: BrowserWindow | null): Promise<{ path: string } | null> {
   const stamp = new Date().toISOString().slice(0, 10)
   const res = await dialog.showSaveDialog(win ?? undefined!, {
-    title: 'Backup TreeMonk',
     defaultPath: `treemonk-backup-${stamp}.zip`,
-    filters: [{ name: 'Zip archive', extensions: ['zip'] }],
+    filters: [{ name: 'ZIP', extensions: ['zip'] }],
     // Linux/GTK does not confirm overwrites unless asked explicitly.
     properties: ['showOverwriteConfirmation', 'createDirectory']
   })
@@ -35,9 +34,8 @@ export async function createBackup(win: BrowserWindow | null): Promise<{ path: s
  */
 export async function restoreBackup(win: BrowserWindow | null): Promise<boolean> {
   const res = await dialog.showOpenDialog(win ?? undefined!, {
-    title: 'Restore TreeMonk backup',
     properties: ['openFile'],
-    filters: [{ name: 'Zip archive', extensions: ['zip'] }]
+    filters: [{ name: 'ZIP', extensions: ['zip'] }]
   })
   if (res.canceled || !res.filePaths[0]) return false
 

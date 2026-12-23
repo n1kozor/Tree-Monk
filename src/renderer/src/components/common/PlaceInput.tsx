@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, MapPin, Search } from 'lucide-react'
 import { Input } from '@/components/ui/input'
+import { DropList, DropListItem } from '@/components/ui/popover'
 import { SuggestList, useSuggestList } from '@/components/common/SuggestInput'
+import { isWeb } from '@/lib/demo'
 import { cn } from '@/lib/utils'
 import type { GeoResult } from '@shared/types'
 
@@ -15,19 +17,23 @@ import type { GeoResult } from '@shared/types'
  * lat/lon into the gazetteer (for the map).
  *
  * While typing, the places ALREADY in the tree are suggested (local, no
- * request) — so the same village is spelled the same way everywhere.
+ * request) — so the same village is spelled the same way everywhere. That is
+ * all there is in the browser version, which asks no server.
  */
 export function PlaceInput({
   value,
   onChange,
   onCommit,
   placeholder,
+  label,
   className
 }: {
   value: string
   onChange: (value: string) => void
   onCommit?: () => void
   placeholder?: string
+  /** Its name, where none is written over it. */
+  label?: string
   className?: string
 }): JSX.Element {
   const { t } = useTranslation()
@@ -60,7 +66,7 @@ export function PlaceInput({
 
   const runSearch = async (q: string): Promise<void> => {
     const trimmed = q.trim()
-    if (trimmed.length < 3 || trimmed === lastSearchedRef.current) return
+    if (isWeb() || trimmed.length < 3 || trimmed === lastSearchedRef.current) return
     lastSearchedRef.current = trimmed
     setLoading(true)
     const r = await window.api.geo.search(trimmed).catch(() => [])
@@ -72,7 +78,7 @@ export function PlaceInput({
   // Places already used in the tree — picking one is final (it is known; the
   // background geocoder takes care of its coordinates), so no lookup follows.
   const local = useSuggestList({
-    kind: 'place',
+    from: 'place',
     query,
     onPick: (name) => {
       setQuery(name)
@@ -101,8 +107,9 @@ export function PlaceInput({
       <Input
         value={query}
         placeholder={placeholder}
-        title={t('geo.searchHint')}
-        className={cn('pr-9', className)}
+        aria-label={label}
+        title={isWeb() ? undefined : t('geo.searchHint')}
+        className={cn(!isWeb() && 'pr-9', className)}
         autoComplete="off"
         onChange={(e) => {
           setQuery(e.target.value)
@@ -136,37 +143,31 @@ export function PlaceInput({
         }}
       />
       {/* Clickable lookup trigger (besides Enter / leaving the field). */}
-      <button
-        type="button"
-        title={t('geo.searchBtn')}
-        aria-label={t('geo.searchBtn')}
-        disabled={loading}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => {
-          local.hide()
-          void runSearch(query)
-        }}
-        className="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-primary"
-      >
-        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-      </button>
-      {!open && <SuggestList list={local} />}
-      {open && results.length > 0 && (
-        <div className="glass-strong absolute z-50 mt-1 max-h-52 w-full overflow-y-auto rounded-2xl p-1">
-          {results.map((r, i) => (
-            <button
-              key={i}
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => pick(r)}
-              className="flex w-full items-start gap-2 rounded-xl px-2 py-1.5 text-left text-xs hover:bg-accent"
-            >
-              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-              <span className="line-clamp-2">{r.name}</span>
-            </button>
-          ))}
-        </div>
+      {!isWeb() && (
+        <button
+          type="button"
+          title={t('geo.searchBtn')}
+          aria-label={t('geo.searchBtn')}
+          disabled={loading}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            local.hide()
+            void runSearch(query)
+          }}
+          className="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-primary"
+        >
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+        </button>
       )}
+      <SuggestList list={open ? { ...local, open: false } : local} />
+      <DropList open={open && results.length > 0} role="listbox">
+        {results.map((r, i) => (
+          <DropListItem key={i} onClick={() => pick(r)} className="items-start">
+            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+            <span className="line-clamp-2">{r.name}</span>
+          </DropListItem>
+        ))}
+      </DropList>
     </div>
   )
 }

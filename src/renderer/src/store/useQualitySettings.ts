@@ -4,12 +4,11 @@ import { DEFAULT_QUALITY_WEIGHTS, QUALITY_FIELDS, type QualityField, type Qualit
 const KEY = 'treemonk.quality'
 
 /** Allowed weight steps: 0 = the field does not count at all. */
-export const QUALITY_WEIGHT_STEPS = [0, 1, 2, 3] as const
-export type QualityWeightStep = (typeof QUALITY_WEIGHT_STEPS)[number]
+export const QUALITY_WEIGHT_STEPS: readonly number[] = [0, 1, 2, 3]
 
 interface QualitySettings {
   weights: QualityWeights
-  setWeight: (field: QualityField, weight: QualityWeightStep) => void
+  setWeight: (field: QualityField, weight: number) => void
   reset: () => void
 }
 
@@ -21,7 +20,7 @@ function load(): QualityWeights {
       const p = JSON.parse(raw) as Partial<Record<QualityField, unknown>>
       for (const f of QUALITY_FIELDS) {
         const v = p[f]
-        if (typeof v === 'number' && (QUALITY_WEIGHT_STEPS as readonly number[]).includes(v)) out[f] = v
+        if (typeof v === 'number' && QUALITY_WEIGHT_STEPS.includes(v)) out[f] = v
       }
     }
   } catch {

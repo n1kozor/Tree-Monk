@@ -1,25 +1,32 @@
-import { memo, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronUp, Link2, Maximize2, Plus, TreeDeciduous, UserPlus, Users } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Link2, Plus, TreeDeciduous, Users } from 'lucide-react'
 import { useAppStore } from '@/store/useAppStore'
 import { usePedigreeSettings, labelStyle } from '@/store/usePedigreeSettings'
 import type { PedigreeCouple, PedigreePerson, Sex } from '@shared/types'
 import { PersonAvatar } from '@/components/common/PersonAvatar'
+import { CANVAS_INSET, CanvasFoot } from '@/components/layout/Canvas'
 import { cn, formatName } from '@/lib/utils'
-import { KinshipContext, useKinshipNote } from './kinshipContext'
-import { PanZoom, inWindow, useTreeLod, useTreeWindow } from './PanZoom'
+import { uprightElbow } from '@/lib/elbow'
+import { BranchTools } from './BranchTools'
 import {
-  PAD,
-  CardStyleContext,
+  AddParentMenu,
   canvasFilter,
   cardStyleCss,
+  ChartFrame,
   isFresh,
+  lifespan,
+  PAD,
+  SEX_TINT,
+  UnionMenu,
+  useCardColor,
   useCardStyle,
   useFreshIds,
-  type CardStyle,
+  useKinshipNote,
   type Fresh,
   type PedigreeLayout
-} from './PedigreeChart'
+} from './chart'
+import { PanZoom, inWindow, useTreeLod, useTreeWindow } from './PanZoom'
 
 // ---- Portrait geometry (everything is an UPRIGHT card) ----------------------
 const TILE_W = 100
@@ -42,26 +49,7 @@ const tilesOf = (centre: number, hasSpouse: boolean): number[] => (hasSpouse ? [
 const clamp2: React.CSSProperties = { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'normal', overflowWrap: 'normal', hyphens: 'none' }
 const TINY = 'flex h-[18px] w-[18px] items-center justify-center rounded-full border bg-background shadow-sm transition-colors'
 
-/** Vertical connector: straight V → H → V with small rounded 90° corners. */
-function velbow(x1: number, y1: number, x2: number, y2: number): string {
-  if (Math.abs(x1 - x2) < 1) return `M ${x1} ${y1} V ${y2}`
-  const midY = (y1 + y2) / 2
-  const r = Math.min(8, Math.abs(x2 - x1) / 2, Math.abs(y2 - y1) / 2)
-  const ydir = y2 > y1 ? 1 : -1
-  const xdir = x2 > x1 ? 1 : -1
-  return `M ${x1} ${y1} V ${midY - r * ydir} Q ${x1} ${midY} ${x1 + r * xdir} ${midY} H ${x2 - r * xdir} Q ${x2} ${midY} ${x2} ${midY + r * ydir} V ${y2}`
-}
-
-function lifespan(p: PedigreePerson, living: string, deceased: string): string {
-  if (p.birthYear && p.deathYear) return `${p.birthYear}–${p.deathYear}`
-  if (p.birthYear) return `${p.birthYear}–${p.living ? living : deceased}`
-  if (p.deathYear) return `–${p.deathYear}`
-  return p.living ? living : deceased
-}
-
 const sexRing = (sex?: Sex): string => (sex === 'M' ? '#0ea5e9' : sex === 'F' ? '#f43f5e' : '#94a3b8')
-/** Silhouette tints, as PersonAvatar draws them (for the shape-only tiles). */
-const SEX_TINT: Record<string, string> = { M: 'bg-teal-500/20', F: 'bg-pink-500/20' }
 
 interface Node {
   couple: PedigreeCouple
@@ -150,9 +138,9 @@ const UprightPerson = memo(function UprightPerson({
   const lod = useTreeLod()
   const kinNote = useKinshipNote(person?.id)
   const fsChange = useAppStore((s) => (person ? s.fsChanges[person.id] : undefined))
-  const { t: tFs } = useTranslation()
-  const fsTitle = tFs('fs.updateAvailable')
-  const cardStyle: CardStyle = useCardStyle()
+  const { t } = useTranslation()
+  const cardStyle = useCardStyle()
+  const tint = useCardColor(person?.id)
   const labelStrength = usePedigreeSettings((s) => s.labelStrength)
   if (!person) {
     return (
@@ -172,7 +160,7 @@ const UprightPerson = memo(function UprightPerson({
         className={cn('relative flex flex-col items-center gap-1.5 border', cardStyle.bg === 'auto' && 'bg-card', compact ? 'px-1 py-1.5' : 'px-1.5 py-2', matched && 'bg-primary/10', dimmed && 'opacity-25')}
         style={{ width: w, height: h, ...cardStyleCss({ ...cardStyle, shadow: false }, env.accent, !!isRoot) }}
       >
-        <span className={cn('shrink-0 rounded-full', compact ? 'h-9 w-9' : 'h-12 w-12', SEX_TINT[person.sex] ?? 'bg-zinc-500/20')} style={{ boxShadow: `0 0 0 2px ${sexRing(person.sex)}` }} />
+        <span className={cn('shrink-0 rounded-full', compact ? 'h-9 w-9' : 'h-12 w-12', SEX_TINT[person.sex] ?? 'bg-zinc-500/20')} style={{ boxShadow: `0 0 0 ${tint ? 3 : 2}px ${tint ?? sexRing(person.sex)}` }} />
         <span className="mt-0.5 h-[6px] w-4/5 rounded-full bg-foreground/40" />
         <span className="h-[6px] w-3/5 rounded-full bg-foreground/40" />
         <span className="h-[5px] w-1/2 rounded-full bg-foreground/20" />
@@ -194,7 +182,7 @@ const UprightPerson = memo(function UprightPerson({
       {fsChange && (
         <span
           role="button"
-          title={fsTitle}
+          title={t('fs.updateAvailable')}
           onClick={(e) => {
             e.stopPropagation()
             window.dispatchEvent(new CustomEvent('fs-open-sync', { detail: { personId: person.id } }))
@@ -204,7 +192,7 @@ const UprightPerson = memo(function UprightPerson({
           <TreeDeciduous className="h-2.5 w-2.5" />
         </span>
       )}
-      <div className="rounded-full" style={{ boxShadow: `0 0 0 2px ${sexRing(person.sex)}` }}>
+      <div className="rounded-full" style={{ boxShadow: `0 0 0 ${tint ? 3 : 2}px ${tint ?? sexRing(person.sex)}` }}>
         <PersonAvatar personId={person.id} name={display} sex={person.sex} noPhoto={lod !== 'full'} className={compact ? 'h-9 w-9 text-xs' : 'h-12 w-12 text-sm'} />
       </div>
       <div className="w-full min-w-0 leading-tight">
@@ -339,13 +327,12 @@ const FsCouple = memo(function FsCouple({
           <Plus className="h-3 w-3" />
         </button>
         {addSide === side && (
-          <>
-            <div className="fixed inset-0 z-40" onClick={() => setAddSide(null)} />
-            <div className="glass-strong absolute left-1/2 top-6 z-50 w-40 -translate-x-1/2 overflow-hidden rounded-2xl p-1 text-card-foreground">
-              <button onClick={() => { env.onAddParent(person.id, 'M'); setAddSide(null) }} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent"><UserPlus className="h-3.5 w-3.5 text-sky-500" /> {t('tree.addFather')}</button>
-              <button onClick={() => { env.onAddParent(person.id, 'F'); setAddSide(null) }} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent"><UserPlus className="h-3.5 w-3.5 text-pink-500" /> {t('tree.addMother')}</button>
-            </div>
-          </>
+          <AddParentMenu
+            name={person.name}
+            className="left-1/2 top-6 -translate-x-1/2"
+            onAdd={(sex) => env.onAddParent(person.id, sex)}
+            onClose={() => setAddSide(null)}
+          />
         )}
       </div>
     )
@@ -361,20 +348,13 @@ const FsCouple = memo(function FsCouple({
           <Users className="h-3 w-3" />
         </button>
         {switchSide === side && (
-          <>
-            <div className="fixed inset-0 z-40" onClick={() => setSwitchSide(null)} />
-            <div className="glass-strong absolute left-1/2 top-6 z-50 w-52 -translate-x-1/2 overflow-hidden rounded-2xl p-1 text-card-foreground">
-              <p className="truncate px-2 py-1 text-[10px] uppercase tracking-wide text-muted-foreground">{t('tree.switchUnion')}</p>
-              {unions.map((u) => (
-                <button key={u.familyId} onClick={() => { env.switchInPlace(node.slotId, person.id, u.familyId); setSwitchSide(null) }}
-                  className={cn('flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent', u.familyId === couple.familyId && 'bg-accent/60')}>
-                  <Users className="h-3.5 w-3.5 text-muted-foreground" />
-                  <span className="flex-1 truncate">{formatName(u.spouseGiven, u.spouseSurname) || u.spouseName}</span>
-                  {u.familyId === couple.familyId && <span className="text-[9px] text-primary">●</span>}
-                </button>
-              ))}
-            </div>
-          </>
+          <UnionMenu
+            unions={unions}
+            shown={couple.familyId}
+            className="left-1/2 top-6 -translate-x-1/2"
+            onPick={(id) => env.switchInPlace(node.slotId, person.id, id)}
+            onClose={() => setSwitchSide(null)}
+          />
         )}
       </div>
     )
@@ -524,27 +504,27 @@ function useLatest<T>(value: T): MutableRefObject<T> {
 //  The chart
 // =============================================================================
 export function PortraitChart({
-  root, probandId, issueIds: _issueIds, onSelectPerson, onRecenter, onAddParent,
-  onAddChild: _onAddChild, onAddSpouse, onSwitchUnion: _onSwitchUnion,
-  fetchUnionCouple, fetchPersonDescendants, layout, highlightIds, kinshipNotes, refitSignal
+  root, probandId, onSelectPerson, onRecenter, onAddParent, onAddSpouse, layout, highlightIds, cardColor,
+  kinshipNotes, refitSignal, footEnd
 }: {
   root: PedigreeCouple
   probandId?: string
-  issueIds: Set<string>
   onSelectPerson: (id: string) => void
   onRecenter: (id: string) => void
   onAddParent: (childId: string, sex: Sex) => void
-  onAddChild: (familyId: string) => void
   onAddSpouse: (familyId: string, role: 'husband' | 'wife') => void
-  onSwitchUnion: (personId: string, familyId: string) => void
-  fetchUnionCouple: (familyId: string) => Promise<PedigreeCouple | null>
-  fetchPersonDescendants: (personId: string, familyId?: string) => Promise<PedigreeCouple | null>
   layout: PedigreeLayout
+  /** The people the filter found: everybody else is dimmed. */
   highlightIds?: Set<string>
+  /** Colour-coding: person id → colour of the ring around the portrait. */
+  cardColor?: (id: string) => string | null | undefined
   kinshipNotes?: Map<string, string>
   refitSignal?: number
+  /** A tool at the right end of the bottom row. */
+  footEnd?: ReactNode
 }): JSX.Element {
   const { t } = useTranslation()
+  const { unionCouple: fetchUnionCouple, personDescendants: fetchPersonDescendants } = window.api.tree
   const rootSides = (): Set<string> => {
     const s = new Set<string>()
     if (root.fatherParents) s.add(`${root.id}|f`)
@@ -886,7 +866,7 @@ export function PortraitChart({
     small.forEach((s) => { s.x += offX; s.y += offY })
     for (const l of links) {
       l.x1 += offX; l.x2 += offX; l.y1 += offY; l.y2 += offY
-      l.d = l.fork ? forkPath(l.x1, l.y1, l.x2, l.y2) : l.elbow ? velbow(l.x1, l.y1, l.x2, l.y2) : `M ${l.x1} ${l.y1} L ${l.x2} ${l.y2}`
+      l.d = l.fork ? forkPath(l.x1, l.y1, l.x2, l.y2) : l.elbow ? uprightElbow(l.x1, l.y1, l.x2, l.y2, { corner: 8 }) : `M ${l.x1} ${l.y1} L ${l.x2} ${l.y2}`
     }
 
     return { nodes, small, links, width: maxX - minX + PAD * 2, height: maxY - minY + PAD * 2 }
@@ -1074,29 +1054,15 @@ export function PortraitChart({
     }),
     [layout.accent, t, highlightIds, onSelectPerson, onRecenter, onAddParent, onAddSpouse, handlers, fresh]
   )
-  const cardStyle = useMemo<CardStyle>(
-    () => ({ bg: layout.cardBg, border: layout.cardBorder, borderWidth: layout.cardBorderWidth, radius: layout.cardRadius, shadow: layout.cardShadow }),
-    [layout.cardBg, layout.cardBorder, layout.cardBorderWidth, layout.cardRadius, layout.cardShadow]
-  )
-
   const focusNode = camera.kind === 'focus' ? nodes.find((n) => n.couple.id === camera.id) : undefined
 
   return (
-    <KinshipContext.Provider value={kinshipNotes ?? null}>
-    <CardStyleContext.Provider value={cardStyle}>
-    <div className="absolute inset-0" style={{ background: layout.background === 'auto' ? 'hsl(var(--background))' : layout.background }}>
-      <div className="glass-subtle absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-xl p-1">
-        <button onClick={() => void expandAll()} title={t('tree.expandAll')} className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"><Maximize2 className="h-3.5 w-3.5" /><span className="hidden xl:inline">{t('tree.expandAll')}</span></button>
-        <button onClick={collapseAll} title={t('tree.collapseAll')} className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"><ChevronsDownUp className="h-3.5 w-3.5" /><span className="hidden xl:inline">{t('tree.collapseAll')}</span></button>
-        <div className="mx-0.5 h-5 w-px bg-border" />
-        <button onClick={() => expandLine('father')} title={t('tree.paternalLine')} className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-sky-500 hover:bg-accent"><span className="text-sm leading-none">♂</span><span className="hidden lg:inline">{t('tree.paternalLine')}</span></button>
-        <button onClick={() => expandLine('mother')} title={t('tree.maternalLine')} className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-pink-500 hover:bg-accent"><span className="text-sm leading-none">♀</span><span className="hidden lg:inline">{t('tree.maternalLine')}</span></button>
-      </div>
-
+    <ChartFrame layout={layout} cardColor={cardColor} kinshipNotes={kinshipNotes}>
       <PanZoom
         fitKey={camera.kind === 'fit' ? camera.tick : undefined}
         contentWidth={width}
         contentHeight={height}
+        inset={CANVAS_INSET}
         focusKey={camera.kind === 'focus' ? camera.tick : undefined}
         focusX={focusNode ? focusNode.x : undefined}
         focusY={focusNode ? focusNode.y + CPL_H / 2 : undefined}
@@ -1120,8 +1086,9 @@ export function PortraitChart({
           filter={canvasFilter(layout)}
         />
       </PanZoom>
-    </div>
-    </CardStyleContext.Provider>
-    </KinshipContext.Provider>
+      <CanvasFoot end={footEnd}>
+        <BranchTools onExpandAll={() => void expandAll()} onCollapseAll={collapseAll} onExpandLine={expandLine} />
+      </CanvasFoot>
+    </ChartFrame>
   )
 }

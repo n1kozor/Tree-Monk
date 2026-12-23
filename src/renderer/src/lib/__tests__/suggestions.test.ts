@@ -45,7 +45,7 @@ describe('suggestion sources', () => {
     expect(suggestionValues('place', src).sort()).toEqual(
       ['Budapest, Pest megye', 'Mátraderecske', 'Mátraderecske', 'Recsk', 'Recsk'].sort()
     )
-    expect(suggestionValues('occupation', { ...src, occupations: ['földműves', ' '] })).toEqual(['földműves'])
+    expect(suggestionValues('occupation', { ...src, occupations: [{ title: 'földműves' }, { title: ' ' }] })).toEqual(['földműves'])
   })
 
   it('counts duplicates', () => {

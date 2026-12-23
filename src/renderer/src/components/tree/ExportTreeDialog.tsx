@@ -1,36 +1,27 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Printer } from 'lucide-react'
 import { toast } from 'sonner'
-import { FileText, ImageIcon, Loader2, Minus, Plus, Printer } from 'lucide-react'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription
-} from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
+import { Check } from '@/components/ui/check'
+import { Dialog, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Field } from '@/components/ui/label'
+import { Segmented } from '@/components/ui/segmented'
+import { Select } from '@/components/ui/select'
+import { SliderRow } from '@/components/ui/slider'
+import { Swatches } from '@/components/ui/swatches'
+import { chartFontFaceCss, chartFontFamily } from '@/lib/chartFonts'
+import { formatNumber, sentenceCase } from '@/lib/utils'
 import { useAppStore } from '@/store/useAppStore'
 import { usePedigreeSettings } from '@/store/usePedigreeSettings'
-import { chartFontFamily, chartFontFaceCss } from '@/lib/chartFonts'
-import type {
-  ExportPaper,
-  PedigreeCouple,
-  TreeExportPayload,
-  TreeNodeDatum
-} from '@shared/types'
-import { PRINT, wrapPoster, type ExportContent } from './export/svgKit'
-import { buildPedigreeTreeSvg } from './export/pedigree'
+import type { ExportPaper, PedigreeCouple, TreeNodeDatum } from '@shared/types'
 import { buildFanTreeSvg } from './export/fan'
-import { Segmented } from '@/components/ui/segmented'
+import { buildPedigreeTreeSvg } from './export/pedigree'
+import { PRINT, wrapPoster, type ExportContent } from './export/svgKit'
 
-type Mode = 'pedigree' | 'fan'
-type Format = 'pdf' | 'svg'
-type PdfLayout = 'single' | 'tiled'
-
-const PAPERS: ExportPaper[] = ['A4', 'A3', 'A2', 'A1', 'A0']
-const PAPER_MM: Record<ExportPaper, [number, number]> = {
+/** Standing sheets, in mm. */
+const PAPERS: Record<ExportPaper, readonly [number, number]> = {
   A4: [210, 297],
   A3: [297, 420],
   A2: [420, 594],
@@ -38,533 +29,343 @@ const PAPER_MM: Record<ExportPaper, [number, number]> = {
   A0: [841, 1189]
 }
 const PX_PER_MM = 96 / 25.4
+const toMm = (px: number): number => Math.round(px / PX_PER_MM)
 
-/** True if a `#rrggbb` page background is dark (so on-page text should be light). */
-function isDarkBg(hex: string): boolean {
-  const m = hex.replace('#', '')
-  if (m.length < 6) return false
-  const r = parseInt(m.slice(0, 2), 16)
-  const g = parseInt(m.slice(2, 4), 16)
-  const b = parseInt(m.slice(4, 6), 16)
-  if ([r, g, b].some((n) => Number.isNaN(n))) return false
+const BACKGROUNDS = ['#ffffff', '#faf7ef', '#f3efe4', '#eef2f6', '#efe7d6', '#1f2430', '#0f1118'].map((color) => ({
+  key: color,
+  color
+}))
+
+const DEFAULTS = {
+  ancestors: 6,
+  descendants: 2,
+  photos: true,
+  dates: true,
+  places: true,
+  docs: true,
+  hideLiving: false,
+  background: PRINT.bg as string,
+  format: 'pdf' as 'pdf' | 'svg',
+  pdfLayout: 'tiled' as 'tiled' | 'single',
+  paper: 'A3' as ExportPaper,
+  orientation: 'landscape' as 'landscape' | 'portrait',
+  overlapMm: 8,
+  cropMarks: true
+}
+
+/** Whether what is written straight on this colour has to be light. */
+function isDark(hex: string): boolean {
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16))
   return 0.299 * r + 0.587 * g + 0.114 * b < 140
 }
 
-function tileCount(
-  width: number,
-  height: number,
-  paper: ExportPaper,
-  orientation: 'portrait' | 'landscape',
-  overlapMm: number
+/** How many sheets a poster of this size (px) is glued together from. */
+function sheets(
+  poster: { width: number; height: number },
+  { paper, orientation, overlapMm }: Pick<typeof DEFAULTS, 'paper' | 'orientation' | 'overlapMm'>
 ): { cols: number; rows: number; pages: number } {
-  let [pw, ph] = PAPER_MM[paper]
-  if (orientation === 'landscape') [pw, ph] = [ph, pw]
-  const tileW = pw * PX_PER_MM
-  const tileH = ph * PX_PER_MM
-  const ov = Math.max(0, overlapMm) * PX_PER_MM
-  const sx = Math.max(1, tileW - ov)
-  const sy = Math.max(1, tileH - ov)
-  const cols = Math.max(1, Math.ceil((width - tileW) / sx) + 1)
-  const rows = Math.max(1, Math.ceil((height - tileH) / sy) + 1)
+  const [short, long] = PAPERS[paper]
+  const [width, height] = orientation === 'portrait' ? [short, long] : [long, short]
+  const along = (px: number, sheetMm: number): number =>
+    Math.max(1, Math.ceil((px / PX_PER_MM - sheetMm) / Math.max(1, sheetMm - overlapMm)) + 1)
+  const [cols, rows] = [along(poster.width, width), along(poster.height, height)]
   return { cols, rows, pages: cols * rows }
 }
 
-function collectPedigreeIds(root: PedigreeCouple): string[] {
+function peopleOf(root: PedigreeCouple): Set<string> {
   const ids = new Set<string>()
   const seen = new Set<PedigreeCouple>()
-  const walk = (c: PedigreeCouple | null): void => {
-    if (!c || seen.has(c)) return
-    seen.add(c)
-    if (c.primary) ids.add(c.primary.id)
-    if (c.partner) ids.add(c.partner.id)
-    walk(c.fatherParents)
-    walk(c.motherParents)
-    c.descendants.forEach(walk)
+  const visit = (couple: PedigreeCouple | null): void => {
+    if (!couple || seen.has(couple)) return
+    seen.add(couple)
+    for (const person of [couple.primary, couple.partner]) if (person) ids.add(person.id)
+    visit(couple.fatherParents)
+    visit(couple.motherParents)
+    couple.descendants.forEach(visit)
   }
-  walk(root)
-  return [...ids]
-}
-
-function collectFanIds(data: TreeNodeDatum, gens: number): string[] {
-  const ids: string[] = []
-  const walk = (n: TreeNodeDatum, gen: number): void => {
-    if (n.personId) ids.push(n.personId)
-    if (gen >= gens) return
-    ;(n.children ?? []).forEach((c) => walk(c, gen + 1))
-  }
-  walk(data, 0)
+  visit(root)
   return ids
 }
 
+/** The pictures of these people, ready to be put into the drawing. */
+async function portraits(ids: Iterable<string>): Promise<Map<string, string>> {
+  const { peopleById } = useAppStore.getState()
+  const pictures = await Promise.all(
+    [...ids].map(async (id) => {
+      const photoId = peopleById.get(id)?.profilePhotoId
+      const url = photoId && (await window.api.documents.dataUrl(photoId))
+      return url ? ([id, url] as const) : null
+    })
+  )
+  return new Map(pictures.filter((p) => p !== null))
+}
+
+/** Saves the tree around the starting person as a poster: cards or a fan. */
 export function ExportTreeDialog({
   open,
   onOpenChange,
-  view,
+  fan: showsFan,
   rootId,
   rootFamilyId,
   fanGenerations
 }: {
   open: boolean
-  onOpenChange: (o: boolean) => void
-  view: 'landscape' | 'fan' | 'hierarchy'
+  onOpenChange: (open: boolean) => void
+  /** Whether the page shows the fan now: what is offered first. */
+  fan: boolean
   rootId?: string
   rootFamilyId?: string
   fanGenerations: number
 }): JSX.Element {
-  const { t } = useTranslation()
-  const ped = usePedigreeSettings()
-  const peopleById = useAppStore((s) => s.peopleById)
-
-  const [mode, setMode] = useState<Mode>(view === 'fan' ? 'fan' : 'pedigree')
-  const [ancGenerations, setAncGenerations] = useState(6)
-  const [descGenerations, setDescGenerations] = useState(2)
-  const [fanGens, setFanGens] = useState(fanGenerations)
-  const [photos, setPhotos] = useState(true)
-  const [dates, setDates] = useState(true)
-  const [places, setPlaces] = useState(true)
-  const [docs, setDocs] = useState(true)
-  const [hideLiving, setHideLiving] = useState(false)
-  const [format, setFormat] = useState<Format>('pdf')
-  const [pdfLayout, setPdfLayout] = useState<PdfLayout>('tiled')
-  const [paper, setPaper] = useState<ExportPaper>('A3')
-  const [orientation, setOrientation] = useState<'portrait' | 'landscape'>('landscape')
-  const [overlapMm, setOverlapMm] = useState(8)
-  const [cropMarks, setCropMarks] = useState(true)
+  const { t, i18n } = useTranslation()
+  const look = usePedigreeSettings()
+  const [options, setOptions] = useState(DEFAULTS)
+  const set = (patch: Partial<typeof DEFAULTS>): void => setOptions((current) => ({ ...current, ...patch }))
   const [title, setTitle] = useState(t('export.defaultTitle'))
-  const [bgColor, setBgColor] = useState<string>(PRINT.bg)
+  const [fan, setFan] = useState(showsFan)
+  const [rings, setRings] = useState(fanGenerations)
+  const [couples, setCouples] = useState<PedigreeCouple | null>(null)
+  const [ancestors, setAncestors] = useState<TreeNodeDatum | null>(null)
   const [busy, setBusy] = useState(false)
 
-  // Cache the raw projection so option tweaks recompute size synchronously.
-  const [pedRoot, setPedRoot] = useState<PedigreeCouple | null>(null)
-  const [fanData, setFanData] = useState<TreeNodeDatum | null>(null)
-  const reqRef = useRef(0)
+  useEffect(() => {
+    if (!open) return
+    setFan(showsFan)
+    setRings(fanGenerations)
+  }, [open, showsFan, fanGenerations])
 
   useEffect(() => {
     if (!open) return
-    setMode(view === 'fan' ? 'fan' : 'pedigree')
-    setFanGens(fanGenerations)
-    setTitle((cur) => cur || t('export.defaultTitle'))
-  }, [open, view, fanGenerations, t])
-
-  useEffect(() => {
-    if (!open) return
-    const id = ++reqRef.current
-    void window.api.tree.pedigree(rootId, rootFamilyId).then((r) => {
-      if (reqRef.current === id) setPedRoot(r)
-    })
-    void window.api.tree.build(rootId, 'ancestors').then((r) => {
-      if (reqRef.current === id) setFanData(r[0] ?? null)
-    })
+    let current = true
+    void window.api.tree.pedigree(rootId, rootFamilyId).then((root) => current && setCouples(root))
+    void window.api.tree.build(rootId, 'ancestors').then(([root]) => current && setAncestors(root ?? null))
+    return () => {
+      current = false
+    }
   }, [open, rootId, rootFamilyId])
 
-  // Build a content object; avatars only loaded at export time. `fanFontFaceCss`
-  // carries the embedded (base64) font for the fan export so the offscreen
-  // renderer shows the chosen face without any CDN/system dependency.
-  const makeContent = (
-    avatars: Map<string, string>,
-    withPhotos: boolean,
-    fanFontFaceCss = ''
-  ): ExportContent => ({
-    photos: withPhotos,
-    dates,
-    places,
-    docs,
-    hideLiving,
-    livingLabel: t('export.living'),
-    deceasedLabel: t('export.deceased'),
-    childrenLabel: t('person.children'),
-    avatars,
-    title: title.trim(),
-    subtitle: '',
-    footerRight: `TreeMonk · ${new Date().toLocaleDateString()}`,
-    legend: {
-      male: t('export.male'),
-      female: t('export.female'),
-      unknown: t('export.unknown'),
-      docs: t('export.docsLegend')
-    },
-    accent: ped.accent.startsWith('#') ? ped.accent : '#475569',
-    // Title / legend / footer sit on the page background, so flip them to light
-    // ink when the chosen background is dark (cards stay white-on-dark text).
-    ink: isDarkBg(bgColor) ? '#f4f4f5' : PRINT.ink,
-    muted: isDarkBg(bgColor) ? '#a1a1aa' : PRINT.muted,
-    border: isDarkBg(bgColor) ? '#52525b' : PRINT.border,
-    // Fan label font (a bundled, self-hosted face). 'system' leaves the poster
-    // default in place; anything else overrides the fan text + embeds the woff2.
-    fanFontFamily: ped.fanFont === 'system' ? undefined : chartFontFamily(ped.fanFont),
-    fanColorMode: ped.fanColorMode,
-    fanFontFaceCss
-  })
-
-  // Size estimate (no avatars — dimensions don't depend on photos).
-  const dims = useMemo(() => {
-    try {
-      const content = makeContent(new Map(), false)
-      if (mode === 'pedigree') {
-        if (!pedRoot) return null
-        const tree = buildPedigreeTreeSvg(
-          pedRoot,
-          { colGap: ped.colGap, rowGap: ped.rowGap, ancGenerations, descGenerations },
-          content
-        )
-        const final = wrapPoster(content, tree)
-        return { width: final.width, height: final.height }
-      }
-      if (!fanData) return null
-      const tree = buildFanTreeSvg(fanData, fanGens, content)
-      const final = wrapPoster(content, tree)
-      return { width: final.width, height: final.height }
-    } catch {
-      return null
+  /** Null while the tree is loading, or when there is nobody in it. */
+  const draw = (pictures?: Map<string, string>, fontCss = ''): ReturnType<typeof wrapPoster> | null => {
+    const dark = isDark(options.background)
+    const content: ExportContent = {
+      photos: !!pictures,
+      avatars: pictures ?? new Map(),
+      dates: options.dates,
+      places: options.places,
+      docs: options.docs,
+      hideLiving: options.hideLiving,
+      livingLabel: t('export.living'),
+      deceasedLabel: t('export.deceased'),
+      childrenLabel: t('person.children'),
+      title: title.trim(),
+      subtitle: '',
+      footerRight: `TreeMonk · ${new Date().toLocaleDateString()}`,
+      legend: {
+        male: t('export.male'),
+        female: t('export.female'),
+        unknown: t('export.unknown'),
+        docs: t('export.docsLegend')
+      },
+      accent: look.accent.startsWith('#') ? look.accent : '#475569',
+      ink: dark ? '#f4f4f5' : PRINT.ink,
+      muted: dark ? '#a1a1aa' : PRINT.muted,
+      border: dark ? '#52525b' : PRINT.border,
+      fanFontFamily: look.fanFont === 'system' ? undefined : chartFontFamily(look.fanFont),
+      fanColorMode: look.fanColorMode,
+      fanFontFaceCss: fontCss
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    mode,
-    pedRoot,
-    fanData,
-    ancGenerations,
-    descGenerations,
-    fanGens,
-    dates,
-    places,
-    docs,
-    hideLiving,
-    title,
-    ped.colGap,
-    ped.rowGap
-  ])
-
-  const tiles =
-    dims && format === 'pdf' && pdfLayout === 'tiled'
-      ? tileCount(dims.width, dims.height, paper, orientation, overlapMm)
-      : null
-
-  async function loadAvatars(ids: string[]): Promise<Map<string, string>> {
-    const map = new Map<string, string>()
-    const entries = await Promise.all(
-      ids.map(async (id) => {
-        const photoId = peopleById.get(id)?.profilePhotoId
-        if (!photoId) return null
-        const url = await window.api.documents.dataUrl(photoId)
-        return url ? ([id, url] as const) : null
-      })
-    )
-    for (const e of entries) if (e) map.set(e[0], e[1])
-    return map
+    if (fan) return ancestors && wrapPoster(content, buildFanTreeSvg(ancestors, rings, content))
+    if (!couples) return null
+    const { colGap, rowGap } = look
+    const generations = { ancGenerations: options.ancestors, descGenerations: options.descendants }
+    return wrapPoster(content, buildPedigreeTreeSvg(couples, { colGap, rowGap, ...generations }, content))
   }
 
-  async function doExport(): Promise<void> {
+  // Pictures do not change the size, so the estimate does without them.
+  const size = useMemo(
+    () => (open ? draw() : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [open, couples, ancestors, fan, rings, options, title, look]
+  )
+
+  const save = async (): Promise<void> => {
     setBusy(true)
     try {
-      let final: ReturnType<typeof wrapPoster>
-      if (mode === 'pedigree') {
-        const root = pedRoot ?? (await window.api.tree.pedigree(rootId, rootFamilyId))
-        if (!root) {
-          toast.error(t('export.emptyTree'))
-          return
-        }
-        const avatars = photos ? await loadAvatars(collectPedigreeIds(root)) : new Map<string, string>()
-        const content = makeContent(avatars, photos)
-        const tree = buildPedigreeTreeSvg(
-          root,
-          { colGap: ped.colGap, rowGap: ped.rowGap, ancGenerations, descGenerations },
-          content
-        )
-        final = wrapPoster(content, tree)
-      } else {
-        const data = fanData ?? (await window.api.tree.build(rootId, 'ancestors'))[0] ?? null
-        if (!data) {
-          toast.error(t('export.emptyTree'))
-          return
-        }
-        const fontFaceCss = ped.fanFont === 'system' ? '' : await chartFontFaceCss(ped.fanFont)
-        const content = makeContent(new Map(), false, fontFaceCss)
-        const tree = buildFanTreeSvg(data, fanGens, content)
-        final = wrapPoster(content, tree)
-      }
-
-      const payload: TreeExportPayload = {
-        defs: final.defs,
-        pieces: final.pieces,
-        width: final.width,
-        height: final.height,
-        background: bgColor,
+      const pictures = !fan && options.photos && couples ? await portraits(peopleOf(couples)) : undefined
+      // The font travels in the file, so that the fan looks the same everywhere.
+      const poster = draw(pictures, fan && look.fanFont !== 'system' ? await chartFontFaceCss(look.fanFont) : '')
+      if (!poster) return
+      const { background, format, pdfLayout, paper, orientation, overlapMm, cropMarks } = options
+      const saved = await window.api.tree.exportImage({
+        ...poster,
+        background,
         format,
         pdfLayout,
         paper,
         orientation,
         overlapMm,
         cropMarks,
-        fileName: `treemonk-${mode}`
-      }
-      const res = await window.api.tree.exportImage(payload)
-      if (res) {
-        toast.success(t('export.done', { pages: res.pages, path: res.path }))
-        onOpenChange(false)
-      }
-    } catch (err) {
-      toast.error(t('export.failed', { error: String(err) }))
+        fileName: `treemonk-${fan ? 'fan' : 'pedigree'}`
+      })
+      if (!saved) return
+      toast.success(t('export.done', { pages: saved.pages, path: saved.path }))
+      onOpenChange(false)
+    } catch (error) {
+      toast.error(t('export.failed', { error: String(error) }))
     } finally {
       setBusy(false)
     }
   }
 
-  const mm = (px: number): number => Math.round(px / PX_PER_MM)
+  const tick = (key: 'photos' | 'dates' | 'places' | 'docs' | 'hideLiving' | 'cropMarks', label: string): JSX.Element => (
+    <Check label={t(label)} checked={options[key]} onChange={(on) => set({ [key]: on })} />
+  )
+  const tiled = options.format === 'pdf' && options.pdfLayout === 'tiled'
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <DialogContent className="max-w-xl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Printer className="h-5 w-5" /> {t('export.title')}
-          </DialogTitle>
-          <DialogDescription>{t('export.subtitle')}</DialogDescription>
-        </DialogHeader>
+        <DialogHeader icon={Printer} title={t('export.title')} note={t('export.subtitle')} />
 
-        <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-1">
-          {/* Mode */}
+        <Field label={t('export.titleField')}>
+          <Input
+            aria-label={t('export.titleField')}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder={t('export.defaultTitle')}
+          />
+        </Field>
+
+        <div className="grid grid-cols-2 gap-x-6 gap-y-4">
           <Field label={t('export.mode')}>
-            <Segmented tone="raised" className="flex-wrap"
-              value={mode}
-              onChange={(v) => setMode(v as Mode)}
+            <Segmented
+              fill
+              aria-label={t('export.mode')}
+              value={fan ? 'fan' : 'cards'}
+              onChange={(shape) => setFan(shape === 'fan')}
               options={[
-                { value: 'pedigree', label: t('tree.viewLandscape') },
+                { value: 'cards', label: t('tree.viewLandscape') },
                 { value: 'fan', label: t('tree.viewFan') }
               ]}
             />
           </Field>
-
-          {/* Generations */}
-          {mode === 'pedigree' ? (
-            <div className="grid grid-cols-2 gap-3">
-              <Field label={t('export.ancGenerations')}>
-                <Stepper value={ancGenerations} min={1} max={20} onChange={setAncGenerations} />
-              </Field>
-              <Field label={t('export.descGenerations')}>
-                <Stepper value={descGenerations} min={0} max={8} onChange={setDescGenerations} />
-              </Field>
-            </div>
-          ) : (
-            <Field label={t('tree.generations')}>
-              <Stepper value={fanGens} min={2} max={9} onChange={setFanGens} />
-            </Field>
-          )}
-
-          {/* Content toggles */}
-          <Field label={t('export.include')}>
-            <div className="flex flex-wrap gap-2">
-              {mode === 'pedigree' && (
-                <Toggle on={photos} onToggle={() => setPhotos((v) => !v)} label={t('export.photos')} />
-              )}
-              <Toggle on={dates} onToggle={() => setDates((v) => !v)} label={t('export.datesLabel')} />
-              {mode === 'pedigree' && (
-                <Toggle on={places} onToggle={() => setPlaces((v) => !v)} label={t('export.places')} />
-              )}
-              {mode === 'pedigree' && (
-                <Toggle on={docs} onToggle={() => setDocs((v) => !v)} label={t('export.docsLabel')} />
-              )}
-              <Toggle
-                on={hideLiving}
-                onToggle={() => setHideLiving((v) => !v)}
-                label={t('export.hideLiving')}
-              />
-            </div>
-          </Field>
-
-          {/* Title */}
-          <Field label={t('export.titleField')}>
-            <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('export.defaultTitle')} />
-          </Field>
-
-          {/* Background colour (any colour on paper) */}
-          <Field label={t('export.background')}>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {['#ffffff', '#faf7ef', '#f3efe4', '#eef2f6', '#efe7d6', '#1f2430', '#0f1118'].map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setBgColor(c)}
-                  title={c}
-                  className={`h-6 w-6 rounded-full border-2 transition-transform hover:scale-110 ${
-                    bgColor.toLowerCase() === c ? 'border-foreground' : 'border-transparent'
-                  }`}
-                  style={{ background: c, boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.12)' }}
-                />
-              ))}
-              <label
-                title={t('tree.customColor')}
-                className={`relative h-6 w-6 cursor-pointer overflow-hidden rounded-full border-2 ${
-                  ['#ffffff', '#faf7ef', '#f3efe4', '#eef2f6', '#efe7d6', '#1f2430', '#0f1118'].includes(bgColor.toLowerCase())
-                    ? 'border-dashed border-muted-foreground/50'
-                    : 'border-foreground'
-                }`}
-                style={{ background: bgColor }}
-              >
-                <input
-                  type="color"
-                  value={bgColor.startsWith('#') ? bgColor : '#ffffff'}
-                  onChange={(e) => setBgColor(e.target.value)}
-                  className="absolute inset-0 cursor-pointer opacity-0"
-                />
-              </label>
-            </div>
-          </Field>
-
-          {/* Format */}
           <Field label={t('export.format')}>
-            <Segmented tone="raised" className="flex-wrap"
-              value={format}
-              onChange={(v) => setFormat(v as Format)}
+            <Segmented
+              fill
+              aria-label={t('export.format')}
+              value={options.format}
+              onChange={(format) => set({ format })}
               options={[
-                { value: 'pdf', label: 'PDF', icon: <FileText className="h-3.5 w-3.5" /> },
-                { value: 'svg', label: 'SVG', icon: <ImageIcon className="h-3.5 w-3.5" /> }
+                { value: 'pdf', label: 'PDF' },
+                { value: 'svg', label: 'SVG' }
               ]}
             />
           </Field>
-
-          {/* PDF layout options */}
-          {format === 'pdf' && (
+          {fan ? (
+            <SliderRow label={sentenceCase(t('tree.generations'), i18n.language)} value={rings} min={2} max={13} onChange={setRings} />
+          ) : (
             <>
-              <Field label={t('export.pdfLayout')}>
-                <Segmented tone="raised" className="flex-wrap"
-                  value={pdfLayout}
-                  onChange={(v) => setPdfLayout(v as PdfLayout)}
-                  options={[
-                    { value: 'tiled', label: t('export.tiled') },
-                    { value: 'single', label: t('export.singlePage') }
-                  ]}
-                />
-              </Field>
-              {pdfLayout === 'tiled' && (
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label={t('export.paper')}>
-                    <Segmented tone="raised" className="flex-wrap"
-                      value={paper}
-                      onChange={(v) => setPaper(v as ExportPaper)}
-                      options={PAPERS.map((p) => ({ value: p, label: p }))}
+              <SliderRow
+                label={t('export.ancGenerations')}
+                value={options.ancestors}
+                min={1}
+                max={20}
+                onChange={(n) => set({ ancestors: n })}
+              />
+              <SliderRow
+                label={t('export.descGenerations')}
+                value={options.descendants}
+                min={0}
+                max={8}
+                onChange={(n) => set({ descendants: n })}
+              />
+            </>
+          )}
+        </div>
+
+        <Field label={t('export.include')}>
+          <div className="grid grid-cols-2 gap-x-6">
+            {!fan && tick('photos', 'export.photos')}
+            {tick('dates', 'export.datesLabel')}
+            {!fan && tick('places', 'export.places')}
+            {!fan && tick('docs', 'export.docsLabel')}
+            {tick('hideLiving', 'export.hideLiving')}
+          </div>
+        </Field>
+
+        <Swatches
+          label={t('export.background')}
+          options={BACKGROUNDS}
+          value={options.background}
+          onChange={(background) => set({ background })}
+        />
+
+        {options.format === 'pdf' && (
+          <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border/60 pt-4">
+            <Field label={t('export.pdfLayout')}>
+              <Segmented
+                fill
+                aria-label={t('export.pdfLayout')}
+                value={options.pdfLayout}
+                onChange={(pdfLayout) => set({ pdfLayout })}
+                options={[
+                  { value: 'tiled', label: t('export.tiled') },
+                  { value: 'single', label: t('export.singlePage') }
+                ]}
+              />
+            </Field>
+            {tiled && (
+              <>
+                <Field label={t('export.paper')}>
+                  <div className="flex gap-2">
+                    <Select
+                      label={t('export.paper')}
+                      value={options.paper}
+                      onChange={(paper) => set({ paper })}
+                      options={(Object.keys(PAPERS) as ExportPaper[]).map((value) => ({ value, label: value }))}
                     />
-                  </Field>
-                  <Field label={t('export.orientation')}>
-                    <Segmented tone="raised" className="flex-wrap"
-                      value={orientation}
-                      onChange={(v) => setOrientation(v as 'portrait' | 'landscape')}
+                    <Select
+                      className="flex-1"
+                      label={t('export.orientation')}
+                      value={options.orientation}
+                      onChange={(orientation) => set({ orientation })}
                       options={[
                         { value: 'landscape', label: t('export.landscape') },
                         { value: 'portrait', label: t('export.portrait') }
                       ]}
                     />
-                  </Field>
-                  <Field label={t('export.overlap')}>
-                    <Stepper value={overlapMm} min={0} max={30} step={2} onChange={setOverlapMm} suffix="mm" />
-                  </Field>
-                  <Field label={t('export.cropMarks')}>
-                    <Toggle on={cropMarks} onToggle={() => setCropMarks((v) => !v)} label={t('export.cropMarksOn')} />
-                  </Field>
-                </div>
-              )}
-            </>
-          )}
-
-          {/* Estimate */}
-          <div className="rounded-xl border border-border/40 bg-secondary/30 px-3 py-2 text-xs text-muted-foreground">
-            {dims ? (
-              <>
-                {t('export.estSize', { w: mm(dims.width), h: mm(dims.height) })}
-                {tiles && (
-                  <>
-                    {' · '}
-                    {t('export.estTiles', { pages: tiles.pages, cols: tiles.cols, rows: tiles.rows })}
-                  </>
-                )}
+                  </div>
+                </Field>
+                <SliderRow
+                  label={t('export.overlap')}
+                  value={options.overlapMm}
+                  min={0}
+                  max={30}
+                  step={2}
+                  format={(mm) => `${mm} mm`}
+                  onChange={(overlapMm) => set({ overlapMm })}
+                />
+                <div className="self-end">{tick('cropMarks', 'export.cropMarks')}</div>
               </>
-            ) : (
-              t('export.computing')
             )}
           </div>
-        </div>
+        )}
 
-        <div className="flex justify-end gap-2 pt-2">
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
+        <DialogFooter className="items-center">
+          <p className="mr-auto text-[13px] tabular-nums text-muted-foreground">
+            {size
+              ? t('export.estSize', { w: formatNumber(toMm(size.width)), h: formatNumber(toMm(size.height)) })
+              : t('export.computing')}
+            {size && tiled && ` · ${t('export.estTiles', sheets(size, options))}`}
+          </p>
+          <Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
-          <Button onClick={doExport} disabled={busy || !dims} className="gap-2">
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}
+          <Button disabled={!size} busy={busy} onClick={() => void save()}>
             {t('export.action')}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }): JSX.Element {
-  return (
-    <label className="block space-y-1.5">
-      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</span>
-      {children}
-    </label>
-  )
-}
-
-function Stepper({
-  value,
-  min,
-  max,
-  step = 1,
-  suffix,
-  onChange
-}: {
-  value: number
-  min: number
-  max: number
-  step?: number
-  suffix?: string
-  onChange: (v: number) => void
-}): JSX.Element {
-  return (
-    <div className="flex items-center gap-1 rounded-xl border border-border/40 bg-secondary/40 p-1">
-      <button
-        type="button"
-        onClick={() => onChange(Math.max(min, value - step))}
-        className="flex h-6 w-6 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground"
-      >
-        <Minus className="h-3.5 w-3.5" />
-      </button>
-      <span className="min-w-[3rem] text-center text-xs tabular-nums text-foreground">
-        {value}
-        {suffix ? ` ${suffix}` : ''}
-      </span>
-      <button
-        type="button"
-        onClick={() => onChange(Math.min(max, value + step))}
-        className="flex h-6 w-6 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground"
-      >
-        <Plus className="h-3.5 w-3.5" />
-      </button>
-    </div>
-  )
-}
-
-function Toggle({
-  on,
-  onToggle,
-  label
-}: {
-  on: boolean
-  onToggle: () => void
-  label: string
-}): JSX.Element {
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
-        on
-          ? 'border-primary/40 bg-primary/20 text-primary ring-1 ring-primary/20'
-          : 'border-border/40 bg-secondary/40 text-muted-foreground hover:text-foreground'
-      }`}
-    >
-      {label}
-    </button>
   )
 }

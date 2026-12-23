@@ -1,11 +1,12 @@
 import type { Family, Person } from '@shared/types'
+import { ageAt } from '@shared/dates'
 import { monthNumber } from '@shared/months'
 
 export type EventKind = 'birth' | 'death' | 'marriage'
 
 export interface CalEvent {
   kind: EventKind
-  day: number // 1..31 (0 when the day is unknown — filtered out of the grid)
+  day: number // 1..31, or 0 when the day is unknown
   year: number | null
   /** Person to open when clicked (for a marriage: one of the spouses). */
   personId: string
@@ -75,28 +76,6 @@ export function parts(date: string | null | undefined): Parts {
   return { y, mo, d }
 }
 
-/** Ancestor person-ids of `rootId` (inclusive), walking parent families upward. */
-export function ancestorIds(rootId: string | undefined, families: Family[]): Set<string> {
-  const set = new Set<string>()
-  if (!rootId) return set
-  const childFam = new Map<string, Family>()
-  for (const f of families) for (const c of f.childIds) if (!childFam.has(c)) childFam.set(c, f)
-  set.add(rootId)
-  const stack: string[] = [rootId]
-  while (stack.length) {
-    const id = stack.pop() as string
-    const f = childFam.get(id)
-    if (!f) continue
-    for (const p of [f.husbandId, f.wifeId]) {
-      if (p && !set.has(p)) {
-        set.add(p)
-        stack.push(p)
-      }
-    }
-  }
-  return set
-}
-
 export interface BuildOpts {
   month: number // 1..12
   people: Person[]
@@ -109,20 +88,21 @@ export interface BuildOpts {
 
 export interface MonthEvents {
   byDay: Map<number, CalEvent[]>
-  dayUnknown: number // events in this month whose exact day is unknown
+  /** In this month, but nobody knows on which day. */
+  undated: CalEvent[]
   total: number
 }
 
 /** All birth/death/marriage anniversaries that fall in `month` (any year), indexed by day. */
 export function buildMonthEvents(o: BuildOpts): MonthEvents {
   const byDay = new Map<number, CalEvent[]>()
-  let dayUnknown = 0
+  const undated: CalEvent[] = []
   let total = 0
   const inScope = (id: string | null | undefined): boolean => !o.scopeIds || (!!id && o.scopeIds.has(id))
   const add = (day: number | null, ev: CalEvent): void => {
     total++
     if (day == null) {
-      dayUnknown++
+      undated.push(ev)
       return
     }
     const arr = byDay.get(day)
@@ -139,8 +119,7 @@ export function buildMonthEvents(o: BuildOpts): MonthEvents {
     if (o.kinds.death) {
       const d = parts(p.deathDate)
       if (d.mo === o.month) {
-        const ba = parts(p.birthDate)
-        const ageAtDeath = ba.y != null && d.y != null ? d.y - ba.y : null
+        const ageAtDeath = ageAt(p.birthDate, p.deathDate)
         add(d.d, { kind: 'death', day: d.d ?? 0, year: d.y, personId: p.id, primary: p, ageAtDeath })
       }
     }
@@ -161,8 +140,8 @@ export function buildMonthEvents(o: BuildOpts): MonthEvents {
   }
 
   const order: Record<EventKind, number> = { birth: 0, marriage: 1, death: 2 }
-  for (const arr of byDay.values()) {
+  for (const arr of [...byDay.values(), undated]) {
     arr.sort((a, b) => order[a.kind] - order[b.kind] || (a.year ?? 9999) - (b.year ?? 9999))
   }
-  return { byDay, dayUnknown, total }
+  return { byDay, undated, total }
 }

@@ -1,19 +1,19 @@
 import { create } from 'zustand'
+import { useAppStore } from '@/store/useAppStore'
 
-/**
- * Lets another screen open Settings on a given section (e.g. a voice note's
- * "sound settings" button). Settings reads the request when it renders and
- * clears it once applied — works whether Settings is freshly opened or already
- * on screen (and survives React's double-invoked initializers in dev).
- */
-export const useSettingsNav = create<{ section: string | null }>(() => ({ section: null }))
+export type SettingsSection = 'appearance' | 'data' | 'io' | 'audio' | 'api' | 'news' | 'help' | 'danger'
 
-export function requestSettingsSection(id: string): void {
-  useSettingsNav.setState({ section: id })
-}
+/** Which part of the settings is open. */
+export const useSettingsSection = create<{
+  section: SettingsSection
+  setSection: (section: SettingsSection) => void
+}>((set) => ({
+  section: 'appearance',
+  setSection: (section) => set({ section })
+}))
 
-export const peekSettingsSection = (): string | null => useSettingsNav.getState().section
-
-export function clearSettingsSection(): void {
-  useSettingsNav.setState({ section: null })
+/** Leads from anywhere to one part of the settings. */
+export function openSettings(section: SettingsSection): void {
+  useSettingsSection.setState({ section })
+  useAppStore.getState().setView('settings')
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { personMatches, personScore } from '@/lib/personSearch'
+import { personScore } from '@/lib/personSearch'
 import { fullName } from '@/lib/utils'
 import type { Person } from '@shared/types'
 
@@ -21,20 +21,19 @@ describe('patronymic in names and search', () => {
   })
 
   it('finds a person by the patronymic, alone or with the other parts', () => {
-    expect(personMatches(ivan, [], 'Петрович')).toBe(true)
-    expect(personMatches(ivan, [], 'Иван Петрович Иванов')).toBe(true)
-    expect(personMatches(ivan, [], 'Иванов Иван Петрович')).toBe(true)
     expect(personScore(ivan, [], 'Петрович')).toBeGreaterThan(0)
+    expect(personScore(ivan, [], 'Иван Петрович Иванов')).toBeGreaterThan(0)
+    expect(personScore(ivan, [], 'Иванов Иван Петрович')).toBeGreaterThan(0)
   })
 
   it('an exact (quoted) search sees the patronymic too', () => {
-    expect(personMatches(ivan, [], '"Иван Петрович"')).toBe(true)
-    expect(personMatches(ivan, [], '"Иванов Иван Петрович"')).toBe(true)
+    expect(personScore(ivan, [], '"Иван Петрович"')).toBeGreaterThan(0)
+    expect(personScore(ivan, [], '"Иванов Иван Петрович"')).toBeGreaterThan(0)
   })
 
   it('does not change anything for people without a patronymic', () => {
     const jozsef = person({ givenName: 'József', surname: 'Nagy' })
-    expect(personMatches(jozsef, [], 'Petrovich')).toBe(false)
-    expect(personMatches(jozsef, [], 'Nagy József')).toBe(true)
+    expect(personScore(jozsef, [], 'Petrovich')).toBe(0)
+    expect(personScore(jozsef, [], 'Nagy József')).toBeGreaterThan(0)
   })
 })

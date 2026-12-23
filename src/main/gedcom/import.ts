@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, readFileSync } from 'fs'
 import { basename, dirname, extname, join } from 'path'
 import { isFamilySearchId } from '@shared/familysearch'
+import { mimeTypeOf } from '@shared/fileTypes'
 import { mediaDocId } from '../mediaId'
 import { getDb, mediaDir } from '../db/connection'
 import { removeNamelessStubs } from '../db/admin'
@@ -142,18 +143,6 @@ function mediaUrls(
     }
   }
   return out
-}
-
-const LOCAL_MEDIA_MIME: Record<string, string> = {
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.png': 'image/png',
-  '.gif': 'image/gif',
-  '.webp': 'image/webp',
-  '.bmp': 'image/bmp',
-  '.tif': 'image/tiff',
-  '.tiff': 'image/tiff',
-  '.pdf': 'application/pdf'
 }
 
 /** Imports a GEDCOM file into the database. Returns counts. The file is read as
@@ -373,7 +362,7 @@ export function importGedcomText(text: string, mediaBaseDir: string | null = nul
               title: title?.trim() || basename(url, extname(url)),
               kind: isImg ? 'photo' : 'other',
               filePath: storedPath,
-              mimeType: LOCAL_MEDIA_MIME[ext] ?? 'application/octet-stream',
+              mimeType: mimeTypeOf(url),
               personIds: targets
             },
             docId

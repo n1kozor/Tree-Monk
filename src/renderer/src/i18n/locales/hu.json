@@ -1,7 +1,6 @@
 {
   "app": {
-    "name": "TreeMonk",
-    "tagline": "Genealógiai nyomozó műhely"
+    "name": "TreeMonk"
   },
   "theme": {
     "light": "Világos mód",
@@ -11,17 +10,16 @@
     "button": "Támogatás",
     "title": "Fejlesztés támogatása",
     "intro": "Ez teljesen önkéntes — a TreeMonk örökre ingyenes marad. Ezzel csak a fejlesztését támogatod. Egyáltalán nem elvárás, de nagyon köszönöm, ha küldesz valamennyit!",
-    "scan": "Olvasd be a QR-kódot vagy kattints a linkre",
-    "thanks": "Köszönöm! 💛"
+    "scan": "Olvasd be a kódot a telefonoddal, vagy nyisd meg itt az oldalt."
   },
   "photo": {
     "adjust": "Kép igazítása",
-    "frameTitle": "{{name}} — kép igazítása",
     "dragHint": "Húzd a képet a pozicionáláshoz, a csúszkával nagyíts.",
     "reset": "Visszaállítás középre",
     "replace": "Másik kép",
     "remove": "Fotó eltávolítása",
-    "none": "Nincs feltöltött kép."
+    "zoom": "Nagyítás",
+    "removed": "Fénykép eltávolítva"
   },
   "places": {
     "manage": "Helyek kezelése",
@@ -32,7 +30,6 @@
     "typeLabel": "Típus",
     "parent": "Fölérendelt hely",
     "parentHint": "pl. a járás vagy megye",
-    "hierarchy": "Hierarchia",
     "type": {
       "village": "Falu",
       "town": "Nagyközség / mezőváros",
@@ -53,21 +50,12 @@
     "standardizeNone": "Minden helynév össze van már kapcsolva",
     "standardizeFailed": "A standardizálás nem sikerült"
   },
-  "welcome": {
-    "title": "Hogy tetszik eddig a TreeMonk?",
-    "intro": "Áruld el pár másodpercben, mennyire vagy elégedett — ez sokat segít a fejlesztésben!",
-    "ratingLabel": "Értékelés",
-    "messagePlaceholder": "Írj egy rövid üzenetet is (nem kötelező)…",
-    "privacyNote": "Csak az értékelés, az üzeneted és az app verziója kerül elküldésre — semmilyen családfa-adat.",
-    "later": "Most nem"
-  },
   "about": {
     "title": "Névjegy",
     "copyright": "© 2027 TreeMonk · Minden jog fenntartva",
     "fsCredit": "A TreeMonk együttműködik a FamilySearch szolgáltatással:"
   },
   "feedback": {
-    "section": "Visszajelzés",
     "title": "Írj a fejlesztőnek",
     "report": "Hiba jelentése",
     "desc": "Találtál hibát, vagy van egy ötleted? Írj közvetlenül e-mailt: barkattila@gmail.com",
@@ -83,21 +71,18 @@
   "cmd": {
     "placeholder": "Keress személyt vagy írj parancsot…",
     "empty": "Nincs találat",
-    "navigate": "Ugrás",
-    "action": "Művelet",
-    "people": "Személy",
-    "goTo": "{{name}} megnyitása",
-    "addChild": "Gyermek hozzáadása az aktív személyhez",
     "addChildTo": "Gyermek hozzáadása: {{name}}",
     "exportGedcom": "GEDCOM exportálása",
     "importGedcom": "GEDCOM importálása",
-    "backup": "Biztonsági mentés"
+    "backup": "Biztonsági mentés",
+    "pages": "Oldalak",
+    "actions": "Műveletek"
   },
   "ctx": {
-    "resize": "Átméretezés",
+    "resize": "Méret",
     "color": "Szín",
     "edgeColor": "Vonal színe",
-    "reset": "Alap"
+    "reset": "Alapszín"
   },
   "boards": {
     "new": "Új tábla",
@@ -109,7 +94,9 @@
     "copySuffix": "(másolat)",
     "delete": "Tábla törlése",
     "organize": "Varázsrendezés",
-    "defaultName": "Tábla"
+    "defaultName": "Tábla",
+    "switch": "Másik tábla",
+    "deleteConfirm": "„{{name}}” minden kártyájával és szálával együtt törlődik. Ez nem vonható vissza."
   },
   "addPerson": {
     "createNew": "Új személy",
@@ -122,30 +109,23 @@
   "attach": {
     "title": "Csatolás máshoz is?",
     "manageTitle": "Kihez van csatolva?",
-    "currentLabel": "Jelenleg csatolva",
     "remove": "Levétel",
-    "done": "Kész",
-    "subtitle": "Csatolva:",
     "spouse": "Házastárs",
     "parents": "Szülők",
     "children": "Gyermekek",
-    "noRelatives": "Nincs közeli rokon a gyorsválasztáshoz — használd a keresőt.",
-    "searchLabel": "Keresés",
-    "searchPlaceholder": "Bármely személy keresése…",
     "skip": "Kihagyom",
-    "confirm": "Csatolás",
     "confirmN": "Csatolás ({{count}})",
     "nItems": "{{count}} elem",
     "linkExisting": "Meglévő",
     "pickTitle": "Meglévő dokumentum összekötése",
     "pickSubtitle": "Válassz a könyvtárból egy dokumentumot, amit ehhez a személyhez csatolsz.",
-    "pickEmpty": "Nincs csatolható dokumentum (minden már csatolva van, vagy nincs a keresésre találat)."
+    "pickEmpty": "Nincs csatolható dokumentum (minden már csatolva van, vagy nincs a keresésre találat).",
+    "add": "Személy hozzáadása"
   },
   "quality": {
     "title": "Adatminőség",
     "complete": "Minden adat kitöltve",
     "missing": "Hiányzó adatok:",
-    "dashboardHint": "A személyek adatlapjainak átlagos kitöltöttsége.",
     "field": {
       "name": "Név",
       "sex": "Nem",
@@ -161,17 +141,15 @@
   },
   "godparents": {
     "title": "Keresztszülők",
-    "add": "Hozzáadás",
     "addTitle": "Keresztszülő hozzáadása",
-    "none": "Nincs rögzített keresztszülő.",
-    "godchildOf": "Keresztszülője ennek:"
+    "one": "Keresztszülő",
+    "godchildren": "Keresztgyermekek"
   },
   "witnesses": {
     "christeningTitle": "Keresztelési tanúk",
     "marriageTitle": "Esküvői tanúk",
-    "add": "Hozzáadás",
     "addTitle": "Tanú hozzáadása",
-    "none": "Nincs rögzített tanú."
+    "one": "Tanú"
   },
   "aliases": {
     "kindLabel": "Névváltozat típusa",
@@ -184,7 +162,10 @@
       "aka": "Más néven",
       "nickname": "Becenév",
       "religious": "Szerzetesi név"
-    }
+    },
+    "addTitle": "Új névváltozat",
+    "edit": "Névváltozat szerkesztése",
+    "hint": "Házassági, születési vagy becenév; a kereső ezekre is rátalál."
   },
   "relation": {
     "father": "Apa",
@@ -195,10 +176,7 @@
   },
   "participants": {
     "title": "Résztvevők",
-    "add": "Hozzáadás",
     "addTitle": "Résztvevő hozzáadása",
-    "none": "Nincs rögzített résztvevő.",
-    "role": "Szerep",
     "participationsTitle": "Részvételek",
     "roles": {
       "priest": "Pap / lelkész",
@@ -206,7 +184,8 @@
       "officiant": "Anyakönyvvezető",
       "donor": "Adományozó",
       "gravedigger": "Sírásó"
-    }
+    },
+    "one": "Résztvevő"
   },
   "childRelation": {
     "title": "Kapcsolat a szülőkkel",
@@ -214,8 +193,7 @@
     "adopted": "Örökbefogadott gyermek",
     "foster": "Nevelt gyermek",
     "step": "Mostohagyermek",
-    "titleBoth": "Kapcsolat a szülőkkel (mindkét szülőnél)",
-    "editBtn": "Kapcsolat"
+    "titleBoth": "Kapcsolat a szülőkkel (mindkét szülőnél)"
   },
   "parentRelation": {
     "birth": "Vér szerinti",
@@ -232,52 +210,24 @@
   },
   "attributes": {
     "title": "Egyéb adatok",
-    "none": "Nincs rögzített adat.",
     "key": "Megnevezés",
     "value": "Érték",
-    "add": "Hozzáadás"
+    "addTitle": "Új adat",
+    "edit": "Adat szerkesztése",
+    "hint": "Ami nem esemény: magasság, haplocsoport, katonai szám…"
   },
   "dashboard": {
-    "title": "Áttekintés",
-    "subtitle": "A teljes családfa összefoglalója",
     "empty": "Még nincs adat a statisztikákhoz",
-    "resetLayout": "Elrendezés visszaállítása",
-    "dragHint": "Húzd a sorrend módosításához",
-    "overview": "Áttekintés",
-    "demographics": "Demográfia",
-    "records": "Rekordok",
     "topSurnames": "Leggyakoribb vezetéknevek",
     "topPlaces": "Leggyakoribb születési helyek",
-    "topOccupations": "Leggyakoribb foglalkozások",
-    "timeline": "Születések évszázadonként",
     "completeness": "Adatok teljessége",
     "kpiPeople": "Személyek",
     "kpiFamilies": "Családok",
-    "kpiLiving": "Élő / összes",
     "kpiTimeSpan": "Időbeli kiterjedés",
-    "marriagesN": "{{count}} házasság",
-    "yearsN": "{{count}} év",
-    "avgLifespan": "Átlagéletkor",
+    "yearsN": "{{count, number}} év",
     "avgChildren": "Átlagos gyermekszám",
-    "male": "Férfi",
-    "female": "Nő",
-    "unknownSex": "Ismeretlen",
-    "living": "Élő",
-    "deceased": "Elhunyt",
-    "livingPct": "{{pct}}% él",
-    "field": {
-      "birthDate": "Születési dátum",
-      "birthPlace": "Születési hely",
-      "deathInfo": "Elhalálozási adat",
-      "photo": "Profilkép",
-      "occupation": "Foglalkozás"
-    },
-    "deathsTimeline": "Elhunytak évszázadonként",
-    "lifespanDist": "Élettartam megoszlása",
     "topGivenNames": "Leggyakoribb keresztnevek",
-    "topDeathPlaces": "Leggyakoribb elhalálozási helyek",
     "religions": "Vallások",
-    "settings": "Beállítások",
     "scope": {
       "all": "Mindenki",
       "blood": "Vérvonal",
@@ -285,68 +235,21 @@
       "descendants": "Leszármazottak"
     },
     "includeSpouses": "Házastársak",
-    "includeSpousesHint": "Beházasodott házastársak beleszámítása a statisztikába",
-    "subtitleScoped": "{{name}} köré szűrve",
-    "peopleUnit": "fő",
-    "excludedN": "{{count}} kihagyva",
-    "spousesAddedN": "+{{count}} házastárs",
-    "generations": "{{up}} ősi / {{down}} leszármazotti generáció",
-    "needRoot": "Válassz kiindulópontot",
-    "scopeEmpty": "Nincs személy ebben a nézetben. Válassz másik kiindulópontot vagy hatókört.",
-    "widgets": "Megjelenített statisztikák",
-    "itemsPerList": "Elemek listánként",
-    "noData": "nincs adat",
-    "hideWidget": "Elrejtés",
-    "exportPdf": "PDF export",
-    "exporting": "Exportálás…",
-    "exported": "Exportálva: {{path}}",
-    "exportFailed": "Az exportálás nem sikerült.",
-    "drill": {
-      "count": "{{count}} fő",
-      "none": "Nincs találat.",
-      "more": "...és további {{count}} fő — szűkítsd a keresést.",
-      "missing": "hiányzó",
-      "missingN": "{{count}} hiányzó adat"
-    },
-    "report": {
-      "roster": "Teljes névsor",
-      "generatedBy": "Készült a TreeMonk-kal",
-      "fileName": "treemonk-attekintes"
-    },
-    "tab_overview": "Áttekintés",
-    "tab_population": "Népesség",
-    "tab_names": "Nevek",
-    "tab_places": "Helyek",
-    "tab_life": "Élet",
-    "tab_migration": "Vándorlás",
-    "analyzed": "{{people}} személy · {{families}} család elemezve",
-    "treeHealth": "Fa-egészség",
-    "quickWins": "Gyors győzelmek",
+    "includeSpousesHint": "A beházasodott házastársak is számítsanak",
     "quickWinsHint": "Itt javíthatsz a legtöbbet",
-    "byCentury": "Évszázadonként",
     "births": "Születések",
     "deaths": "Halálozások",
-    "genderSplit": "Nemek aránya",
-    "ofTotal": "az összesből",
     "migrationTitle": "Vándorlási útvonalak",
     "migrationDesc": "Születési → halálozási hely, a leggyakoribb útvonalak",
-    "migrationNone": "Nincs elég hely-adat a vándorlás kimutatásához",
-    "movesUnit": "{{count}} fő",
-    "scopeAll": "Mind",
-    "scopeBlood": "Vérvonal",
-    "scopeAncestors": "Felmenők",
-    "scopeDescendants": "Leszármazottak",
     "generationsLabel": "Generációk",
     "scopeNeedsRoot": "Ehhez kell egy kiindulási személy (fent, a fa gyökere)."
   },
   "update": {
-    "newVersion": "Új verzió",
     "available": "Új verzió elérhető: v{{version}}",
     "checkNow": "Frissítések keresése",
     "upToDate": "A legfrissebb verziót használod (v{{version}})",
     "dialogTitle": "Frissítés elérhető",
     "publishedOn": "Kiadva: {{date}}",
-    "notes": "Újdonságok",
     "installHint": "A letöltött telepítő futtatásával frissíthetsz a legújabb verzióra. Az adataid megmaradnak.",
     "viewOnGithub": "Megnyitás GitHubon",
     "download": "Frissítés letöltése",
@@ -356,26 +259,6 @@
     "downloadTitle": "Képek letöltése",
     "downloadDone": "{{ok}} kép kész",
     "downloadFailed": "{{n}} sikertelen"
-  },
-  "chat": {
-    "title": "Chat a fejlesztővel",
-    "subtitle": "Kérdés, hiba vagy ötlet? Írj bátran!",
-    "online": "online",
-    "offline": "offline",
-    "placeholder": "Írd ide az üzeneted…",
-    "send": "Küldés",
-    "privacy": "Anonim — csak amit ide írsz, azt küldjük el. Semmilyen családfa-adat nem kerül ki.",
-    "emptyTitle": "Még nincs üzenet",
-    "emptyBody": "Írj nekünk bármilyen kérdést, hibát vagy ötletet — igyekszünk gyorsan válaszolni!",
-    "consentTitle": "Adatvédelmi tájékoztató",
-    "consentBody": "Mielőtt írsz, fontos tudnod, hogyan kezeljük a chat adatait:",
-    "consentPoint1": "Csak az általad beírt üzeneteket küldjük el — egy anonim, véletlenszerű azonosítóval (telepítésenként) és technikai adatokkal (app-verzió, operációs rendszer, nyelv).",
-    "consentPoint2": "A chat-adatok (csak az üzenetek és a fentiek) a TreeMonk saját szerverén (treemonk.eu) tárolódnak, hogy válaszolni tudjunk — nincs harmadik fél.",
-    "consentPoint3": "Az azonosító nem köthető a személyedhez, és semmilyen családfa- vagy személyes adat nem kerül ki.",
-    "consentAccept": "Elfogadom és folytatom",
-    "policyLink": "Részletes adatkezelési tájékoztató",
-    "delete": "Beszélgetés törlése",
-    "deleteConfirm": "Biztosan törlöd a teljes beszélgetést? Ez a szerverről és a gépedről is törli — nem vonható vissza."
   },
   "nav": {
     "templates": "Családfasablonok",
@@ -393,10 +276,8 @@
     "issues": "Adathibák",
     "query": "Lekérdezés",
     "kinship": "Rokonság",
-    "famous": "Híres rokonok",
     "audit": "Napló",
     "calendar": "Naptár",
-    "chat": "Chat",
     "language": "Nyelv",
     "settings": "Beállítások",
     "startPerson": "Kezdőszemély",
@@ -405,11 +286,17 @@
     "clearStartPerson": "Törlés",
     "changelog": "Újdonságok",
     "research": "Kutatás",
-    "todos": "Teendők"
+    "todos": "Teendők",
+    "fold": "Menü összecsukása",
+    "group": {
+      "family": "Család",
+      "views": "Nézetek",
+      "analysis": "Elemzés",
+      "work": "Munka"
+    }
   },
   "todos": {
     "subtitle": "Kutatási feladatok határidőkkel, személyekhez kötve",
-    "title": "Teendők",
     "new": "Új teendő",
     "newTitle": "Új teendő",
     "editTitle": "Teendő szerkesztése",
@@ -417,60 +304,61 @@
     "filterOpen": "Nyitott",
     "filterDone": "Kész",
     "filterAll": "Mind",
-    "empty": "Még nincs egyetlen teendő sem. Hozz létre egyet, és kapcsolj hozzá személyeket!",
+    "empty": "Írd fel, mit kell még kikérni, megkeresni vagy megkérdezni, és kapcsold hozzá, akikről szól.",
     "personEmpty": "Nincs ehhez a személyhez kapcsolt teendő.",
     "untitled": "Névtelen teendő",
     "overdue": "Lejárt",
     "markDone": "Késznek jelölés",
     "markOpen": "Nyitottra állítás",
-    "deleted": "„{{title}}” törölve",
-    "deleteTitle": "„{{title}}” törlése",
-    "deleteConfirm": "Biztosan törlöd ezt a teendőt? A személyekhez kapcsolás is megszűnik.",
     "fieldTitle": "Cím",
     "fieldNote": "Jegyzet",
     "fieldPriority": "Prioritás",
     "fieldDue": "Határidő",
     "fieldPeople": "Kapcsolt személyek",
     "titlePlaceholder": "Mit kell elintézni?",
-    "notePlaceholder": "Részletek, hivatkozás, tennivaló…",
-    "addPeople": "Személyek hozzáadása",
-    "editPeople": "Személyek szerkesztése",
     "priority": {
       "low": "Alacsony",
       "normal": "Normál",
       "high": "Magas"
-    }
+    },
+    "group": {
+      "overdue": "Lejárt",
+      "soon": "Egy héten belül",
+      "later": "Később",
+      "undated": "Határidő nélkül",
+      "done": "Kész"
+    },
+    "noMatch": "Nincs ilyen teendő",
+    "noneDone": "Még nincs elvégzett teendő",
+    "allDone": "Minden teendő kész",
+    "emptyTitle": "Még nincs teendő"
   },
   "calendar": {
     "title": "Naptár",
-    "subtitle": "Születések, elhalálozások és házasságok nap szerint – minden évből.",
-    "ancestors": "Felmenők",
-    "everyone": "Mindenki",
     "birth": "Születések",
     "death": "Elhunytak",
     "marriage": "Házasságok",
     "today": "Ma",
     "count": "{{count}} évforduló",
     "more": "+{{count}} további",
-    "dayUnknown": "Még {{count}} ebben a hónapban (nap ismeretlen)",
     "noEventsDay": "Ezen a napon nincs esemény.",
     "birthLabel": "Született",
     "deathLabel": "Elhunyt",
     "marriageLabel": "Házasság",
-    "aged": "{{n}} évesen"
+    "aged": "{{n}} évesen",
+    "previous": "Előző hónap",
+    "next": "Következő hónap",
+    "month": "Hónap",
+    "undated": "Csak a hónap ismert",
+    "yearsAgo": "{{count}} éve"
   },
   "audit": {
-    "title": "Napló",
     "subtitle": "Minden módosítás időrendben — vissza is vonható.",
     "search": "Keresés névre, helyre…",
     "all": "Mind",
-    "clear": "Szűrők törlése",
     "count": "{{count}} bejegyzés",
-    "loadMore": "Továbbiak betöltése",
-    "noMatches": "Nincs találat a szűrőkre.",
-    "refresh": "Frissítés",
-    "empty": "Még nincs rögzített módosítás.",
-    "open": "Megnyitás",
+    "noMatches": "Nincs ilyen bejegyzés",
+    "empty": "Még nincs módosítás",
     "undo": "Visszavonás",
     "undone": "Visszavonva",
     "undoneToast": "Módosítás visszavonva.",
@@ -531,14 +419,28 @@
       "place": "Hely",
       "value": "Érték",
       "note": "Jegyzet",
-      "text": "Szöveg"
-    }
+      "text": "Szöveg",
+      "illegitimate": "Törvénytelen gyermek",
+      "profile_photo_id": "Profilkép",
+      "fs_id": "FamilySearch-azonosító",
+      "family_id": "Szülők",
+      "marriage_order": "Hányadik házasság",
+      "kind": "Fajta",
+      "page": "Oldal",
+      "quality": "Megbízhatóság",
+      "author": "Szerző",
+      "publication": "Kiadás",
+      "record_date": "Az irat kelte",
+      "description": "Leírás"
+    },
+    "anyData": "Minden adat",
+    "kindOfData": "Milyen adat",
+    "emptyNote": "Amit a családfán változtatsz, ide kerül, és innen vissza is vonható."
   },
   "people": {
-    "subtitle": "A családfa minden személye — keresés, szűrés, rendezés",
     "anySex": "Mind",
     "results": "{{count}} találat",
-    "clear": "Törlés",
+    "clear": "Szűrők törlése",
     "missingLabel": "Hiányzó adat",
     "missing": {
       "birthDate": "születési dátum",
@@ -555,12 +457,17 @@
     "sortBirthDesc": "Születés (új→régi)",
     "filters": "Szűrők",
     "notVerified": "Nem ellenőrzött",
-    "christeningYear": "Keresztelési év — nincs rögzített születési dátum"
+    "christeningYear": "Keresztelési év — nincs rögzített születési dátum",
+    "new": "Új személy",
+    "none": "Még nincs személy a családfában",
+    "bornFrom": "Legkorábbi születési év",
+    "bornTo": "Legkésőbbi születési év",
+    "anyYear": "Bármely év",
+    "clearOne": "Szűrő törlése: {{filter}}",
+    "foundOf": "{{found}} találat {{count, number}} személyből"
   },
   "families": {
-    "subtitle": "Házasságok és élettársi kapcsolatok, a gyermekeikkel",
-    "search": "Házastárs, gyermek vagy hely keresése…",
-    "results": "{{count}} család",
+    "search": "Név vagy hely",
     "view": {
       "cards": "Kártyák",
       "table": "Táblázat",
@@ -618,8 +525,9 @@
       "openEnd": "Ismeretlen vég",
       "childBirth": "Gyermek születése",
       "death": "Házastárs halála",
-      "empty": "Egyik családnak sincs még házasságkötési dátuma vagy datált gyermeke, így nincs mit az idővonalra tenni.",
-      "hidden": "{{count}} család semmilyen dátummal nem rendelkezik, ezért nem látszik az idővonalon."
+      "empty": "Még nincs mit az idővonalra tenni",
+      "hidden": "{{count, number}} család évszám nélkül",
+      "emptyHint": "Egyik családnak sincs házasságkötési dátuma vagy datált gyermeke."
     },
     "stats": {
       "withChildren": "Gyermekes családok",
@@ -630,15 +538,12 @@
       "relatedSub": "közös ős {{count}} generáción belül",
       "decades": "Házasságkötések évtizedenként",
       "months": "Esküvők hónapok szerint",
-      "monthsHint": "Nagyböjtben és adventben hagyományosan alig volt esküvő; ősz végén és farsangkor annál több.",
-      "noMonths": "Még nincs hónapot is tartalmazó házasságkötési dátum.",
+      "monthsHint": "Böjtben és adventben hagyományosan alig volt esküvő, farsangkor annál több.",
       "childrenDist": "Gyermekszám családonként",
       "ageGap": "Korkülönbség a házastársak között",
       "ageGapDesc": "Hány évvel volt idősebb a férj",
       "gapWifeOlder": "A feleség idősebb",
       "kinds": "Kapcsolattípusok",
-      "divorces": "Válások és különválások",
-      "remarried": "{{count}} személy többször házasodott",
       "records": "Rekordok",
       "recLargest": "Legnagyobb család",
       "recLongest": "Leghosszabb házasság",
@@ -647,7 +552,8 @@
       "recAgeGap": "Legnagyobb korkülönbség",
       "relatedList": "Vérrokon házaspárok",
       "relatedDesc": "Közös ős {{count}} generáción belül (csak vér szerinti szülők alapján)",
-      "relatedNone": "Itt egyetlen házaspárnak sincs ismert közös őse {{count}} generáción belül."
+      "relatedNone": "Itt egyetlen házaspárnak sincs ismert közös őse {{count}} generáción belül.",
+      "avgChildrenSub": "ahol van gyermek"
     },
     "detail": {
       "wedding": "Házasságkötés",
@@ -668,34 +574,14 @@
       "openKinship": "Kapcsolat megmutatása",
       "events": "Családi események",
       "showOnTree": "Megnyitás a családfán"
-    }
-  },
-  "famous": {
-    "title": "Híres rokonok",
-    "subtitle": "Lehetséges híres személyek a fádban",
-    "empty": "Nem találtunk híres egyezést a fádban.",
-    "disclaimer": "Ezek név + születési év alapján talált LEHETSÉGES egyezések — a rokoni úttal ellenőrizd, tényleg ők-e azok.",
-    "wiki": "Wikipédia",
-    "howRelated": "Hogyan rokon",
-    "confirm": "Stimmel",
-    "reject": "Nem ő az",
-    "confirmed": "Megerősítve",
-    "rejected": "Manuálisan elutasítva",
-    "addName": "Név",
-    "addYear": "Szül. év",
-    "customEmpty": "Még nincs saját híres személy hozzáadva.",
-    "tabMatches": "Találatok",
-    "tabDatabase": "Adatbázis",
-    "dbSearch": "Híres személy keresése a listában…",
-    "dbCount": "{{shown}} / {{total}} megjelenítve",
-    "dbCustomCount": "{{count}} saját",
-    "dbCustomTag": "Saját",
-    "dbEmpty": "Nincs ilyen híres személy az adatbázisban."
+    },
+    "foundOf": "{{found}} találat {{count, number}} családból",
+    "marriedFrom": "Legkorábbi házasságkötési év",
+    "marriedTo": "Legkésőbbi házasságkötési év"
   },
   "collapse": {
-    "title": "Ősvesztés",
     "subtitle": "Többszörösen szereplő ősök — ahol rokon ágak házasodtak",
-    "pickPerson": "Kiinduló személy keresése…",
+    "pickPerson": "Kinek az ősei?",
     "hint": "Válassz egy személyt — végigjárjuk az ősfáját az összes útvonalon, és kilistázzuk azokat az ősöket, akik többször szerepelnek benne.",
     "generations": "Generációk",
     "positions": "Ős-pozíciók",
@@ -703,43 +589,27 @@
     "implex": "Implex (ősvesztés)",
     "truncated": "A fa nagyon mély vagy erősen összefonódott — a bejárást biztonsági korlát zárta le, a lista ettől még használható.",
     "noAncestors": "Ennek a személynek nincsenek rögzített szülei.",
-    "none": "Nincs ősvesztés — minden ős csak egyszer szerepel a fában. 🎉",
+    "none": "Nincs ősvesztés",
     "found_one": "{{count}} ismétlődő ős",
     "found_other": "{{count}} ismétlődő ős",
-    "paths": "Útvonalak ({{n}})",
-    "genShort": "{{n}}. gen.",
-    "sosaHint": "Ahnentafel (Sosa) pozíció",
     "legendFather": "Apa-vonal",
     "legendMother": "Anya-vonal",
     "pdfPaths": "Útvonalak",
     "pdfDone": "PDF elmentve: {{path}}",
-    "person": "Személy"
+    "person": "Személy",
+    "noneNote": "Minden ismert őse csak egy helyen szerepel a családfájában.",
+    "times": "Hányszor",
+    "generation": "Nemzedék",
+    "sosa": "Kekulé-számok"
   },
   "kinship": {
-    "title": "Rokonságkereső",
     "subtitle": "Hogyan kapcsolódik két személy egymáshoz",
     "from": "Kiindulópont",
     "to": "Cél",
-    "find": "Útvonal keresése",
-    "pickPlaceholder": "Személy keresése…",
-    "intro": "Válassz ki két személyt, és megmutatom a köztük lévő rokoni vonalat — pulzáló fénycsíkkal a kapcsolaton.",
-    "none": "Nincs ismert rokoni kapcsolat a két személy között.",
-    "same": "Ugyanaz a személy.",
-    "steps": "{{count}} lépés a vonalon",
-    "typeToSearch": "Kezdj el gépelni a kereséshez…",
-    "noMatches": "Nincs találat",
-    "more": "…és még {{count}} (pontosíts a keresésen)",
-    "otherChildren": "Több gyermek ({{count}})",
+    "intro": "Itt jelenik meg, milyen rokonok, és kiken át vezet a vonal egyiktől a másikig.",
+    "none": "Nincs ismert rokoni kapcsolat köztük",
+    "same": "Kétszer ugyanaz a személy",
     "family": "Családtagok ({{count}})",
-    "branchMore": "+{{count}} további",
-    "branchLess": "kevesebb",
-    "parents": "Szülők",
-    "children": "Gyerekek",
-    "rel": {
-      "parent": "szülője",
-      "child": "gyermeke",
-      "spouse": "házastársa"
-    },
     "term": {
       "self": "Te",
       "husband": "férjed",
@@ -793,21 +663,78 @@
       "grandNiece": "másod-unokahúgod",
       "grandNibling": "távoli unokaöcséd/húgod",
       "cousin": "unokatestvéred",
+      "cousinDegree": "unokatestvéred ({{degree}}. fok)",
       "cousinComplex": "unokatestvéred ({{degree}}. fok, {{removed}}× eltolva)"
     },
     "byMarriage": "házasság révén",
-    "bloodTitle": "Vérségi kapcsolatok ({{count}})",
-    "bloodShortest": "Legrövidebb út",
-    "bloodChipHint": "Kattints, és a vászon ezt a vérségi utat rajzolja ki — fel a közös ősig, le a másik személyig.",
+    "bloodTitle": "Közös ősök ({{count}})",
+    "bloodShortest": "Legrövidebb vonal",
+    "bloodChipHint": "Közös ős: a vonal rajta át. A nyilak azt mutatják, hány nemzedékkel korábbi, mint a két személy.",
     "bloodTruncated": "A fa egy része a biztonsági korlát miatt kimaradt — a lista nem feltétlenül teljes.",
-    "pdfDone": "PDF elmentve: {{path}}"
+    "pdfDone": "PDF elmentve: {{path}}",
+    "is": {
+      "self": "saját maga",
+      "husband": "férje",
+      "wife": "felesége",
+      "spouse": "házastársa",
+      "byMarriage": "rokona házasság révén",
+      "inLawWrap": "{{rel}} (házasság révén)",
+      "spouseFather": "házastársának édesapja",
+      "spouseMother": "házastársának édesanyja",
+      "spouseParent": "házastársának szülője",
+      "spouseGrandfather": "házastársának nagyapja",
+      "spouseGrandmother": "házastársának nagyanyja",
+      "spouseGrandparent": "házastársának nagyszülője",
+      "spouseGreatGrandfather": "házastársának dédapja",
+      "spouseGreatGrandmother": "házastársának dédanyja",
+      "spouseGreatGrandparent": "házastársának dédszülője",
+      "spouseAncestor": "házastársának {{gen}} nemzedékkel korábbi felmenője",
+      "spouseSon": "házastársának fia",
+      "spouseDaughter": "házastársának lánya",
+      "spouseChild": "házastársának gyermeke",
+      "spouseDescendant": "házastársának {{gen}} nemzedékkel későbbi leszármazottja",
+      "father": "édesapja",
+      "mother": "édesanyja",
+      "parent": "szülője",
+      "grandfather": "nagyapja",
+      "grandmother": "nagyanyja",
+      "grandparent": "nagyszülője",
+      "greatGrandfather": "dédapja",
+      "greatGrandmother": "dédanyja",
+      "greatGrandparent": "dédszülője",
+      "ancestorDeep": "{{gen}} nemzedékkel korábbi felmenője",
+      "son": "fia",
+      "daughter": "lánya",
+      "child": "gyermeke",
+      "grandchild": "unokája",
+      "greatGrandchild": "dédunokája",
+      "descendantDeep": "{{gen}} nemzedékkel későbbi leszármazottja",
+      "brother": "fivére",
+      "sister": "nőtestvére",
+      "sibling": "testvére",
+      "uncle": "nagybátyja",
+      "aunt": "nagynénje",
+      "pibling": "nagybátyja vagy nagynénje",
+      "greatUncle": "egy felmenőjének fivére",
+      "greatAunt": "egy felmenőjének nőtestvére",
+      "greatPibling": "egy felmenőjének testvére",
+      "nephew": "unokaöccse",
+      "niece": "unokahúga",
+      "nibling": "unokaöccse vagy unokahúga",
+      "grandNephew": "testvérének leszármazottja",
+      "grandNiece": "testvérének leszármazottja",
+      "grandNibling": "testvérének leszármazottja",
+      "cousin": "unokatestvére",
+      "cousinDegree": "{{degree}}. fokú unokatestvére",
+      "cousinComplex": "{{degree}}. fokú unokatestvére, {{removed}} nemzedék eltéréssel"
+    },
+    "steps_one": "{{count}} lépés",
+    "steps_other": "{{count}} lépés",
+    "introTitle": "Válassz két személyt",
+    "noneNote": "A fa jelenlegi adatai szerint semmilyen vonal nem köti össze őket, házasságon át sem."
   },
   "issues": {
-    "title": "Adathibák",
-    "subtitle": "Ellentmondások, duplikátumok és egységesítés",
-    "duplicatesHint": "Valószínűleg ugyanaz a személy kétszer.",
     "rescan": "Újraellenőrzés",
-    "scanDuplicates": "Duplikátumok keresése",
     "duplicatesNone": "Nincs talált duplikátum.",
     "merge": "Összevonás",
     "notDuplicate": "Nem duplikátum",
@@ -820,10 +747,6 @@
     "mergeConfirm": "Összevonás",
     "mergePhoto": "Profilkép",
     "mergeWarnParents": "Eltérő szülők — összevonás után akár két szülőpár is maradhat.",
-    "inspect": "Alaposabb megtekintés (rokonok)",
-    "relParents": "Szülők",
-    "relSpouses": "Házastárs",
-    "relChildren": "Gyermekek",
     "reason": {
       "name": "név",
       "birthYear": "születési év",
@@ -836,10 +759,7 @@
     },
     "clean": "Nincs észlelt adathiba. Minden rendben!",
     "dismiss": "Fals riasztás",
-    "dismissHint": "Elrejtés véglegesen — ez nem valódi hiba",
-    "dismissTitle": "Anomália elrejtése",
-    "dismissConfirm": "Elrejtés véglegesen",
-    "dismissBody": "Biztosan elrejted ezt az anomáliát? Fals riasztásként véglegesen eltűnik, és nem jelenik meg többé az ellenőrzésnél.",
+    "dismissHint": "Nem valódi hiba: elrejtés",
     "rules": {
       "age120": "120 évnél tovább élt",
       "marriageAfterDeath": "Házasság az elhalálozás után",
@@ -886,16 +806,14 @@
       "deathDateOptional": "Elhalálozás dátuma (opcionális)",
       "markDeceasedBody": "Biztosan elhunyttá jelölöd: {{name}}? Megadhatsz egy elhalálozási dátumot is, vagy hagyd üresen.",
       "swapParents": "Szülők cseréje",
-      "moveParentSlot": "Áthelyezés a helyes szerepbe",
-      "swapDone": "Szülők felcserélve.",
-      "moveDone": "Áthelyezve a helyes szerepbe."
+      "moveParentSlot": "Áthelyezés a helyes szerepbe"
     },
     "hiddenEmpty": "Nincs elrejtett jelzés. Amit a „Fals riasztás” vagy az elrejtés gombbal eltüntetsz, itt találod meg és állíthatod vissza.",
     "hiddenAnomalies": "Elrejtett adathibák",
     "hiddenMerges": "Nem duplikátumok",
     "restore": "Visszaállítás",
     "restored": "Visszaállítva — a következő ellenőrzésben újra megjelenik.",
-    "groupHidden": "Javaslat elrejtve — az Elrejtettek fülön visszaállítható.",
+    "groupHidden": "Elrejtve. Az Elrejtettek fülön bármikor visszaállítható.",
     "nav": {
       "duplicates": "Duplikátumok",
       "hidden": "Elrejtettek",
@@ -933,15 +851,10 @@
     "overview": {
       "allClean": "Minden rendben — nincs teendő.",
       "found": "{{count}} dolog vár átnézésre",
-      "intro": "Válassz egy területet, vagy indítsd az egységesítő varázslót — semmi nem változik, amíg jóvá nem hagyod, és minden visszavonható.",
       "anomaliesBody": "Logikai és biológiai ellentmondások: lehetetlen dátumok, életkorok, szerepek.",
       "duplicatesBody": "Valószínűleg kétszer rögzített személyek — egymás mellett összevethetők és összevonhatók.",
-      "cleanupTitle": "Egységesítés — ugyanaz, többféleképpen írva",
       "cleanupBody": "Vallás (r.k. = Római katolikus), foglalkozás, nevek és helyek eltérő írásmódjai és nyelvei. A varázsló lépésenként végigvezet: megmutatja, mi változik és kiket érint, és csak a jóváhagyásod után ír át bármit.",
-      "startWizard": "Varázsló indítása",
-      "open": "Megnyitás",
-      "suggestions": "{{count}} javaslat",
-      "historyBody": "{{count}} egyesítés az Előzményekben — bármikor visszavonható"
+      "suggestions": "{{count}} javaslat"
     },
     "cleanup": {
       "modeSuggest": "Javaslatok",
@@ -996,10 +909,8 @@
       "noneBody": "Ennél a mezőnél nem találtam eltérő írásmódokat. Az „Összes érték” nézetben bármit kézzel is egyesíthetsz vagy átnevezhetsz.",
       "searchValues": "Keresés az értékek között…",
       "sortCount": "Gyakoriság",
-      "sortAlpha": "ABC",
       "valuesCount": "{{count}} különböző érték",
       "noValues": "Ebben a mezőben még nincs kitöltött érték.",
-      "tooMany": "Az első {{shown}} látszik a {{total}} közül — szűkíts kereséssel.",
       "selected": "{{count}} kijelölve",
       "clearSelection": "Kijelölés törlése",
       "mergeSelected": "Kijelöltek egyesítése…",
@@ -1014,13 +925,14 @@
     "history": {
       "hint": "A varázslóval végzett egyesítések. Mindegyik egyenként visszavonható; amit azóta kézzel módosítottál, azt a visszavonás nem írja felül.",
       "openAudit": "Napló megnyitása",
-      "empty": "Még nem egyesítettél értékeket. Amit a varázslóval egyesítesz, itt látod és vissza is vonhatod.",
+      "empty": "Amit a varázslóval egyesítesz, itt látod, és vissza is vonhatod.",
       "undo": "Visszavonás",
       "undone": "Visszavonva",
       "undoTitle": "Egyesítés visszavonása",
       "undoBody": "A mezők visszakapják a korábbi írásmódjukat. Amit azóta kézzel módosítottál, az érintetlen marad.",
       "undoDone": "{{count}} mező visszaállítva",
-      "undoSkipped": "{{count}} mező azóta módosult — azokhoz nem nyúltam."
+      "undoSkipped": "{{count}} mező azóta módosult — azokhoz nem nyúltam.",
+      "none": "Még nincs egyesítés"
     },
     "field": {
       "surname": "vezetéknév",
@@ -1037,20 +949,17 @@
     }
   },
   "query": {
-    "title": "Lekérdezés-építő",
-    "subtitle": "Összetett keresés szabályokkal",
-    "and": "ÉS",
-    "or": "VAGY",
-    "where": "ahol",
-    "combinatorHint": "Az összes szabály kombinálása",
-    "addRule": "Szabály",
-    "run": "Futtatás",
-    "save": "Mentés",
+    "subtitle": "Személyek keresése saját feltételekkel",
+    "and": "minden feltétel",
+    "or": "legalább egy feltétel",
+    "combinatorHint": "Olyan személyek, akikre teljesül",
+    "addRule": "Új feltétel",
+    "save": "Lekérdezés mentése",
     "savePlaceholder": "Lekérdezés neve…",
     "savedToast": "„{{name}}” elmentve",
-    "valuePlaceholder": "érték…",
+    "valuePlaceholder": "érték",
     "results": "{{count}} találat",
-    "noResults": "Nincs találat",
+    "noResults": "Nincs ilyen személy a fában",
     "fields": {
       "surname": "Vezetéknév",
       "givenName": "Keresztnév",
@@ -1065,18 +974,30 @@
     "ops": {
       "contains": "tartalmazza",
       "notContains": "nem tartalmazza",
-      "equals": "egyenlő",
-      "notEquals": "nem egyenlő",
-      "startsWith": "kezdődik",
-      "lt": "kisebb mint",
-      "gt": "nagyobb mint",
-      "isEmpty": "üres",
-      "notEmpty": "nem üres"
-    }
+      "equals": "pontosan ez",
+      "notEquals": "nem ez",
+      "startsWith": "így kezdődik",
+      "lt": "korábbi, mint",
+      "gt": "későbbi, mint",
+      "isEmpty": "hiányzik",
+      "notEmpty": "meg van adva"
+    },
+    "removeRule": "Feltétel törlése",
+    "field": "Adat",
+    "condition": "Feltétel",
+    "year": "évszám",
+    "remove": "Mentett lekérdezés törlése",
+    "emptyTitle": "Kit keresel?",
+    "emptyNote": "Írj be egy értéket a feltételhez, és itt megjelennek az illő személyek. Vagy kezdd egy példával:",
+    "examples": {
+      "old": "1850 előtt születtek",
+      "noBirthPlace": "Hiányzik a születési helyük",
+      "noDeathYear": "Hiányzik a haláluk éve"
+    },
+    "clear": "Feltételek törlése"
   },
   "settings": {
     "subtitle": "Testreszabás, adatkezelés és mentés",
-    "appearance": "Megjelenés",
     "fontSize": "Betűméret",
     "fontSizeDesc": "A felület szövegméretének állítása",
     "small": "Kicsi",
@@ -1088,9 +1009,6 @@
     "reduceEffectsDesc": "Üveg-elmosás kikapcsolása tömör felületekre — sokkal kevesebb CPU gyenge / GPU-gyorsítás nélküli gépeken",
     "dateFormat": "Dátumformátum",
     "dateFormatDesc": "Az alapértelmezett dátum-megjelenítés",
-    "data": "Adatok",
-    "famous": "Híres emberek",
-    "famousDesc": "Saját híres személyek hozzáadása a felismeréshez (név + születési év alapján).",
     "backup": "Biztonsági mentés",
     "backupDesc": "Az adatbázis és a média mentése .zip fájlba",
     "backupBtn": "Mentés",
@@ -1135,18 +1053,15 @@
       "regenerated": "Új token generálva — a régi érvénytelen.",
       "error": "A beállítás mentése nem sikerült."
     },
-    "manualDesc": "A teljes TreeMonk-kézikönyv PDF-ben, a gép alapértelmezett megjelenítőjében nyílik meg.",
+    "manualDesc": "A teljes leírás képekkel, külön ablakban.",
     "siteExport": "Webhely exportálása",
     "siteExportDesc": "Böngészhető, kereshető HTML-oldal a teljes fáról — egyetlen fájl, bárkivel megosztható. A bizalmas személyek adatai kimaradnak.",
-    "siteExportBtn": "HTML-webhely",
     "siteExportDone": "Webhely exportálva: {{path}}",
     "csvImport": "CSV-import",
     "csvImportDesc": "Tömeges személyfelvitel táblázatból (Excel/CSV). Az oszlopokat a fejléc alapján ismeri fel: vezetéknév, keresztnév, nem, születési/halálozási dátum és hely, foglalkozás…",
-    "csvImportBtn": "CSV-fájl",
     "csvImported": "{{count}} személy importálva.",
     "indexExport": "Név- és helymutató",
     "indexExportDesc": "Nyomtatható betűrendes névmutató és helymutató (ki született/házasodott/halt meg hol) egyetlen HTML-fájlban.",
-    "indexExportBtn": "Mutatók (HTML)",
     "sectionImportExport": "Import / Export",
     "sectionApi": "Helyi API",
     "sectionHelp": "Súgó és visszajelzés",
@@ -1155,11 +1070,9 @@
   },
   "common": {
     "clearSearch": "Keresés törlése",
-    "done": "Kész",
     "copy": "Másolás",
     "dragToReorder": "Húzd a sorrend átrendezéséhez",
     "back": "Vissza",
-    "next": "Tovább",
     "save": "Mentés",
     "cancel": "Mégse",
     "delete": "Törlés",
@@ -1168,7 +1081,6 @@
     "close": "Bezárás",
     "search": "Keresés",
     "loading": "Betöltés…",
-    "confirm": "Megerősítés",
     "undo": "Visszavonás",
     "yes": "Igen",
     "no": "Nem",
@@ -1177,7 +1089,14 @@
     "create": "Létrehozás",
     "rename": "Átnevezés",
     "unsavedChanges": "Nem mentett módosítás",
-    "saved": "Mentve"
+    "saved": "Mentve",
+    "open": "Megnyitás",
+    "deleted": "„{{name}}” törölve",
+    "unlinked": "{{name}} leválasztva",
+    "more": "További műveletek",
+    "retry": "Újra",
+    "show": "Megnézem",
+    "notNow": "Most nem"
   },
   "workspace": {
     "label": "Családfa",
@@ -1203,13 +1122,11 @@
     "itemMarriages": "{{count}} házassági kapcsolat",
     "itemChild": "Gyermek-kapcsolat a szülőkkel",
     "itemDocs": "{{count}} dokumentum-hivatkozás",
-    "itemBoard": "Eltávolítás a nyomozótábláról (ha ott szerepel)",
+    "itemBoard": "A kártyája a nyomozótáblán",
     "personDeleted": "{{name}} törölve",
     "undoHint": "A törlés a megjelenő értesítésben visszavonható."
   },
   "board": {
-    "title": "Nyomozótábla",
-    "subtitle": "Szabad munkafelület a kapcsolatok feltárásához",
     "wizard": {
       "v2": {
         "event": {
@@ -1320,15 +1237,9 @@
         },
         "ui": {
           "intro": "A meglévő adatokból állíts össze átnézhető kutatási tervet.",
-          "setup": "Személy és cél",
-          "review": "Terv áttekintése",
           "person": "Kiindulószemély",
           "goal": "Mit szeretnél tisztázni?",
           "searchPlaceholder": "Név, névváltozat vagy születési hely…",
-          "noMatches": "Nincs találat. Próbálj más nevet vagy települést.",
-          "results": "{{shown}} / {{total}} személy",
-          "selectedPerson": "Kiválasztva",
-          "recommended": "Javasolt kiindulás",
           "selfHelp": "Születés, házasság vagy halálozás adatainak pótlása, ellenőrzése.",
           "fatherHelp": "Az apa azonosítása vagy a rögzített kapcsolat ellenőrzése.",
           "motherHelp": "Az anya azonosítása vagy a rögzített kapcsolat ellenőrzése.",
@@ -1359,10 +1270,7 @@
           "expandGroup": "{{category}} részletei",
           "restoreSelection": "Javasolt kijelölés",
           "create": "Nyomozás hozzáadása a táblához",
-          "saving": "Nyomozás mentése…",
           "saveError": "A nyomozás mentése nem sikerült. A terv megmaradt; próbáld újra.",
-          "destination": "Cél: {{name}}",
-          "caseSummary": "A kérdés és a kiindulószemély mellé {{count}} kiválasztott kártya kerül egy közös csoportba.",
           "emptySelection": "A kérdés és a kiindulószemély így is rákerül a táblára.",
           "sourceScope": "A kiválasztott személyhez csatolt források és kutatási naplók alapján."
         },
@@ -1374,13 +1282,6 @@
       },
       "button": "Nyomozó varázsló",
       "title": "Nyomozó varázsló",
-      "step": "{{n}}/{{total}}. lépés",
-      "stepName": {
-        "1": "Cél kiválasztása",
-        "2": "Személy kiválasztása"
-      },
-      "q1": "Mi után nyomozol?",
-      "q2": "Milyen rekord segíthet?",
       "rel": {
         "father": "Apa",
         "mother": "Anya",
@@ -1392,13 +1293,6 @@
         "marriage": "Házasság",
         "death": "Elhunyt / temetés"
       },
-      "pickFor": {
-        "father": "Kinek az apját keresed?",
-        "mother": "Kinek az anyját keresed?",
-        "child": "Kinek a gyermekét keresed?",
-        "spouse": "Kinek a házastársát keresed?"
-      },
-      "noPeople": "Nincs még személy az adatbázisban.",
       "created": "A nyomozótábla összeállt.",
       "zoneTitle": "Nyomozás: {{name}} — {{relation}}",
       "mystery": {
@@ -1407,18 +1301,9 @@
         "child": "Ki volt {{name}} (egyik) gyermeke?",
         "spouse": "Ki volt {{name}} házastársa?"
       },
-      "mysteryDesc": {
-        "father": "{{name}} édesapja egyelőre ismeretlen — kösd a bizonyítékokhoz!",
-        "mother": "{{name}} édesanyja egyelőre ismeretlen — kösd a bizonyítékokhoz!",
-        "child": "{{name}} egy hiányzó gyermekét keressük — gyűjtsd a nyomokat!",
-        "spouse": "{{name}} házastársa egyelőre ismeretlen — gyűjtsd a nyomokat!"
-      },
       "role": {
-        "knownParent": "Ismert szülő",
-        "sibling": "Testvér",
         "spouse": "Házastárs",
         "knownChild": "Ismert gyermek",
-        "sharedChild": "Közös gyermek",
         "document": "Dokumentum",
         "priorResearch": "Korábbi kutatás"
       },
@@ -1427,25 +1312,12 @@
         "born": "Született: {{date}} · {{place}}",
         "died": "Elhunyt: {{date}} · {{place}}",
         "marriage": "Házasság {{spouse}}: {{date}} · {{place}}"
-      },
-      "guide": {
-        "father": "Az apa megtalálásához nézd meg {{name}} keresztelési bejegyzését ({{place}}, {{year}} körül) — ott általában szerepel az apa neve és foglalkozása. Vesd össze a testvérek anyakönyvi bejegyzéseivel is.",
-        "mother": "Az anya megtalálásához keresd {{name}} keresztelési bejegyzését ({{place}}, {{year}} körül); az anya neve (gyakran a leánykori neve) ott szerepel. A keresztszülők is támpontot adhatnak.",
-        "child": "{{name}} gyermekeihez nézd át a keresztelési anyakönyveket {{place}} környékén a házasság utáni évekből, valamint a népszámlálási / családi íveket.",
-        "spouse": "A házastárs megtalálásához keresd a házassági anyakönyvet ({{place}}, {{year}} körül) és a gyermekek keresztelőit — a másik szülő neve ott szerepel.",
-        "findMarriage": "Nincs rögzített házasság {{spouse}} és {{name}} között — érdemes először a házassági anyakönyvet megkeresni ({{place}}, {{year}} körül); az gyakran megadja a szülők nevét és a korábbi lakóhelyet is."
-      },
-      "records": {
-        "birth": "Anyakönyvek: keresztelési / születési bejegyzés {{place}} ({{year}} körül). Nézd a plébániai és a polgári anyakönyvet is.",
-        "marriage": "Házassági anyakönyv ({{place}}, {{year}} körül): a tanúk és a szülők neve gyakran fel van tüntetve. Keresd az első gyermek születése előtti években.",
-        "death": "Halotti anyakönyv és temetői nyilvántartás {{place}} ({{year}} körül). A bejegyzés gyakran megadja az életkort és a szülőket."
       }
     },
     "modeFlat": "Letisztult",
     "modeCork": "Parafatábla",
     "addNote": "Jegyzet",
     "addPerson": "Személy",
-    "addDocument": "Dokumentum",
     "addEvidence": "Bizonyíték",
     "addMystery": "Rejtély",
     "addZone": "Zóna",
@@ -1453,43 +1325,38 @@
     "noteePlaceholder": "Írj egy jegyzetet…",
     "newPerson": "Új személy",
     "fit": "Igazítás",
-    "clearHint": "Húzd ide az elemeket, és kösd össze őket",
-    "dropHint": "Húzz ide képeket vagy fájlokat, vagy illessz be képernyőképet (Ctrl/Cmd+V)",
-    "deleteSelection": "Kijelölés törlése",
+    "dropHint": "Tegyél rá valamit a felső sávból, húzz ide képeket vagy fájlokat, vagy illessz be egy képernyőképet.",
     "certainty": "Bizonyosság",
     "certVerified": "Igazolt bizonyíték",
     "certSuspicion": "Erős gyanú",
     "certTheory": "Elmélet / pletyka",
     "edgeLabel": "Címke",
     "edgeLabelPlaceholder": "pl. Azonos cím…",
-    "empty": "Üres a tábla — adj hozzá egy elemet a felső sávból",
+    "empty": "Még üres a tábla",
     "unverified": "Azonosítatlan",
     "addMap": "Térkép",
     "mapSearchPlaceholder": "Cím vagy hely…",
     "clearThreads": "Összes szál törlése",
     "clearBoard": "Tábla ürítése",
-    "clearBoardConfirm": "Törölsz minden kártyát és szálat erről a tábláról? Ez nem vonható vissza."
+    "look": "A tábla kinézete",
+    "openHint": "Dupla kattintással megnyílik",
+    "openPerson": "Adatlap megnyitása",
+    "openFile": "Fájl megnyitása",
+    "openLink": "Megnyitás a böngészőben",
+    "linkTitle": "Cím",
+    "removed": "Törölve a tábláról",
+    "noPlace": "Nincs ilyen hely. Próbáld a település nevével."
   },
   "tree": {
-    "title": "Családfa",
-    "subtitle": "A megerősített családtagok hierarchikus nézete",
-    "empty": "Még nincsenek családtagok. Importálj egy GEDCOM fájlt, vagy egyesíts a nyomozótábláról.",
-    "docsBadge": "{{count}} dokumentum",
     "expandAll": "Mind kinyit",
     "collapseAll": "Mind becsuk",
-    "ancestors": "Ősök",
-    "descendants": "Leszármazottak",
     "viewLandscape": "Pedigré",
     "viewPortrait": "Álló",
     "viewFan": "Legyező",
     "viewDescendants": "Leszármazottak",
-    "viewInsights": "Statisztikák",
-    "viewCustom": "Egyedi",
     "filter": "Szűrő",
     "customPlace": "Település",
-    "customHighlighted": "{{count}} kiemelve",
     "custom": {
-      "filters": "Szűrők",
       "colorBy": "Színezés",
       "century": "{{c}}-as évek",
       "other": "Egyéb",
@@ -1501,33 +1368,11 @@
         "place": "Születési hely"
       }
     },
-    "insights": {
-      "subtitle": "Statisztikák az egész fáról",
-      "yearsUnit": "év",
-      "totalPeople": "Összes személy",
-      "families": "Családok",
-      "deceased": "Elhunytak",
-      "oldestAncestor": "Legrégebbi ős",
-      "longestLived": "Leghosszabb élet",
-      "avgLifespan": "Átlagéletkor",
-      "mostChildren": "Legtöbb gyermek",
-      "largestFamily": "Legnagyobb család",
-      "commonSurname": "Leggyakoribb vezetéknév",
-      "commonBirthPlace": "Leggyakoribb születési hely",
-      "timeSpan": "Időbeli kiterjedés",
-      "youngestParent": "Legfiatalabb szülő",
-      "oldestParent": "Legidősebb szülő"
-    },
-    "viewHierarchy": "Hierarchia",
-    "viewHorizontal": "Vízszintes",
-    "viewVertical": "Lefelé",
     "living": "Élő",
     "deceased": "Elhunyt",
-    "home": "Vissza",
-    "resetToRoot": "Vissza a gyökérhez",
+    "resetToRoot": "Vissza a kezdőszemélyhez",
     "chooseRoot": "Kezdőszemély",
     "generations": "generáció",
-    "fanOptions": "Nézet",
     "fanSweep": "Ív",
     "fanColors": "Színek",
     "fanColor_sex": "Nem",
@@ -1540,14 +1385,12 @@
     "fontCat_serif": "Talpas",
     "fontCat_script": "Kézírás",
     "fontCat_display": "Dísz",
-    "recenter": "Középre helyezés",
     "collapse": "Becsukás",
     "expandAncestors": "Ősök megjelenítése",
     "expandDescendants": "Leszármazottak megjelenítése",
     "expandSiblings": "Testvérek megjelenítése",
     "kinStepSibling": "Mostohatestvér-házasság",
     "kinConsanguineous": "Vérrokon házasság",
-    "rendering": "Renderelés…",
     "addParentFor": "Szülő hozzáadása: {{name}}",
     "addFather": "Apa hozzáadása",
     "addMother": "Anya hozzáadása",
@@ -1576,58 +1419,21 @@
     "labelStrong": "Erős",
     "saturation": "Telítettség",
     "vintage": "Vintage (szépia)",
-    "kinCommonAncestor": "Közös ős"
-  },
-  "map": {
-    "title": "Genealógiai térkép",
-    "subtitle": "Születési, elhalálozási és házassági helyszínek",
-    "empty": "Nincs helyadat. Importálj koordinátákat tartalmazó GEDCOM fájlt.",
-    "viewProfile": "Profil megtekintése",
-    "birth": "Születés",
-    "death": "Elhunyt",
-    "marriage": "Házasság",
-    "eventsHere": "{{count}} esemény",
-    "migration": "Vándorlás",
-    "allPeople": "Mindenki ({{count}})",
-    "layerStreet": "Utcatérkép",
-    "layerVintage": "Régies",
-    "layerDark": "Sötét",
-    "layerHistorical": "Történelmi (OHM)",
-    "filters": "Szűrők",
-    "timeMachine": "Időgép",
-    "allSurnames": "Minden családnév",
-    "nSurnames": "{{count}} családnév",
-    "clearSurnames": "Szűrő törlése",
-    "showingEvents": "{{count}} esemény látható",
-    "bordersAt": "Határok ekkor: {{year}}",
-    "mapYear": "Térkép éve",
-    "searchPerson": "Személy keresése…",
-    "onlyPerson": "Csak {{name}} látható",
-    "clearPerson": "Mindenki megjelenítése",
-    "rangeIgnored": "A kiválasztott személy teljes életútja látható",
-    "base3d": "3D város",
-    "baseFlat": "Sík",
-    "bloodlineOnly": "Csak a vérvonal",
-    "bloodlineOnlyHint": "Csak a kezdőszemély vér szerinti rokonai (a beházasodottak és felmenőik nélkül)",
-    "baseHistorical": "Korabeli",
-    "baseHeatmap": "Hőtérkép",
-    "histTitle": "Történelmi kontextus",
-    "histWorld": "Világesemények",
-    "histNearby": "A környéken",
-    "histLoading": "Események betöltése…",
-    "histSource": "Forrás: Wikidata",
-    "resetView": "Nézet visszaállítása",
-    "families": "Családok",
-    "searchSurname": "Vezetéknevek szűrése…",
-    "geocode": "Helyek geokódolása",
-    "geocoding": "Geokódolás… {{done}}/{{total}}",
-    "offline": "A térkép csempéi nem töltődtek be — ellenőrizd az internetkapcsolatot."
+    "kinCommonAncestor": "Közös ős",
+    "viewWhole": "Teljes fa",
+    "resetLook": "Alapértékek visszaállítása",
+    "spacing": "Távolságok",
+    "lines": "Vonalak",
+    "swatchAuto": "A téma szerint",
+    "swatchAccent": "A kiemelőszín",
+    "centerHere": "Innen nézve",
+    "fewerGenerations": "Kevesebb generáció",
+    "moreGenerations": "Több generáció"
   },
   "person": {
     "treeShort": "Fa",
     "mapShort": "Térkép",
     "kinshipShort": "Rokonság",
-    "printMenu": "Nyomtatás",
     "fsIdEdit": "FamilySearch ID megadása…",
     "identity": "Alapadatok",
     "vitalEvents": "Életesemények",
@@ -1667,13 +1473,8 @@
     "openProfileHint": "Tágas, teljes képernyős adatlap",
     "searchFamilySearch": "Keresés a FamilySearch-ön",
     "openFamilySearch": "Megnyitás a FamilySearch-ön",
-    "fsOpenShort": "Megnyitás FS-en",
-    "fsSearchShort": "Keresés FS-en",
     "fsIdLabel": "FamilySearch ID",
-    "syncFs": "Szinkron FamilySearchből",
-    "fsDeepImport": "Mélységi import innen",
     "howRelated": "Hogyan rokon vele: {{name}}?",
-    "howRelatedGeneric": "Rokonság keresése",
     "anomaliesTitle": "{{count}} lehetséges adathiba ennél a személynél",
     "overview": "Áttekintés",
     "family": "Család",
@@ -1685,14 +1486,8 @@
     "srcDoc": "Dokumentum",
     "srcImportFile": "Fájl importálása",
     "srcSearchPlaceholder": "Keresés a források között…",
-    "srcDocSearchPlaceholder": "Keresés a dokumentumok között…",
     "srcNoneYet": "Még nincs forrás a fában.",
-    "srcNoDocs": "Még nincs dokumentum.",
     "srcNoMatch": "Nincs találat.",
-    "openOnFs": "Megnyitás a FamilySearch-en",
-    "reason": "Indok",
-    "addReason": "Indok hozzáadása",
-    "reasonHint": "Megjegyzés / forrás…",
     "spouses": "Házastársak",
     "children": "Gyermekek",
     "parents": "Szülők",
@@ -1700,9 +1495,8 @@
     "halfSiblings": "Féltestvérek",
     "addChild": "Gyermek",
     "addSpouse": "Házastárs",
-    "noSources": "Nincsenek rögzített források",
     "noFamily": "Nincs rögzített család",
-    "citations": "forráshivatkozás",
+    "citations": "Forráshivatkozások",
     "sortBy": "Rendezés",
     "sortYearAsc": "Év ↑",
     "sortYearDesc": "Év ↓",
@@ -1713,7 +1507,7 @@
     "male": "Férfi",
     "female": "Nő",
     "birth": "Születés",
-    "death": "Elhunyt",
+    "death": "Halálozás",
     "date": "Dátum",
     "place": "Hely",
     "deceased": "Elhunyt (dátum nélkül is)",
@@ -1723,14 +1517,9 @@
     "religion": "Vallás",
     "occupation": "Foglalkozás",
     "notes": "Jegyzetek",
-    "gallery": "Galéria",
-    "details": "Adatok",
-    "noDocuments": "Nincs csatolt dokumentum",
-    "addDocument": "Dokumentum hozzáadása",
     "addLink": "Link",
     "addFile": "Fájl",
     "sourcesDrop": "Húzz ide fájlokat/képeket, vagy a Fájl / Link gombbal csatolj forrást",
-    "deleteConfirm": "Biztosan törlöd ezt a személyt?",
     "research": "Kutatás",
     "aliases": "Más néven",
     "dateHint": "ÉÉÉÉ-HH-NN",
@@ -1738,12 +1527,8 @@
     "dateHintUs": "HH/NN/ÉÉÉÉ",
     "addChildTitle": "Gyermek hozzáadása",
     "addSpouseTitle": "Házastárs / élettárs hozzáadása",
-    "addAlias": "Álnév hozzáadása",
-    "from": "Ettől",
-    "to": "Eddig",
     "addOccupation": "Foglalkozás hozzáadása",
     "marriage": "Házasság",
-    "addMarriage": "Házasság hozzáadása",
     "marriageOrderLabel": "Hányadik házasság",
     "marriageOrdinal_ordinal_other": "{{count}}. házasság",
     "copyFsId": "FamilySearch-azonosító másolása",
@@ -1751,15 +1536,9 @@
     "editOccupation": "Foglalkozás szerkesztése",
     "fsIdPlaceholder": "pl. LZ1B-2CD",
     "fsIdInvalid": "Nem érvényes FamilySearch-azonosító formátum (pl. LZ1B-2CD).",
-    "fromOpt": "Ettől (opcionális)",
-    "toOpt": "Eddig (opcionális)",
     "name": "Név",
     "illegitimate": "Törvénytelen gyermek",
     "unlinkSpouse": "Házastárs leválasztása",
-    "unlinkSpouseTitle": "{{name}} leválasztása erről a házasságról?",
-    "unlinkSpouseBody": "Csak a házassági kapcsolat szűnik meg — a személy NEM törlődik, utána másik házassághoz csatolható.",
-    "unlinkSpouseChildren": "A(z) {{count}} gyermek ennél a személynél marad (egyszülős családként).",
-    "spouseUnlinked": "{{name}} leválasztva a házasságról.",
     "verifiedOn": "Ellenőrizve",
     "markVerified": "Ellenőrzöttnek jelöl",
     "callName": "Hívónév",
@@ -1777,20 +1556,15 @@
     "givenChipEditDrag": "Kattints a szerkesztéshez, húzd az átrendezéshez",
     "addFather": "Apa hozzáadása",
     "addMother": "Anya hozzáadása",
-    "addParentPair": "Szülőpár hozzáadása (pl. örökbefogadó)",
-    "swapRoles": "Szerepek felcserélése (apa ↔ anya)",
-    "roleMismatch": "A rögzített szerep nem egyezik a személy nemével — a ⇄ gombbal felcserélheted.",
+    "addParentPair": "További szülőpár, például örökbefogadó",
+    "swapRoles": "Szerepek felcserélése",
+    "roleMismatch": "A rögzített szerep nem illik az illető neméhez.",
     "rolesSwapped": "Szerepek felcserélve.",
     "unlinkParents": "Leválasztás a szülőpárról",
-    "unlinkParentsTitle": "{{name}} leválasztása erről a szülőpárról?",
-    "unlinkParentsBody": "Csak a gyermek–szülő kapcsolat szűnik meg — egyik személy sem törlődik.",
-    "moreNameFields": "További névmezők (apai név, előtag, utótag)",
-    "moreData": "További adatok",
+    "moreNameFields": "További névmezők",
     "srcYearInferred": "Ez az évszám a kapcsolódó eseményből származik — a forráson magán nincs dátum.",
     "showOnMapHistorical": "Történelmi térképen",
     "showOnMapModern": "Jelenkori térképen",
-    "factParticipants": "Közreműködők",
-    "addParticipant": "Közreműködő",
     "role": "Szerep",
     "roles": {
       "midwife": "bába",
@@ -1803,13 +1577,19 @@
     "copyChristeningToBirth": "Keresztelő dátuma és helye legyen a születés",
     "onBoard": "Nyomozótáblán",
     "addToBoard": "Nyomozótáblára",
-    "addedToBoard": "Felkerült a nyomozótáblára"
+    "addedToBoard": "Felkerült a nyomozótáblára",
+    "occupationHint": "Több is lehet, akár időszakkal.",
+    "editSource": "Forrás szerkesztése",
+    "marriageDetails": "Házasság adatai",
+    "parentsAndSiblings": "Szülők és testvérek",
+    "spousesAndChildren": "Házastársak és gyermekek",
+    "addChildElsewhere": "Gyermek más kapcsolatból",
+    "source": "Forrás"
   },
   "research": {
     "history": "Kutatási előzmények",
     "add": "Kutatás rögzítése",
-    "save": "Mentés",
-    "empty": "Még nincs rögzített kutatás. Jegyezd fel a kereséseket — a zsákutcákat is —, hogy ne ismételd meg őket.",
+    "empty": "Jegyezd fel, hol és mit kerestél már, a zsákutcákat is, hogy semmit ne nézz át kétszer.",
     "title": "Cím",
     "date": "Dátum",
     "repository": "Levéltár / plébánia",
@@ -1817,10 +1597,13 @@
     "searched": "Mit néztél át",
     "result": "Eredmény",
     "detail": "Megjegyzés",
-    "negative": "Negatív",
+    "negative": "Nincs találat",
     "positive": "Találat",
     "inconclusive": "Bizonytalan",
-    "edit": "Kutatás szerkesztése"
+    "edit": "Kutatás szerkesztése",
+    "person": "Kiről szól",
+    "titleHint": "pl. Kovács János keresztelője",
+    "deleted": "Kutatási feljegyzés törölve"
   },
   "events": {
     "title": "Események",
@@ -1850,25 +1633,23 @@
     "fromBirth": "Születésétől",
     "toDeath": "Haláláig",
     "familyTitle": "Családi események",
-    "addTitle": "Új esemény"
+    "addTitle": "Új esemény",
+    "hint": "Lakhely, katonaság, tanulmányok és minden más az életéből."
   },
   "timeline": {
     "title": "Idővonal",
     "age": "{{n}} évesen",
     "marriedTo": "Házasság: {{name}}",
     "childBorn": "Gyermek született: {{name}}",
-    "openHint": "Kattints a teljes idővonalért",
-    "openMore": "+{{count}} további esemény — kattints a teljes idővonalért",
+    "openMore": "Még {{count}} esemény",
     "worldEvents": "Történelmi események",
-    "worldEventsHint": "A személy életében zajló nagyobb világesemények megjelenítése"
+    "worldEventsHint": "A személy életében zajló nagyobb világesemények megjelenítése",
+    "empty": "Ha van legalább egy dátum, itt látszik majd az élete."
   },
   "documents": {
-    "loadingMore": "{{shown}} / {{total}} látható — görgess továbbért",
     "title": "Dokumentumok",
-    "subtitle": "Fényképek, anyakönyvek és iratok",
     "import": "Importálás",
-    "search": "Keresés a dokumentumokban…",
-    "results": "{{count}} dokumentum",
+    "search": "Cím vagy személy",
     "typeAll": "Mind",
     "typeImage": "Képek",
     "typePdf": "PDF",
@@ -1879,12 +1660,10 @@
     "attachAll": "Mind",
     "attached": "Csatolt",
     "unattachedShort": "Csatolatlan",
-    "sort": "Rendezés",
     "sortNewest": "Legújabb elöl",
     "sortOldest": "Legrégebbi elöl",
     "sortDate": "Dokumentum dátuma szerint",
     "sortTitle": "Cím (A–Z)",
-    "clear": "Szűrők törlése",
     "noMatch": "Nincs a szűrőknek megfelelő dokumentum.",
     "prev": "Előző",
     "next": "Következő",
@@ -1896,11 +1675,10 @@
     "tagRemove": "Jelölés törlése",
     "openInBrowser": "Megnyitás böngészőben",
     "kind": "Típus",
-    "viewer": "Megtekintő",
     "zoomIn": "Nagyítás",
     "zoomOut": "Kicsinyítés",
     "reset": "Visszaállítás",
-    "empty": "Nincs dokumentum. Importálj egyet a kezdéshez.",
+    "empty": "Még nincsenek dokumentumok",
     "unattached": "Nincs senkihez csatolva",
     "link": "Link",
     "kinds": {
@@ -1911,14 +1689,16 @@
       "map": "Térkép",
       "newspaper": "Újság",
       "other": "Egyéb"
-    }
+    },
+    "count": "{{count, number}} dokumentum",
+    "foundOf": "{{found}} találat {{count, number}} dokumentumból",
+    "attachedTitle": "Személyhez csatolva",
+    "emptyHint": "Ide kerülnek a fényképek, anyakönyvi bejegyzések és iratok, amiket importálsz vagy egy személyhez csatolsz."
   },
   "gedcom": {
     "importing": "GEDCOM importálása…",
     "importingHint": "Nagy fájloknál ez eltarthat egy ideig — kérlek várj.",
     "importError": "Az importálás sikertelen",
-    "import": "GEDCOM importálás",
-    "export": "GEDCOM exportálás",
     "exportTitle": "GEDCOM exportálása",
     "exportSubtitle": "Válaszd ki, ki és mi kerüljön a fájlba.",
     "exportRoot": "Kezdő személy",
@@ -1929,13 +1709,8 @@
     "scopeBloodDesc": "Csak a kezdő személy vérrokonai.",
     "scopeAncestorsDesc": "A kezdő személy és ősei.",
     "scopeDescendantsDesc": "A kezdő személy és leszármazottai.",
-    "exportIncludeSpousesHint": "A kiválasztottakhoz beházasodott házastársak is.",
-    "exportCount": "{{count}} személy kerül exportálásra",
     "exportNeedRoot": "Válassz kezdő személyt",
     "exportBtn": "Exportálás",
-    "dropHere": "Húzd ide a .ged fájlt",
-    "imported": "{{people}} személy és {{families}} család importálva",
-    "importedDetail": "Kész: {{created}} új · {{updated}} frissítve · {{families}} család",
     "exported": "Exportálva ide: {{path}}",
     "summaryTitle": "GEDCOM-import kész",
     "summaryCreated": "új személy",
@@ -1952,7 +1727,9 @@
     "bundleMedia": "Csomag (.zip) a képekkel és dokumentumokkal",
     "bundleMediaHint": "A .ged és a csatolt fájlok egyetlen zipben — másik gépre költöztetéshez ezt vidd át; az import a zipet közvetlenül megnyitja.",
     "exportedMedia": "Exportálva: {{path}} — {{count}} kép/dokumentum a mellette lévő „media” mappába került. Másik gépre azt is vidd magaddal!",
-    "exportedPackage": "Csomag exportálva: {{path}} ({{count}} kép/dokumentum a zipben)"
+    "exportedPackage": "Csomag exportálva: {{path}} ({{count}} kép/dokumentum a zipben)",
+    "exportCount_one": "{{count, number}} személy kerül exportálásra",
+    "exportCount_other": "{{count, number}} személy kerül exportálásra"
   },
   "gedcomEnc": {
     "title": "Karakterkódolás ellenőrzése",
@@ -1980,8 +1757,6 @@
     "cleanupDone": "{{count}} üres bejegyzés törölve.",
     "cleanupNone": "Nem volt törölhető üres bejegyzés.",
     "title": "FamilySearch",
-    "desc": "Belépés és szinkron a hivatalos FamilySearch API-val.",
-    "openBtn": "Megnyitás",
     "noClientId": "A FamilySearch fejlesztői kulcs (AppKey) még nincs beállítva ebben a buildben.",
     "signInHelp": "A belépés a FamilySearch weboldalán történik, a rendszer böngésződben. A TreeMonk sosem látja a jelszavad.",
     "brand": {
@@ -1990,22 +1765,16 @@
       "galleryLink": "Megtekintés a FamilySearch Solutions Gallery-ben"
     },
     "signInBtn": "Belépés FamilySearch-be",
-    "signedIn": "Sikeres belépés",
     "loginFailed": "A belépés nem sikerült. Próbáld újra.",
     "connected": "Csatlakozva a FamilySearch-hez",
     "signOut": "Kilépés",
     "generations": "Ősök (felfelé)",
-    "generationsHint": "Hány generációt hozzon be a felmenőkből (max 8).",
     "importBtn": "A fám behozása",
-    "importing": "Importálás folyamatban…",
     "phaseAuth": "Belépés…",
-    "importDone": "Kész: {{people}} személy · {{families}} család",
     "importFailed": "Az import nem sikerült.",
     "signInFirst": "Előbb lépj be a FamilySearch-be (Beállítások → FamilySearch).",
     "syncNotFound": "Ez a személy nem található a FamilySearch-ben.",
     "syncedChanged": "Frissítve a FamilySearch-ből.",
-    "syncedNoChange": "Már naprakész — nincs változás.",
-    "syncBtn": "Szinkron a FamilySearch-ből",
     "contributeBtn": "Hozzáadás a FamilySearch-hez",
     "contributeFailed": "A hozzáadás nem sikerült.",
     "contributed": "Hozzáadva a FamilySearch fához (ID: {{fid}})",
@@ -2022,7 +1791,6 @@
     "noChanges": "Nincs eltérés — minden naprakész.",
     "empty": "(üres)",
     "applyPull": "Frissítés",
-    "applyPush": "Feltöltés",
     "pushDone": "{{count}} tény feltöltve a FamilySearch-be.",
     "pushFailed": "A feltöltés nem sikerült.",
     "pushTarget": "a FamilySearch-be",
@@ -2056,7 +1824,6 @@
     "f_burialNote": "Temetési megjegyzés",
     "c_events": "Életesemények",
     "descendGenerations": "Leszármazottak (lefelé)",
-    "generationsHint2": "Felmenő generációk (max szabadon) és leszármazott generációk (gyerekek, unokák…). Mindkettőt körökben tölti le.",
     "updateAvailable": "FamilySearch-frissítés érhető el — kattints a részletekért",
     "pushWarning": "Figyelem: a FamilySearch egy KÖZÖS, együttműködő családfa. Ezek a módosítások élesben megjelennek, más kutatók is látják, és felülírhatják mások munkáját. Te felelsz a feltöltött adatokért. Csak akkor folytasd, ha biztos vagy bennük ({{name}}).",
     "pushCount": "{{count}} módosítás kerül fel a FamilySearch-be:",
@@ -2077,7 +1844,6 @@
     "ch_couple": "Házastárs",
     "ch_parentChild": "Szülő/gyerek",
     "ch_portrait": "Profilkép",
-    "importBackground": "Az importálás a háttérben folytatódik.",
     "chooseTree": "Melyik fát importáljuk?",
     "mainTree": "Közös FamilySearch fa (Family Tree)",
     "useManualInstead": "Inkább Kézi / GEDCOM módban dolgozom",
@@ -2089,16 +1855,11 @@
     "ancExplain": "Felfelé {{n}} nemzedék: szülők, nagyszülők, dédszülők… és a házastársaik.",
     "descExplain": "Lefelé {{n}} nemzedék: gyerekek, unokák, dédunokák… és a házastársaik.",
     "alwaysIncluded": "A kezdőszemély, a házassága(i) és a gyerekei mindig bekerülnek.",
-    "rootPerson": "Gyökérszemély (opcionális)",
-    "rootPersonPlaceholder": "pl. BM87-N5G (üresen = automatikus)",
-    "rootPersonHint": "A teljes fa importálódik — ez csak azt adja meg, kire álljon középre a fa-nézet.",
-    "wholeTreeNote": "A saját fánál a TELJES fa importálódik (minden személy). A mélység csak a közös fánál értelmezett.",
     "maxPersons": "Max. személyek száma",
     "depthWarning": "Ez sok személyt jelenthet! Az import a megadott {{max}} főnél megáll — a közvetlen felmenők és családjuk élveznek elsőbbséget.",
     "priorityNote": "Prioritás: közvetlen felmenők → az ő gyerekeik → leszármazottak.",
     "dataResaleNotice": "A FamilySearchből a szoftveren keresztül kinyert adatok harmadik fél részére történő értékesítése, bérbeadása és továbblicencelése tilos.",
     "signInNow": "Belépés a FamilySearch-be",
-    "signingIn": "Belépés folyamatban…",
     "loginOk": "Beléptél a FamilySearch-be.",
     "signedOutToast": "Kijelentkeztél a FamilySearch-ből.",
     "ascLabel": "Felmenő nemzedékek",
@@ -2110,16 +1871,10 @@
     "sideHelp": "Az ősök testvérei (1), azok gyerekei (2), unokatestvérek (3)… A 2 a legoptimálisabb: ettől lesz teljes érzetű a fa, anélkül hogy elszabadulna. A 3 már minden szinten nagyjából megháromszorozza a behozott embereket.",
     "maxLabel": "Vészfék: legfeljebb ennyi személy",
     "maxHelp": "Az import itt megáll, akkor is, ha a fa nagyobb lenne. Az ingyenes verzióban legfeljebb {{max}} fő.",
-    "estimate": "Becslés: kb. {{people}} személy, nagyjából {{minutes}} perc.",
     "estimateNote": "Ez csak nagyságrendi becslés — a valóságban a fád alakja dönti el.",
-    "warnSide2": "A 2-es oldalágnál már az unokatestvérek is bejönnek. Ez sokszorosára növelheti az importot.",
     "warnSideMax": "Ez a legmagasabb megengedett érték. Nagy fánál könnyen eléri a személykorlátot, és rengeteg olyan embert hoz be, akihez semmi közöd. Csak akkor válaszd, ha tényleg az egész rokonságot akarod.",
     "warnOverCap": "A mostani beállítás túllépi a(z) {{max}} fős korlátot. Az import ott meg fog állni — a közvetlen felmenőid és a családjuk élveznek elsőbbséget, a távolabbi ágak kimaradnak.",
-    "warnLong": "Ez hosszú import lesz, körülbelül {{minutes}} perc. Addig is használhatod a programot, csak ne zárd be.",
-    "warnBackground": "Az import a háttérben fut, a fa menet közben épül. Bármikor leállíthatod — az addig behozott adatok megmaradnak.",
-    "resetDefaults": "Vissza az ajánlott beállításokra",
     "probeBtn": "Kapcsolat tesztje",
-    "probeRunning": "Tesztelés…",
     "probeOk": "A kapcsolat rendben. A teszt {{seconds}} mp alatt, {{attempts}} próbálkozásból ment át — a program helyesen kivárja a FamilySearch korlátozását. Jelenlegi tempó: {{concurrency}} párhuzamos kérés, {{spacing}} ms szünet.",
     "probeFail": "A teszt nem sikerült (HTTP {{status}}). Ellenőrizd a hálózatot, vagy lépj ki és be újra.",
     "recommended": "Ajánlott",
@@ -2140,21 +1895,11 @@
     "r_note": "Jegyzet",
     "r_source": "Forrás",
     "r_media": "Kép (a dokumentumtárban megmarad)",
-    "removedDone": "{{count}} törölt adat itt is eltávolítva."
-  },
-  "demo": {
-    "introTitle": "Üdv a TreeMonk demóban!",
-    "introSubtitle": "Bemutató verzió a böngésződben",
-    "introBody": "Ez egy kipróbálható demó fiktív mintaadatokkal. Nézd meg, milyen a TreeMonk!",
-    "introSample": "Fiktív mintacsalád — nem valós személyek adatai.",
-    "introReadonly": "Csak olvasható — semmit nem lehet módosítani, hozzáadni vagy importálni.",
-    "introExplore": "Nézz körbe szabadon: családfa, térkép, idővonal, áttekintő.",
-    "introCta": "Felfedezem",
-    "bannerLabel": "Demó",
-    "bannerNote": "csak olvasható · mintaadat",
-    "download": "Letöltés",
-    "readonlyToast": "A demó csak olvasható — a mintaadat nem módosítható.",
-    "hide": "Elrejtés"
+    "removedDone": "{{count}} törölt adat itt is eltávolítva.",
+    "signInShort": "Belépés",
+    "estimate_one": "Becslés: kb. {{people}} személy, nagyjából {{count}} perc.",
+    "estimate_other": "Becslés: kb. {{people}} személy, nagyjából {{count}} perc.",
+    "warnLong": "Ez hosszú import lesz, körülbelül {{count}} perc. Addig is használhatod a programot, csak ne zárd be."
   },
   "webLocal": {
     "bannerLabel": "Helyi mód",
@@ -2188,7 +1933,7 @@
     "photos": "Fotók",
     "datesLabel": "Évszámok",
     "places": "Helyek",
-    "docsLabel": "Dok. szám",
+    "docsLabel": "Dokumentumok száma",
     "hideLiving": "Élők elrejtése",
     "titleField": "Cím",
     "defaultTitle": "Családfa",
@@ -2202,356 +1947,381 @@
     "portrait": "Álló",
     "overlap": "Átfedés",
     "cropMarks": "Vágójelek",
-    "cropMarksOn": "Bekapcsolva",
     "estSize": "Méret: {{w}}×{{h}} mm",
     "estTiles": "{{pages}} lap ({{cols}}×{{rows}})",
     "computing": "Méret számítása…",
     "done": "Exportálva ({{pages}} lap): {{path}}",
     "failed": "Az exportálás nem sikerült: {{error}}",
-    "emptyTree": "Nincs exportálható családfa.",
     "living": "(élő)",
     "deceased": "(elhunyt)",
     "male": "Férfi",
     "female": "Nő",
     "unknown": "Ismeretlen",
     "docsLegend": "Dokumentumok",
-    "background": "Háttér"
+    "background": "Háttér",
+    "treeAction": "Nyomtatás, kép"
   },
   "help": {
-    "title": "Kézikönyv",
     "openManual": "Kézikönyv",
-    "open": "Súgó",
+    "general": "Általános",
+    "person": "Személy profilja",
     "sections": {
       "general": {
-        "title": "Általános",
-        "intro": "A TreeMonk fő területei és a mindenhol elérhető vezérlők. A bal oldali sávval váltasz a nézetek között, a felső sávban pedig a globális műveletek és beállítások találhatók.",
+        "intro": "Bal oldalt a program oldalai vannak, felül azok az eszközök, amelyek mindenhol működnek.",
         "blocks": [
           {
-            "h": "Navigáció",
-            "p": "A bal oldali függőleges sávban minden nézet egy ikon: Nyomozótábla, Családfa, Térkép, Személyek, Dokumentumok, Adatproblémák, Lekérdezés és legalul a Beállítások. Az egeret egy ikon fölé víve megjelenik a neve. A felső sáv bal szélén a munkaterület-váltó látható — több, egymástól teljesen független családfát kezelhetsz, és bármikor átválthatsz közöttük."
+            "h": "Családfák",
+            "p": "Bal felül a családfa nevére kattintva új fát kezdhetsz, másikra válthatsz, átnevezheted vagy törölheted. A fák teljesen függetlenek egymástól."
           },
           {
-            "h": "Adatok ki- és bevitele",
-            "p": "A felső sávban GEDCOM fájlt importálhatsz és exportálhatsz; ez a genealógiai programok közötti szabványos csereformátum. A részletesebb adatkezelés — mentés és visszaállítás — a Beállításokban érhető el. A GEDCOM-exportnál a képek és dokumentumok a .ged melletti „media” mappába kerülnek — vagy kérhető egyetlen .zip csomag, amelyet az import közvetlenül megnyit; ez a legegyszerűbb, ha a fát másik gépre viszed."
+            "h": "Kezdőszemély",
+            "p": "Mellette a kezdőszemély látható, többnyire te magad. Belőle indul a családfa, hozzá viszonyít a Rokonság, és tőle számít a Vérvonal, az Ősök és a Leszármazottak szűrő."
           },
           {
-            "h": "Megjelenés és nyelv",
-            "p": "A felső sávban a nap/hold ikonnal váltasz világos és sötét téma között, mellette pedig a felület nyelvét állítod be (magyar, angol, német, francia, olasz, spanyol, orosz, lengyel vagy portugál)."
+            "h": "Keresés",
+            "p": "A felső kereső személyeket és dokumentumokat talál. A Ctrl+K (Macen ⌘K) egy listában kínálja az oldalakat, a műveleteket és a személyeket."
           },
           {
-            "h": "Gyorsbillentyűk",
-            "p": "A Ctrl/Cmd + K megnyitja a parancspalettát, amellyel pillanatok alatt nézetekre, műveletekre vagy személyekre ugorhatsz. Az F1, illetve a felső sáv ? gombja bármikor előhozza ezt a kézikönyvet."
-          }
-        ]
-      },
-      "board": {
-        "title": "Nyomozótábla",
-        "intro": "Egy végtelen, nagyítható vászon, ahol szabadon elrendezheted a nyomokat — jegyzeteket, személyeket, dokumentumokat és képeket —, majd zsinórokkal összekötöd őket. Ez a gondolkodás és a felfedezés tere; amikor egy kapcsolat biztossá válik, az „Egyesítés a fába” gombbal emeled át a végleges adatbázisba.",
-        "blocks": [
-          {
-            "h": "Elemek hozzáadása",
-            "p": "Új elemet a felső eszköztár gombjaival szúrsz be: jegyzet, személy, rejtély (ismeretlen személy), bizonyíték/kép, link és zóna. Az új elem a vászon közepén jelenik meg, onnan a helyére húzhatod. Fájlokat közvetlenül a fájlkezelőből is ráhúzhatsz a vászonra, képet pedig a vágólapról a Ctrl/Cmd + V kombinációval illeszthetsz be."
+            "h": "Nyitott profilok",
+            "p": "Egy személy teljes profilja fülön nyílik meg a felső sáv alatt, és ott marad, amíg be nem zárod. Így több emberrel is dolgozhatsz egyszerre."
           },
           {
-            "h": "Mozgatás és csoportosítás",
-            "p": "Egy elemet egyszerű húzással helyezel át. A zóna egy áttetsző keret, amellyel összetartozó elemeket foghatsz egy csoportba — ha a zónát mozgatod, a benne lévő elemek is vele mennek."
+            "h": "Visszavonás",
+            "p": "Törlés vagy leválasztás után a sarokban megjelenő üzenetben ott a Visszavonás gomb. Később ugyanezt a Napló oldalon teheted meg."
           },
           {
-            "h": "Összekötés",
-            "p": "Két elem összekapcsolásához vidd az egeret az egyik kártya széle fölé: megjelenik egy kis csatlakozási pont, amelyből egy másik kártyára húzva kihúzod a zsinórt. A zsinór jelzi a két nyom közötti kapcsolatot."
-          },
-          {
-            "h": "Szerkesztés",
-            "p": "Egy meglévő elemen a JOBB egérgombbal kattintva nyílik a helyi menü: szerkesztés, méret (S/M/L), jegyzetnél szín, és törlés. Dupla kattintással gyorsan átírhatod egy jegyzet, rejtély vagy zóna feliratát; egy személyen a profil nyílik meg, dokumentumon vagy képen pedig a fájl a rendszer alapértelmezett programjában."
-          },
-          {
-            "h": "Zsinórok beállítása",
-            "p": "Egy zsinórra kattintva megjelenik a menüje, ahol megadhatod a kapcsolat bizonyosságát — igazolt, gyanú vagy elmélet —, ami a vonal stílusában is látszik; továbbá feliratot és színt adhatsz neki, vagy törlöd."
-          },
-          {
-            "h": "Reflektorfény és nézetek",
-            "p": "Ha egy kártyára kattintasz, a hozzá közvetlenül kapcsolódó elemek kiemelve maradnak, a többi elhalványul — így egy pillantással átlátod egy személy kapcsolatait; üres helyre kattintva a kiemelés megszűnik. Görgetéssel nagyítasz, üres helyen húzva pásztázol, jobb alul pedig a minitérkép segít a tájékozódásban. Az eszköztáron válthatsz parafatábla és lapos megjelenés között, automatikusan elrendezheted a táblát, a felső füleken pedig több külön táblát hozhatsz létre, nevezhetsz át vagy törölhetsz."
-          },
-          {
-            "h": "Gyorsbillentyűk",
-            "p": "A Delete vagy a Backspace törli a kijelölt elemet vagy zsinórt. A Ctrl/Cmd + V képet illeszt be a vágólapról bizonyítékként."
-          }
-        ]
-      },
-      "tree": {
-        "title": "Családfa",
-        "intro": "A megerősített családtagok áttekintése három elrendezésben: Pedigré (oldalsó ősfa), Legyező (sugaras ősfa) és Hierarchia (lefelé ágazó fa). Bal felül válthatsz közöttük.",
-        "blocks": [
-          {
-            "h": "Tájékozódás a fában",
-            "p": "Bármelyik személyre kattintva megnyílik a profilja. Üres helyen húzva pásztázol, görgetéssel nagyítasz, dupla kattintással visszaállítod a nézetet. A jobb alsó „Vissza a gyökérhez” gomb a kiindulási személyhez visz."
-          },
-          {
-            "h": "Nyitás és csukás (Pedigré)",
-            "p": "A kártyák szélén lévő kis nyíllal egyetlen generációt nyitsz ki vagy csuksz be: az ősök jobbra, a leszármazottak balra ágaznak. Felül középen a „Mind kinyit” és „Mind becsuk” az egész fát kezeli, az „Apai ág” és „Anyai ág” pedig csak a kiindulási személy egy-egy közvetlen vonalát bontja ki."
-          },
-          {
-            "h": "Személyek bővítése",
-            "p": "A kártyákon megjelenő „+” gombokkal közvetlenül a fában adhatsz hozzá apát, anyát, házastársat vagy gyermeket (egy kis ablakban beírod a nevet). Ha valakinek több házassága van, a ⚭ ikonnal válthatsz a házasságai között, a „Gyermekek (n)” sorra kattintva pedig kinyílik a gyermeklista."
-          },
-          {
-            "h": "Legyező és Hierarchia",
-            "p": "A legyezőben a középső korongra vagy egy cikkre kattintva oda helyezed középre a fát; az egeret fölé víve a név és az évszámok jelennek meg, a generációk számát pedig a +/- gombokkal állítod. A hierarchikus nézetben a kártya alatti nyíllal nyitod-csukod a közvetlen gyermekeket."
-          },
-          {
-            "h": "Megjelenés testreszabása",
-            "p": "A jobb felső sarokban lévő, alapból nyitott beállítás-panelen finomhangolhatod a fát: generációs távolságok, kiemelőszín, az összekötő vonalak vastagsága és átlátszósága, a vászon háttere, valamint a kontraszt és a fényerő. Minden beállítás automatikusan mentődik; a panel a ↺ gombbal visszaállítható és a ▴ gombbal összecsukható."
-          },
-          {
-            "h": "Nyomtatás és export",
-            "p": "A nyomtató ikonnal a fát képpé alakíthatod: választhatsz pedigré vagy legyező elrendezést, SVG vagy PDF formátumot, és eldöntheted, hogy egyetlen óriási lapra vagy több, összeilleszthető A4–A0 csempére kerüljön — így akár nagy méretű, falra tehető családfát is nyomtathatsz."
-          }
-        ]
-      },
-      "dashboard": {
-        "title": "Áttekintés",
-        "intro": "Önálló összefoglaló oldal a bal oldali sávban. Az egész adatbázisból számolt statisztikákat mutat widgetekben — nincs mit beállítani, automatikusan frissül.",
-        "blocks": [
-          {
-            "h": "Mit mutat?",
-            "p": "Kulcsszámokat (személyek, családok, élők aránya, időbeli kiterjedés), nem és élő/elhunyt megoszlást, rekordokat (legrégebbi ős, leghosszabb élet, legtöbb gyermek, legnagyobb család, legfiatalabb/legidősebb szülő), a leggyakoribb vezetékneveket, születési helyeket és foglalkozásokat, a születéseket évszázadonként, valamint az adatok teljességét."
-          },
-          {
-            "h": "Rendezgethető widgetek",
-            "p": "Minden szekció fejlécében lévő fogantyúval (⋮⋮) húzva átrendezheted a sorrendet — az elrendezés megjegyződik. Az „Elrendezés visszaállítása” gomb visszaállítja az alapsorrendet. Csak azok a widgetek jelennek meg, amelyekhez van értelmes adat."
-          },
-          {
-            "h": "Kattintható rekordok",
-            "p": "Ahol egy konkrét személy szerepel (például a legrégebbi ős vagy a leghosszabb élet), a kártyára kattintva rögtön megnyílik az illető profilja."
-          }
-        ]
-      },
-      "map": {
-        "title": "Térkép",
-        "intro": "Az életesemények — születések, házasságok és elhalálozások — térbeli megjelenítése, beépített időgéppel. A tűk színe az esemény típusát jelzi: a születés zöld, a házasság indigó, az elhalálozás piros.",
-        "blocks": [
-          {
-            "h": "Mozgás a térképen",
-            "p": "Húzással pásztázol, görgetéssel nagyítasz; a 3D városi nézetben húzva meg is döntheted és elforgathatod a képet. A jobb felső iránytű gomb visszaállít az alapnézetre. Felül a két alaptérkép — 3D város és lapos — között válthatsz."
-          },
-          {
-            "h": "Tűk és csoportok",
-            "p": "Egy tűre kattintva megnyílik az adott személy profilja, az egeret fölé víve pedig a neve, a hely és az évszám jelenik meg. Ahol sok esemény esik egy helyre, azokat egy számozott buborék (csoport) fogja össze — erre kattintva a térkép ráközelít és szétbontja."
-          },
-          {
-            "h": "Keresés és kiemelés",
-            "p": "A bal oldali panel keresőjébe egy nevet beírva kiválaszthatsz egy személyt: a térkép az ő eseményeire ugrik, és mindegyiket arany glóriával kiemeli. A kereső melletti X-szel törlöd a kiválasztást."
-          },
-          {
-            "h": "Szűrők és időgép",
-            "p": "Az esemény-szűrőkkel (születés/házasság/elhunyt) ki-be kapcsolod az egyes típusokat — ezek egyben a színek jelmagyarázatát is adják. Az időgép csúszka két fogantyújával egy évtartományt állítasz be, így csak az adott időszak eseményei látszanak. A családnév-csipekkel pedig egy-egy család eseményeire szűrhetsz."
-          },
-          {
-            "h": "Vándorlás és geokódolás",
-            "p": "A „Vándorlás” kapcsolóval animált ívek kötik össze egy-egy személy eseményeit időrendben, megmutatva az életútját a térképen. Ha az importált helyneveknek még nincs koordinátájuk, a „Helyek geokódolása” gombbal kerestethetsz hozzájuk pozíciót, hogy tűként megjelenjenek."
-          },
-          {
-            "h": "Helyek kezelése",
-            "p": "A jobb oldali panel „Helyek kezelése” gombja megnyitja a helytárat: minden ismert hely típussal (falu, város, járás, megye, ország…), fölérendelt hellyel és GOV-azonosítóval (gov.genealogy.net) látható el. A hierarchia-lánc (falu → megye → ország) a szerkesztőben látszik; a személyeknél tárolt helynevek változatlanok maradnak. A Beállítások „Helynevek szabványosítása” gombja a hosszú, járásokkal-régiókkal teli helyneveket tömör település–megye–ország formára írja át."
-          }
-        ]
-      },
-      "people": {
-        "title": "Személyek",
-        "intro": "A nyilvántartásban szereplő összes személy böngészése, keresése és új személyek létrehozása.",
-        "blocks": [
-          {
-            "h": "Böngészés és keresés",
-            "p": "A személyek kártyák formájában jelennek meg; közöttük görgetéssel mozogsz. A keresőmezőbe gépelve névre szűrhetsz — a keresés az álneveket és a névváltozatokat is figyelembe veszi."
-          },
-          {
-            "h": "Megnyitás és létrehozás",
-            "p": "Egy kártyára kattintva megnyílik az adott személy részletes profilja. A fent található hozzáadás gombbal új, üres személyt hozol létre, akinek az adatait a profilban töltöd ki."
-          }
-        ]
-      },
-      "families": {
-        "title": "Családok",
-        "intro": "A családfa összes házaspárja — esküvővel, gyermekekkel, és azzal, hogyan ért véget a kapcsolat — egy helyen, négy nézetben.",
-        "blocks": [
-          {
-            "h": "Négy nézet",
-            "p": "A Kártyák minden párt arcképekkel, a házasságkötés dátumával és helyével, a gyermekekkel és a házasság hosszával mutatnak. A Táblázat ugyanezt rendezhető oszlopokba sűríti (az oszlopfejlécre kattintva rendez). Az Idővonal minden kapcsolatot sávként rajzol az esküvőtől a válásig vagy az első házastárs haláláig, a gyermekek születése pöttyként jelenik meg rajta; a szaggatott sáv azt jelenti, hogy a kezdetet az első gyermek születéséből becsültük. Az Elemzés összesíti a házasságkötéseket évtizedek és hónapok szerint, a családméreteket, az esküvőkori életkorokat, a rekordokat és a vérrokon házaspárokat."
-          },
-          {
-            "h": "Keresés és szűrés",
-            "p": "A kereső bármelyik házastárs, a gyermekek vagy az esküvő helye alapján megtalálja a párokat; az idézőjeles kifejezés pontos egyezést keres. A hatókör-gombokkal a saját vérvonaladra, az ősökre vagy a leszármazottakra szűkíthetsz; szűrhetsz kapcsolattípus, gyermekek, házasságkötési év vagy hely szerint is — a Jellemzők alatt pedig az elváltakra, az újraházasodásokra, a vérrokon házastársakra vagy a hiányzó adatokra (nincs dátum vagy hely, ismeretlen házastárs)."
-          },
-          {
-            "h": "A családpanel",
-            "p": "Egy családra kattintva megnyílik a panelje: mindkét házastárs az esküvőkori életkorával, a házasság hossza, a korkülönbség, hogy mennyivel az esküvő után született az első gyermek, az unokák száma, a családi események, a jegyzet és az összes gyermek. A nevekre kattintva a személy nyílik meg; a gombokkal a családfán mutathatod meg a családot, családlapot nyomtathatsz, vagy a Rokonság nézetben megnyithatod a pár kapcsolatát."
-          },
-          {
-            "h": "Vérrokon házaspárok",
-            "p": "A TreeMonk megvizsgálja, hogy a férj és a feleség nyolc generáción belül egy közös őstől származik-e — kizárólag vér szerinti szülők alapján; az örökbefogadás, a nevelés és a mostohakapcsolat sosem tesz vérrokonná. Az ilyen párok borostyánszínű jelvényt kapnak, a panel megnevezi a legközelebbi közös őst, a Rokonság nézet pedig a teljes utat is megmutatja."
-          }
-        ]
-      },
-      "documents": {
-        "title": "Dokumentumok",
-        "intro": "A genealógiai dokumentumok — fényképek, anyakönyvi kivonatok, PDF-ek és webes hivatkozások — gyűjteménye egy helyen.",
-        "blocks": [
-          {
-            "h": "Megtekintés",
-            "p": "A dokumentumok bélyegképekként jelennek meg; egy bélyegképre kattintva teljes méretű nézegető nyílik, amelyben görgetéssel nagyítasz, húzással pedig a kép részletein pásztázol. A nézegető gombjaival is nagyíthatsz, kicsinyíthetsz, vagy az egész képet az ablakhoz igazíthatod."
-          },
-          {
-            "h": "Importálás és törlés",
-            "p": "Az import gombbal fájlokat választasz be a gyűjteménybe. Egy dokumentumkártya fölé víve az egeret megjelenik egy kuka ikon, amellyel törölheted a dokumentumot."
+            "h": "Súgó",
+            "p": "Az F1 billentyű annak az oldalnak a súgóját nyitja meg, amelyen éppen vagy."
           }
         ]
       },
       "person": {
-        "title": "Profil-panel",
-        "intro": "Egy személy összes adata négy fülön: Áttekintés, Család, Források és Kutatás. A panel a jobb oldalon csúszik be; bezárni a fejléc X gombjával lehet, a „Családfa” gombbal pedig megnézheted az illetőt a fában.",
+        "intro": "Egy személy minden adata négy fülön: Áttekintés, Család, Források és Kutatás. Oldalt, kis panelen vagy teljes profilként is megnyithatod.",
         "blocks": [
           {
-            "h": "Alapadatok (Áttekintés)",
-            "p": "Itt szerkeszted a nevet, a nemet, a születési, keresztelési és elhalálozási dátumokat és helyeket, a vallást és a jegyzeteket. Az „Elhunyt” jelölővel dátum nélkül is megjelölheted, hogy valaki nem él. A foglalkozásokból több is felvehető, mindegyikhez tól–ig időszakkal. A mezők automatikusan mentődnek, amint elhagyod őket. A profilkép cseréjéhez vidd az egeret az avatar fölé, és kattints a kamera ikonra. Itt adhatsz hozzá névváltozatokat (álneveket) is, és lent találod a törlés gombot."
+            "h": "Szerkesztés",
+            "p": "Kattints egy mezőbe, és írj: a módosítás magától mentődik. Az események, a foglalkozások és a források külön ablakban szerkeszthetők."
           },
           {
-            "h": "Rokonságkereső",
-            "p": "A személy Áttekintésének tetején a „Hogyan rokon vele: …” gomb a Rokonságkeresőt nyitja meg a kezdőszemély és e személy között."
+            "h": "Nevek",
+            "p": "Több keresztnév is megadható, húzással rendezheted őket. A Hívónév az, amelyiken szólították; a házassági, születési vagy becenév a Más néven részbe kerül."
+          },
+          {
+            "h": "Dátumok",
+            "p": "Bizonytalan dátum is beírható: „kb. 1850”, „1850 előtt”, „1850 és 1860 között”. A Julián-naptár jele a (J), például „1700-02-11 (J)”."
           },
           {
             "h": "Család",
-            "p": "A Család fülön láthatók a szülők, a házastársak és a gyermekek; bármelyik nevére kattintva az ő profiljukra váltasz. Itt vehetsz fel új házastársat vagy gyermeket, a házastárs alatti szív-soron pedig beállíthatod vagy módosíthatod a házasság dátumát és helyét."
+            "p": "A Család fülön vehetsz fel szülőt, házastársat és gyermeket, és itt jelölheted az örökbefogadást vagy a nevelőszülőt. Egy személynek több szülőpárja is lehet."
           },
           {
             "h": "Források",
-            "p": "A Források fülön webes hivatkozásokat és fájlokat csatolhatsz a személyhez (a kijelölt területre is ráhúzhatod őket). Egy bélyegképre kattintva megnyílik a dokumentum, az egeret fölé víve pedig leválaszthatod. Az importált forrásmegjelölések (idézetek) is itt jelennek meg, és a szövegüket ki tudod másolni."
+            "p": "Csatolhatsz iratot, képet vagy linket, és egy-egy adathoz forráshivatkozást írhatsz: honnan tudod, és mennyire megbízható."
           },
           {
-            "h": "Kutatás",
-            "p": "A Kutatás fülön kutatási naplót vezethetsz: minden bejegyzéshez megadhatsz címet, dátumot, a kutatott levéltárat és az eredményt (negatív, pozitív vagy nem egyértelmű). Ez segít nyomon követni, hol kerested már az adott személyt — még a sikertelen kereséseket is."
+            "h": "Hangjegyzetek",
+            "p": "Az Áttekintés fülön felveheted, amit a személyről tudsz, vagy egy rokon emlékeit."
           },
           {
-            "h": "Nevek és névváltozatok",
-            "p": "A keresztnév mezőbe az összes keresztnév beírható szóközzel elválasztva; a Hívónév mező jelöli, melyiket használta a személy a hétköznapokban (a profil fejlécében idézőjelben jelenik meg). A Névváltozatoknál típussal együtt rögzíthető a házassági név, születési (leánykori) név, becenév vagy szerzetesi név — a házassági és születési név a fejlécben is megjelenik. A ritkább névelőtag/névutótag (Dr., ifj.) a „További névmezők” linkre kattintva érhető el."
+            "h": "Műveletek",
+            "p": "A három pontos menüben van a nyomtatható személylap és családlap, a nyomozótábla és a törlés. Az Ellenőrizve gomb azt jelzi, hogy az adatokat már átnézted."
           },
           {
-            "h": "Tanúk, keresztszülők és résztvevők",
-            "p": "A keresztszülők és a keresztelési tanúk a Család fülön kezelhetők, meglévő személyre hivatkozva. Az esküvői tanúk az adott házasság kártyáján találhatók. Bármely eseményhez résztvevők is felvehetők tetszőleges szereppel (pap, bába, anyakönyvvezető…) — az esemény sorára kattintva, a szerkesztő alján. A résztvevő saját profilján a „Részvételek” blokk mutatja, mely eseményeknél működött közre."
-          },
-          {
-            "h": "Szülők, örökbefogadás, kapcsolattípusok",
-            "p": "A Család fülön hiányzó szülő pótolható (Apa/Anya hozzáadása), és második szülőpár is felvehető — például örökbefogadó szülők a vér szerintiek mellett. A gyermek–szülő kapcsolat szülőnként állítható (vér szerinti, örökbefogadó, nevelő, mostoha) a gyereksor melletti ceruza ikonnal; az eltérés borostyán jelvényként látszik. A pár kapcsolata is megadható a házasság-sor szerkesztőjében: házasság, élettársak, nincs kapcsolat (közös gyermek pár nélkül) vagy egyéb."
-          },
-          {
-            "h": "Bizonytalan dátumok",
-            "p": "A dátummezők értik a minősítőket: „kb. 1850”, „1850 előtt”, „1850 után”, „1850 és 1860 között” — gépelés után a program szabványos formában tárolja és a felület nyelvén jeleníti meg őket. Az időrendbe helyesen sorolódnak, és a GEDCOM-exportban is szabványosan mennek ki. A Julián-naptár szerinti dátum a „(J)” jelöléssel rögzíthető (pl. „1700-02-11 (J)”), a kettős évszám pedig „1699/1700” formában."
-          },
-          {
-            "h": "Egyéb adatok és jelölések",
-            "p": "Az Egyéb adatok blokkban tetszőleges tény rögzíthető (testmagasság, DNS-haplocsoport, szolgálati szám…). A halva született jelölés automatikusan elhunytnak jelöli a személyt; a bizalmas személy jelölés a GEDCOM-exportban „confidential” megjelölést kap, a webhely-exportból pedig teljesen kimarad."
+            "h": "Bizalmas személy",
+            "p": "Akit bizalmasnak jelölsz, a weboldal-exportból mindig kimarad, a GEDCOM-fájlból akkor, ha exportáláskor kéred."
           }
         ]
       },
-      "famous": {
-        "title": "Híres rokonok",
-        "intro": "A rendszer végigvizsgálja a fádat, és jelzi, ha egy személy egy ismert történelmi alakra hasonlít — név és születési év alapján.",
+      "dashboard": {
+        "intro": "A családfa számokban. A legtöbb számra, oszlopra és névre kattintva megnézheted, kik vannak mögötte.",
         "blocks": [
           {
-            "h": "Hogyan működik",
-            "p": "A fád személyeit egy beépített, szabad licencű adatbázishoz (globálisan híres emberek, a Pantheon-projektből) hasonlítja — offline, név + születési év alapján. A találatok fontosság szerint rangsorolva jelennek meg."
+            "h": "Hat rész",
+            "p": "Összegzés, Ősök, Népesség, Nevek, Helyek és Foglalkozások. Az Ősök részben az is látszik, melyik ágat érdemes továbbkutatni."
           },
           {
-            "h": "Mindig ellenőrizd!",
-            "p": "Ezek LEHETSÉGES egyezések: a névrokonság miatt lehetnek tévesek. A „Wikipédia” gombbal megnyithatod a feltételezett személy szócikkét, a „Hogyan rokon” gombbal pedig rögtön a Rokonságkeresőben látod, valóban hogyan kapcsolódik hozzád. Egy találatot a zöld pipával megerősíthetsz, a piros X-szel pedig „Manuálisan elutasítva” jelölhetsz."
+            "h": "Kikről szól?",
+            "p": "Választhatsz, hogy mindenkit nézzen, vagy csak a kezdőszemély vérvonalát, őseit vagy leszármazottait. A Vérvonalba csak vér szerinti rokonok tartoznak; a beházasodottakat a Házastársak kapcsoló veszi hozzá."
           },
           {
-            "h": "Híres-adatbázis kezelése",
-            "p": "Az „Adatbázis” fülön átböngészheted a teljes beépített híres-listát (kereséssel), saját híres személyeket vehetsz fel (név + születési év + opcionális foglalkozás/URL), és a sajátokat törölheted. A felvettek beolvadnak a felismerésbe, magas fontossággal. (Ez a szerkesztő korábban a Beállításokban volt.)"
+            "h": "Mi hiányzik?",
+            "p": "Az Összegzés megmutatja, mennyire teljesek az adatok, és kinél hiányzik valami. Hogy melyik adat mennyit számítson, az a Beállítások Adatok & mentés részében állítható."
           }
         ]
       },
-      "kinship": {
-        "title": "Rokonságkereső",
-        "intro": "Megmutatja, hogyan kapcsolódik egymáshoz két személy a fában. Hasznos, ha egy nagy, mély fában nem tudod, valaki hogyan rokon veled vagy egy másik személlyel.",
+      "tree": {
+        "intro": "A család rajza öt nézetben: Pedigré, Álló, Legyező, Leszármazottak és Teljes fa.",
         "blocks": [
           {
-            "h": "Két személy kiválasztása",
-            "p": "Fent válaszd ki a Kiindulópontot és a Célt. A kereséshez kezdj el gépelni — több ezer fős fánál is gyors —, és a találatok mellett ott az azonosító adat (évek, születési hely), hogy a névrokonokat is meg tudd különböztetni. A Kiindulópont alapból a kezdőszemély (a fa gyökere)."
+            "h": "Tájékozódás",
+            "p": "Húzással mozgatod a rajzot, görgetéssel nagyítod. Egy személyre kattintva oldalt megnyílnak az adatai; a kártyáján lévő célkereszttel az ő szemszögéből nézheted a fát."
           },
           {
-            "h": "Az útvonal",
-            "p": "Az „Útvonal keresése” gombra a rendszer megkeresi a legrövidebb rokoni láncot (szülő/gyermek/házastárs kapcsolatokon át), és ugyanolyan kártyákkal és vászonnal rajzolja ki, mint a pedigré. A kapcsolaton egy pulzáló fénycsík fut végig; a connectorokon a kapcsolat típusa olvasható (↑ szülője, ↓ gyermeke, ↔ házastársa). A kártyákra kattintva megnyílik a profil."
+            "h": "Nyitás és csukás",
+            "p": "A kártyák szélén lévő nyíl egy nemzedéket nyit ki vagy csuk be. A Mind kinyit, a Mind becsuk, az Apai ág és az Anyai ág egyszerre többet mozgat."
           },
           {
-            "h": "Gyors indítás a profilból",
-            "p": "Bármely személy adatlapján a „Hogyan rokon vele: …” gombbal egy kattintással ide ugorhatsz — a végpontok már kitöltve, a keresés lefuttatva."
+            "h": "Új rokonok",
+            "p": "A kártyák plusz gombjával ott vehetsz fel szülőt, házastársat vagy gyermeket, ahová tartozik."
           },
           {
-            "h": "Rokoni fok minden kártyán",
-            "p": "Az útvonal minden kártyájának tetején egy címke mutatja, az adott személy milyen rokoni fokban áll a Kiindulóponttal — pl. nagyapád, unokatestvéred, dédunokád, vagy „… (házasság révén)” a beházasodott rokonoknál. Így egy pillantással látod, ki kicsoda hozzád képest."
+            "h": "Szűrő és Megjelenés",
+            "p": "A Szűrő kiemeli azokat, akikre illenek a feltételek, és színnel is megjelölheti őket. A Megjelenés panelen a távolságok, a vonalak, a kártyák és a színek állíthatók."
+          },
+          {
+            "h": "Nyomtatás",
+            "p": "A Nyomtatás, kép gomb PDF- vagy SVG-fájlt készít, egyetlen nagy lapra vagy összeilleszthető lapokra."
+          }
+        ]
+      },
+      "people": {
+        "intro": "Mindenki, aki a fában van. Egy kártyára kattintva oldalt megnyílnak az adatai.",
+        "blocks": [
+          {
+            "h": "Keresés",
+            "p": "A kereső a névváltozatokat is ismeri, és nem számít neki az ékezet meg a kis- és nagybetű."
+          },
+          {
+            "h": "Szűrők",
+            "p": "Szűrhetsz nem, születési év, ellenőrzöttség és hiányzó adat szerint, vagy a kezdőszemély vérvonalára, őseire és leszármazottaira. A lista név és születés szerint rendezhető."
+          },
+          {
+            "h": "Új személy",
+            "p": "Olyat is felvehetsz, akinek a rokonságát még nem ismered. Gépelés közben a program felajánlja a fában már szereplő neveket."
+          }
+        ]
+      },
+      "families": {
+        "intro": "Minden pár és szülőpár: ki kivel, mikor, hol, és kik a gyermekeik.",
+        "blocks": [
+          {
+            "h": "Négy nézet",
+            "p": "A Kártyák arcképeket mutat, a Táblázat rendezhető oszlopokat, az Idővonal pedig azt, melyik kapcsolat mettől meddig tartott. Az Elemzés összesít: gyermekszám, életkor az esküvőn, rekordok."
+          },
+          {
+            "h": "Szűrők",
+            "p": "Kereshetsz névre vagy helyre, és szűrhetsz a kapcsolat típusa, a gyermekek, a házasságkötés éve és jellemzők szerint, például az elváltakra vagy a hiányzó dátumokra."
+          },
+          {
+            "h": "Egy család",
+            "p": "Egy családra kattintva megnyílik a panelje: időtartam, korkülönbség, események, gyermekek és unokák. Innen a családfára, a Rokonság oldalra vagy a nyomtatható családlapra jutsz."
+          },
+          {
+            "h": "Vérrokon házaspárok",
+            "p": "A program jelzi, ha a házastársaknak nyolc nemzedéken belül közös ősük van. Csak a vér szerinti szülőket veszi figyelembe."
+          }
+        ]
+      },
+      "documents": {
+        "intro": "Fényképek, anyakönyvi bejegyzések, iratok és linkek egy helyen.",
+        "blocks": [
+          {
+            "h": "Új dokumentum",
+            "p": "Az Importálás gombbal vagy egy személy Források fülén adhatsz hozzá fájlokat. Egy dokumentum több személyhez is csatolható."
+          },
+          {
+            "h": "Megnézés",
+            "p": "Kattintásra megnyílik a nézegető: görgetéssel nagyíthatsz, a nyilakkal lapozhatsz. Egy fényképen bejelölheted, ki hol látható."
+          },
+          {
+            "h": "Keresés",
+            "p": "Kereshetsz címre vagy személyre, és szűrhetsz típus szerint, vagy arra, hogy csatolva van-e valakihez."
+          }
+        ]
+      },
+      "templates": {
+        "intro": "Díszes, nyomtatható családfák kész grafikával.",
+        "blocks": [
+          {
+            "h": "Így készül",
+            "p": "Válassz sablont és kezdőszemélyt, majd állítsd be a nemzedékek számát, a feliratot, a betűtípust és a papírméretet. Az előnézet azonnal mutatja az eredményt."
+          },
+          {
+            "h": "Mentés",
+            "p": "Kinyomtathatod, vagy elmentheted PDF- vagy PNG-fájlba. Sok nemzedékhez nagyobb papír kell, hogy a nevek olvashatók maradjanak."
+          }
+        ]
+      },
+      "map": {
+        "intro": "Hol születtek, házasodtak és haltak meg: a család eseményei a térképen.",
+        "blocks": [
+          {
+            "h": "Rétegek",
+            "p": "A Beállítások panelen lapos vagy 3D térképet választhatsz, és kapcsolhatod a jelölőket, a hőtérképet és a vándorlási utakat. Ugyanitt szűkíthetsz eseményre, időszakra és arra, kik látszanak."
+          },
+          {
+            "h": "Helyek",
+            "p": "Egy jelölőre kattintva látod, kik kötődnek a helyhez. Az importált helynevekhez a program magától keres koordinátát."
+          },
+          {
+            "h": "Életút és Vándorlás",
+            "p": "Az Életút sorban bejárja egy személy életének helyszíneit. A Vándorlás lejátssza, merre mozogtak az ősei nemzedékről nemzedékre, és hol találkozott az apai és az anyai ág."
+          },
+          {
+            "h": "Helyek kezelése",
+            "p": "Itt kap egy hely típust, fölérendelt helyet (falu, járás, megye, ország) és GOV-azonosítót. A személyeknél beírt helynevek nem változnak."
+          }
+        ]
+      },
+      "calendar": {
+        "intro": "A család évfordulói hónapról hónapra.",
+        "blocks": [
+          {
+            "h": "Egy nap",
+            "p": "Egy napra kattintva látod, kinek és hányadik évfordulója van; a névre kattintva megnyílnak az adatai."
+          },
+          {
+            "h": "Mi látszik?",
+            "p": "A születések, a házasságok és a halálozások külön ki- és bekapcsolhatók, és a kezdőszemély köreire is szűkíthetsz. Amelyik eseménynek csak a hónapja ismert, az külön listában áll."
           }
         ]
       },
       "issues": {
-        "title": "Adatproblémák",
-        "intro": "Ez a nézet automatikusan átvizsgálja az adatbázist, és kigyűjti a lehetséges hibákat — például a logikátlan dátumokat vagy a hiányzó kapcsolatokat —, hogy gyorsan javíthasd őket.",
+        "intro": "A program átnézi a fát, és összegyűjti, ami hibásnak, kétszer rögzítettnek vagy többféleképpen írtnak látszik.",
         "blocks": [
           {
-            "h": "Ellenőrzés és javítás",
-            "p": "Az újraellenőrzés gombbal bármikor lefuttathatod a vizsgálatot. Minden talált problémánál fel vannak sorolva az érintett személyek; a nevükre kattintva egyenesen a profiljukhoz ugorhatsz, ahol orvosolhatod a hibát. Ugyanezek a hibák a személy profiljának Áttekintés fülén, felül is megjelennek (ezt jelzi a pedigrén a felkiáltójel)."
+            "h": "Ellentmondások",
+            "p": "Lehetetlen dátumok, életkorok és szerepek. A Fals riasztás elrejti azt, ami valójában rendben van; az Elrejtettek fülön visszaállítható."
           },
           {
-            "h": "Téves találat elrejtése",
-            "p": "Ha egy jelzés valójában nem hiba, a „Fals riasztás” gombbal — egy megerősítő ablak után — véglegesen elrejtheted: az adott anomália többé nem jelenik meg az ellenőrzésnél. (A személyek és az adatok érintetlenek maradnak, csak a figyelmeztetést némítod el.)"
+            "h": "Duplikátumok",
+            "p": "Egymás mellett látod a két személyt, és összevonhatod őket. A kapcsolatok, a források és a képek átkerülnek, és az összevonás visszavonható."
+          },
+          {
+            "h": "Egységesítés",
+            "p": "Egy vallás, foglalkozás, név vagy hely eltérő írásmódjait egy alakra hozza. Előbb mindig megmutatja, mi változik; az Előzmények fülön visszavonható."
           }
         ]
       },
       "query": {
-        "title": "Lekérdezés",
-        "intro": "Összetett keresőeszköz, amellyel feltételek alapján szűrheted ki a nyilvántartásból a keresett személyeket.",
+        "intro": "Személyek keresése saját feltételekkel.",
         "blocks": [
           {
-            "h": "Szabályok összeállítása",
-            "p": "A keresést szabálysorokból építed fel: minden sor egy mezőből (pl. vezetéknév, születési hely, születési év), egy operátorból (tartalmazza, egyenlő, kisebb mint stb.) és egy értékből áll. Több szabályt is felvehetsz, és az AND/OR kapcsolóval megadhatod, hogy az összes feltételnek vagy bármelyiknek teljesülnie kell-e."
+            "h": "Feltételek",
+            "p": "Egy feltétel egy adatból, egy viszonyból és egy értékből áll. Ha több van, megadhatod, hogy mindegyik teljesüljön, vagy elég legyen egy is."
           },
           {
-            "h": "Futtatás és eredmények",
-            "p": "A keresést a futtatás gombbal, vagy az értékmezőben Entert nyomva indítod. Az eredmények táblázatban jelennek meg; egy sorra kattintva megnyílik az adott személy profilja."
+            "h": "Találatok",
+            "p": "Azonnal megjelennek, és az oszlopok fejlécére kattintva rendezhetők. Egy sorra kattintva megnyílnak a személy adatai."
+          },
+          {
+            "h": "Mentés",
+            "p": "Amit többször is megnéznél, mentsd el névvel; később egy kattintással újra megnyitható."
+          }
+        ]
+      },
+      "kinship": {
+        "intro": "Milyen rokon két ember, és kiken át vezet a vonal egyiktől a másikig.",
+        "blocks": [
+          {
+            "h": "Két személy",
+            "p": "Válaszd ki a Kiindulópontot és a Célt, és azonnal megjelenik a rokonságuk. A profil Rokonság gombja kitöltve nyitja meg ezt az oldalt."
+          },
+          {
+            "h": "Több közös ős",
+            "p": "Ha több úton is rokonok, választhatsz, melyik közös ősön át vezessen a rajz. Az is látszik, ha csak házasság köti össze őket."
+          },
+          {
+            "h": "PDF",
+            "p": "Az eredmény a rajzzal együtt PDF-be menthető."
+          }
+        ]
+      },
+      "collapse": {
+        "intro": "Kik szerepelnek többször is ugyanannak az embernek az ősei között. Akkor fordul elő, ha rokon ágak házasodtak össze.",
+        "blocks": [
+          {
+            "h": "Implex",
+            "p": "Azt mutatja, hány százalékkal kevesebb a különböző ős, mint ahány hely van a felmenők között."
+          },
+          {
+            "h": "A rajz",
+            "p": "Egy őst kiválasztva látod, milyen utakon jut el hozzá a származás. A közös szakasz csak egyszer van kirajzolva."
+          }
+        ]
+      },
+      "board": {
+        "intro": "Szabad felület a nyomoknak: jegyzetek, személyek, képek és linkek, összekötve egymással.",
+        "blocks": [
+          {
+            "h": "Kártyák",
+            "p": "A felső sávból tehetsz fel jegyzetet, személyt, rejtélyt, bizonyítékot, linket, térképet vagy zónát. Képet és fájlt be is húzhatsz, a képernyőképet pedig a Ctrl+V illeszti be."
+          },
+          {
+            "h": "Szálak",
+            "p": "Húzd a kártya szélén megjelenő pontot egy másik kártyára. A szálra kattintva megadhatod a bizonyosságát, a címkéjét és a színét."
+          },
+          {
+            "h": "Egy kártya menüje",
+            "p": "Jobb gombbal kattintva szerkesztheted, átméretezheted, átszínezheted vagy törölheted a kártyát. A Delete billentyű is töröl; mindkettő visszavonható."
+          },
+          {
+            "h": "Táblák",
+            "p": "A tábla nevére kattintva újat nyithatsz vagy átválthatsz. A Varázsrendezés elrendezi a kártyákat, a Nyomozó varázsló pedig egy személyből kész táblát állít össze."
+          }
+        ]
+      },
+      "research": {
+        "intro": "Hol és mit kerestél már. A zsákutcákat is érdemes felírni, hogy semmit ne nézz át kétszer.",
+        "blocks": [
+          {
+            "h": "Feljegyzés",
+            "p": "Írd be a levéltárat vagy plébániát, amit átnéztél, az időszakot és az eredményt. Szólhat egy személyről, és akkor a profilján is megjelenik, vagy lehet általános."
+          }
+        ]
+      },
+      "todos": {
+        "intro": "Mit kell még kikérni, megkeresni vagy megkérdezni.",
+        "blocks": [
+          {
+            "h": "Teendő",
+            "p": "Adhatsz hozzá határidőt, fontosságot és személyeket, akikről szól; az ő profiljukon is megjelenik. A lejárt teendőt a lista külön jelöli."
+          }
+        ]
+      },
+      "audit": {
+        "intro": "Minden módosítás időrendben: mi változott, mikor és kinél.",
+        "blocks": [
+          {
+            "h": "Visszavonás",
+            "p": "A bejegyzések egyenként visszavonhatók. A program előre szól, ha ez későbbi módosításokat is érintene."
+          }
+        ]
+      },
+      "plugins": {
+        "intro": "Kiegészítők, amelyek saját oldallal bővítik a programot.",
+        "blocks": [
+          {
+            "h": "Telepítés",
+            "p": "Válaszd ki a bővítmény .zip fájlját, nézd át, milyen jogokat kér, és kapcsold be. Kikapcsolva semmihez nem fér hozzá."
+          },
+          {
+            "h": "Biztonság",
+            "p": "A bővítmény elzárva fut: csak a családfádat éri el, azt is csak a megadott jogokkal, az internetet nem."
           }
         ]
       },
       "settings": {
-        "title": "Beállítások",
-        "intro": "A felület testreszabásának és az adatkezelési műveleteknek a központi helye.",
+        "intro": "Kinézet, mentés, ki- és bevitel, hang, és minden más, ami a programhoz tartozik.",
         "blocks": [
           {
+            "h": "Biztonsági mentés",
+            "p": "Egyetlen .zip fájlba menti az összes családfát, a képekkel együtt. Ha másik gépre költözöl, ott ezt állítsd vissza."
+          },
+          {
+            "h": "Import és export",
+            "p": "GEDCOM-fájl oda és vissza, CSV-táblázat befelé, kereshető weboldal, valamint név- és helymutató kifelé. A GEDCOM a képekkel együtt egy .zip fájlba is csomagolható."
+          },
+          {
             "h": "Megjelenés",
-            "p": "Beállíthatod a betűméretet, ki- vagy bekapcsolhatod az animációkat, és kiválaszthatod a dátumok megjelenítési formátumát."
-          },
-          {
-            "h": "Adatok és mentés",
-            "p": "Innen készíthetsz teljes biztonsági mentést, amely a teljes adatbázist a csatolt képekkel együtt egy fájlba menti — ezt később vissza is állíthatod. GEDCOM formátumban is exportálhatsz és importálhatsz. Gépek közötti költözéshez a biztonsági mentés a legteljesebb út (minden fa, jegyzet, kép egyben); GEDCOM-mal a képek a .zip csomagban vagy a .ged melletti „media” mappában utaznak."
-          },
-          {
-            "h": "Adatok törlése",
-            "p": "Egy vész-művelet is elérhető, amely MINDEN adatot véglegesen töröl és tiszta lapot ad. Ez visszafordíthatatlan, ezért külön megerősítést kér."
-          },
-          {
-            "h": "Webhely exportálása",
-            "p": "A teljes fa egyetlen kereshető HTML-fájlba exportálható, ami bármilyen böngészőben megnyitható és bárkivel megosztható — a személyek adatlapjai egymásra hivatkoznak, a bizalmasként jelölt személyek adatai kimaradnak."
-          },
-          {
-            "h": "CSV-import, mutatók és védett export",
-            "p": "A CSV-import táblázatból vesz fel tömegesen személyeket — az oszlopokat a fejléc alapján ismeri fel (vezetéknév, keresztnév, nem, születési/halálozási adatok…). A Név- és helymutató nyomtatható betűrendes listákat készít egyetlen HTML-fájlba. A GEDCOM-exportnál pedig két védelmi opció kérhető: a bizalmas személyek teljes kihagyása, illetve az élők anonimizálása (a szerkezetben maradnak, de név és adatok nélkül)."
+            "p": "Betűméret, dátumformátum, animációk és üveghatás. A világos vagy sötét mód és a nyelv a felső sávban váltható."
           }
         ]
       }
     }
   },
   "changelog": {
-    "title": "Újdonságok",
     "subtitle": "Az összes verzió változásai, automatikusan a GitHubról",
-    "current": "Jelenlegi: v{{version}}",
     "refresh": "Frissítés",
     "loading": "Verziók betöltése…",
     "loadFailed": "Nem sikerült letölteni a verziókat (nincs internet, vagy a GitHub épp nem elérhető).",
@@ -2566,53 +2336,19 @@
   "collaboration": {
     "title": "Együttműködés"
   },
-  "tour": {
-    "title": "Túra mód",
-    "intro": "Vezetett utazás a térképen, a történelmi térképet használva. Válassz egy útvonalat és egy kezdőszemélyt.",
-    "patriline": {
-      "title": "Vérvonal követése — apai ág",
-      "desc": "A férfi-ági őseid láncolata a legrégebbi ismert ősödtől egészen hozzád.",
-      "hint": "A kezdőszemély apai ágán haladunk: az ő legrégebbi férfi őse felől indulunk, és lépésről lépésre eljutunk hozzá."
-    },
-    "moreSoon": "Hamarosan további útvonalak (anyai ág, vándorlások, házasságok…).",
-    "startPerson": "Kezdőszemély",
-    "searchPerson": "Személy keresése…",
-    "noPerson": "Nincs kiválasztva",
-    "start": "Túra indítása",
-    "you": "Te",
-    "generationsBack_one": "{{count}}. nemzedék",
-    "generationsBack_other": "{{count}}. nemzedék",
-    "exit": "Túra bezárása",
-    "openProfile": "Profil megnyitása",
-    "meanwhile": "Abban az időben",
-    "loadingHistory": "Korabeli események betöltése…",
-    "childrenCount_one": "{{count}} gyermek",
-    "childrenCount_other": "{{count}} gyermek",
-    "prev": "Vissza",
-    "next": "Tovább",
-    "finish": "Megérkeztél"
-  },
   "supportInvite": {
     "title": "Támogasd a munkámat",
     "body": "A TreeMonk ingyenes, és az is marad. A támogatás nem kötelező és nem is elvárt — de ha jólesik, egy kis hozzájárulással segíted a munkát, a fejlesztést és a tesztelést. Nagyon hálás vagyok érte!",
-    "method": "Revolut / utalás",
-    "transferHint": "A linken utalni is tudsz, vagy beolvashatod a QR-kódot.",
-    "anytime": "Bármikor támogathatsz: a bal oldali sávban fent a ❤ gombbal.",
+    "anytime": "Később is megteheted: a bal oldali menü alján, a „Támogatás” gombbal.",
     "ok": "Rendben, köszönöm!"
-  },
-  "fsAnnounce": {
-    "title": "Készül az új FamilySearch-kapcsolat",
-    "body": "Dolgozunk az új FamilySearch-API kapcsolaton, hogy a fádat biztonságosan, a FamilySearch saját bejelentkezésén keresztül érhesd majd el.",
-    "body2": "Az integráció fejlesztés alatt áll, hamarosan érkezik. Addig a GEDCOM-import és -export, valamint minden eddigi funkció változatlanul elérhető.",
-    "ok": "Értem"
   },
   "start": {
     "title": "Hogyan kezdjük a családfád?",
-    "intro": "Válaszd ki, hogyan szeretnéd felépíteni az adatbázisod. Később bármikor válthatsz.",
+    "intro": "Egy családfa vagy a FamilySearch-höz kapcsolódik, vagy kézzel és GEDCOM-ból épül.",
     "fsTitle": "FamilySearch-ből indulok",
     "fsDesc": "Belépés a FamilySearch saját oldalán, majd a fád behozása mindennel: fotók, jegyzetek, források. A szinkron-funkciók bekapcsolnak.",
     "manualTitle": "Kézzel / GEDCOM-ból",
-    "manualDesc": "Üres fával indulsz, vagy egy GEDCOM-fájlt importálsz. A FamilySearch-funkciók később is bekapcsolhatók a Beállításokban.",
+    "manualDesc": "Üres fával indulsz, vagy egy GEDCOM-fájlt importálsz. A FamilySearch-höz később is létrehozhatsz egy másik családfát.",
     "confirmIntro": "Erősítsd meg a választásod — ez határozza meg, hogyan működik ez a családfa.",
     "back": "Vissza",
     "confirmBtn": "Megerősítem",
@@ -2625,9 +2361,7 @@
     "mP2": "Minden funkció helyben működik: fák, nyomozótábla, térképek, statisztikák.",
     "mP3": "GEDCOM-import és -export bármikor elérhető.",
     "mP4": "Az adataid kizárólag a saját gépeden vannak.",
-    "mRestriction": "Fontos: Kézi/GEDCOM-módban a FamilySearch-funkciók (belépés, import, szinkron) NEM érhetők el. A mód később csak új családfával vagy az adatbázis törlésével váltható.",
-    "comingSoon": "Hamarosan",
-    "fsComingDesc": "A FamilySearch-integráció hamarosan érkezik. Egyelőre a Kézi / GEDCOM móddal indulj."
+    "mRestriction": "Fontos: Kézi/GEDCOM-módban a FamilySearch-funkciók (belépés, import, szinkron) NEM érhetők el. A mód később csak új családfával vagy az adatbázis törlésével váltható."
   },
   "reimport": {
     "title": "FamilySearch – új családfa szükséges",
@@ -2643,7 +2377,6 @@
     "scanning": "Keresés folyamatban",
     "done": "Kész",
     "running": "Fut a háttérben is…",
-    "minimize": "Kicsinyítés (a háttérben fut tovább)",
     "changedCount": "{{count}} változás",
     "deletedCount": "{{count}} törölt/összevont",
     "deletedTag": "törölve az FS-en",
@@ -2652,11 +2385,8 @@
     "content": "{{count}} tartalom",
     "allUpToDate": "Minden naprakész — nincs változás a FamilySearch-en.",
     "stop": "Leállítás",
-    "allScanned": "Minden személy ellenőrizve.",
-    "pillScanning": "FS keresés {{pct}}%",
     "pillDone": "Hátra: {{count}}",
     "finish": "Bezárás",
-    "pillOpen": "Kattints a megnyitáshoz",
     "removed": "{{count}} törölt",
     "openProfile": "Adatlap",
     "openProfileHint": "A személy teljes adatlapja — a lista a bal alsó sarokban vár",
@@ -2664,7 +2394,6 @@
     "synced": "Frissítve",
     "dismiss": "Lista elvetése",
     "keepHint": "A lista bezárás után is megmarad: a bal alsó sarokból bármikor visszanyitható, amíg el nem veted.",
-    "pillBack": "Vissza a listához",
     "sortLabel": "Rendezés",
     "sort_most": "Legtöbb változás elöl",
     "sort_least": "Legkevesebb változás elöl",
@@ -2681,16 +2410,15 @@
     "showDone": "Megjelenítés",
     "allDone": "Minden találatot feldolgoztál.",
     "totalChanges": "Összesen {{count}} változás",
-    "pillAllDone": "Minden kész"
+    "pillAllDone": "Minden kész",
+    "pillTitle": "FamilySearch-változások"
   },
   "fsImport": {
     "growing": "Épül a fád…",
     "enriching": "Fotók, jegyzetek és források letöltése…",
     "stop": "Leállítás",
-    "done": "{{people}} személy · {{families}} család importálva",
-    "hint": "Az importálás a háttérben fut — közben nézheted, ahogy nő a fa.",
-    "open": "Megnyitás",
-    "minimize": "Kicsinyítés"
+    "done": "{{people, number}} személy · {{families, number}} család",
+    "finished": "Az import elkészült"
   },
   "fsExpand": {
     "btn": "Környezet behúzása",
@@ -2730,7 +2458,6 @@
     "time": "Időszak",
     "allTime": "Teljes időszak",
     "journey": "Életút",
-    "searchPerson": "Személy keresése…",
     "journeyOf": "{{count}} állomás",
     "noPlaces": "Ehhez a személyhez nincs geokódolt hely.",
     "emptyTitle": "Még nincs megjeleníthető hely",
@@ -2755,7 +2482,9 @@
         "fm": "Apai nagyanya ága",
         "mf": "Anyai nagyapa ága",
         "mm": "Anyai nagyanya ága"
-      }
+      },
+      "play": "Lejátszás",
+      "pause": "Szünet"
     },
     "base": {
       "auto": "Auto",
@@ -2772,29 +2501,28 @@
       "burial": "Temetés",
       "other": "Egyéb"
     },
-    "controls": "Beállítások"
+    "controls": "Beállítások",
+    "pickJourney": "Egy személy életútja",
+    "north": "Észak felülre",
+    "showAll": "Minden hely megmutatása"
   },
   "researchView": {
     "subtitle": "A személyeknél rögzített kutatási jegyzetek egy helyen",
-    "title": "Kutatási jegyzetek",
     "count": "{{count}} bejegyzés",
     "all": "Mind",
     "general": "Általános (nem személyhez kötött)",
-    "empty": "Még nincs kutatási jegyzet. A személy panel „Kutatás\" fülén rögzíthetsz."
+    "noMatch": "Nincs ilyen feljegyzés",
+    "emptyTitle": "Még nincs kutatási feljegyzés"
   },
   "plugins": {
     "title": "Bővítmények",
-    "sidebarSection": "Bővítmények",
     "sandboxBadge": "Elszigetelt panel — csak a helyi API-t éri el",
     "reload": "Újratöltés",
     "panelUnavailable": "A bővítménypanel nem érhető el (a bővítmény le van tiltva vagy hiányzik).",
-    "install": "Bővítmény telepítése",
-    "installed": "„{{name}}” telepítve. A kapcsolóval engedélyezheted.",
-    "installError": "A telepítés nem sikerült: {{error}}",
     "remove": "Bővítmény törlése",
     "removeConfirm": "Törlöd a(z) „{{name}}” bővítményt? A fájljai véglegesen törlődnek.",
-    "removed": "„{{name}}” törölve.",
-    "none": "Nincs telepített bővítmény. A bővítmények elszigetelt panelek, amelyek kizárólag a helyi API-n keresztül, saját jogosultságokkal érik el az adataidat.",
+    "none": "Nincs telepített bővítmény",
+    "noneNote": "A bővítmények elszigetelt panelek, amelyek kizárólag a helyi API-n keresztül, saját jogosultságokkal érik el az adataidat.",
     "securityNote": "A bővítmények homokozóban futnak: kizárólag a helyi API-hoz csatlakozhatnak a saját, szűkített tokenjükkel — külső hálózatot nem érnek el, így az adataid nem hagyhatják el a gépet. Telepítés után kapcsold be, ha elfogadod az alábbi jogosultságokat.",
     "scope": {
       "read": "olvasás",
@@ -2807,8 +2535,6 @@
     "flyoutEmpty": "Nincs aktív bővítmény",
     "manageDesc": "Telepített bővítmények engedélyezése, jogosultságaik áttekintése és eltávolítása.",
     "wizard": {
-      "title": "Bővítmény hozzáadása",
-      "step1Intro": "Mielőtt telepítesz, ezt érdemes tudni:",
       "reqSandbox": "A bővítmények elszigetelt panelben futnak: kizárólag a helyi API-t érik el a saját, szűkített tokenjükkel — külső hálózatot nem, így az adataid nem hagyhatják el a gépet.",
       "reqLangs": "Egy szabályos bővítmény magyar, angol és német nyelven adja meg a leírását és a menüpontjait; a francia, az olasz, a spanyol, az orosz, a lengyel és a portugál akkor támogatott, ha meg van adva — az első három nélkül a telepítő elutasítja.",
       "reqTheme": "A világos ÉS sötét témát is követnie kell — a hivatalos stíluskészlettel ez automatikus.",
@@ -2821,10 +2547,7 @@
       "successBody": "Bekapcsolás előtt nézd át, milyen jogosultságokat kér. A bekapcsolással ezeket engedélyezed — bármikor visszavonhatod a bővítmény kikapcsolásával.",
       "enableNow": "Engedélyezés most",
       "later": "Majd később",
-      "enabled": "„{{name}}” engedélyezve — ott van a Bővítmények menüben.",
-      "next": "Tovább",
-      "back": "Vissza",
-      "cancel": "Mégse"
+      "enabled": "„{{name}}” engedélyezve — ott van a Bővítmények menüben."
     },
     "menuGuide": "Bővítmény készítése",
     "copyForLlm": "Másolás AI-nak",
@@ -2833,7 +2556,6 @@
   },
   "geo": {
     "searchHint": "A helykeresés Enterre vagy a mezőből kilépéskor indul",
-    "pressEnter": "Nyomj Entert a kereséshez",
     "searchBtn": "Hely keresése"
   },
   "firstPerson": {
@@ -2847,7 +2569,7 @@
     "birthDate": "Születési dátum",
     "birthPlace": "Születési hely",
     "create": "Létrehozás",
-    "doneTitle": "Megvan az első személy! 🎉",
+    "doneTitle": "Megvan az első személy",
     "doneBody": "A fa mostantól köré épül: a kártyáján és a profilján tudsz szülőket, házastársat és gyerekeket hozzáadni — a fa nézet plusz gombjaival is.",
     "openProfile": "Profil megnyitása",
     "finish": "Kész",
@@ -2897,7 +2619,6 @@
     "smallText": "Néhány felirat kisebb betűmérettel fért el. Ellenőrizd nagyítva, és válassz nagyobb papírt a nyomtatáshoz.",
     "outputError": "Nem sikerült a mentés vagy a nyomtatás.",
     "imageError": "Nem sikerült betölteni a sablon képét vagy betűtípusát.",
-    "retry": "Újrapróbálkozás",
     "archive": "Családi levéltár",
     "deco": "Art deco",
     "atlas": "Nemzedékek atlasza",
@@ -2936,7 +2657,6 @@
   "whole": {
     "name": "Teljes családfa",
     "summary": "{{people}} személy · {{families}} család · {{groups}} különálló csoport",
-    "intro": "Minden rögzített személy és családi kapcsolat, generációs korlát nélkül. Görgő: nagyítás; húzás: mozgatás; dupla kattintás a személyre: adatlap.",
     "legend": "Kártya: személy · Közös csomópont: család · Szaggatott vonal: örökbefogadó, nevelő vagy mostoha kapcsolat",
     "group": "{{n}}. csoport · {{count}} személy",
     "childLink": "Szülő–gyermek kapcsolat",
@@ -2944,7 +2664,6 @@
     "family": "Család",
     "vertical": "Fentről lefelé",
     "horizontal": "Balról jobbra",
-    "search": "Személy megkeresése…",
     "dataWarning": "Hiányzó hivatkozás vagy körkörös származás van az adatokban. A meglévő személyek mind megjelennek; az Adathibák oldalon ellenőrizhetők.",
     "failed": "Az elrendezés nem készíthető el.",
     "loading": "A teljes családfa elrendezése…",
@@ -2969,7 +2688,9 @@
     "compactLegend": "Kártya: személy · Számozott csomópont: család · Nyíl: gyermek · Szaggatott vonal: örökbefogadó, nevelő vagy mostoha kapcsolat",
     "columns": "Oszlopok",
     "layout": "Elrendezés",
-    "columnHint": "Kevesebb oszlop: nagyobb feliratok, hosszabb tekercs. Ez a nézet a rokoni kapcsolatokat követi, nem generációs sorokat."
+    "columnHint": "Kevesebb oszlop: nagyobb feliratok, hosszabb tekercs. Ez a nézet a rokoni kapcsolatokat követi, nem generációs sorokat.",
+    "find": "Személy megkeresése",
+    "hint": "Görgő: nagyítás. Húzás: mozgatás. Dupla kattintás egy személyre: adatlap."
   },
   "voice": {
     "title": "Hangjegyzetek",
@@ -3020,6 +2741,106 @@
     "speaker": "Hangszóró",
     "speakerDesc": "Ezen szólnak a felvételek.",
     "speakerUnsupported": "Ebben a böngészőben a rendszer alapértelmezett hangszórója szól.",
-    "testSpeaker": "Hangszóró próba"
+    "testSpeaker": "Hangszórópróba",
+    "try": "Kipróbálás"
+  },
+  "stats": {
+    "nPeople": "{{count, number}} személy",
+    "nMen": "{{count, number}} férfi",
+    "nWomen": "{{count, number}} nő",
+    "nUnknownSex": "{{count, number}} ismeretlen nemű",
+    "nFamilies": "{{count, number}} család",
+    "nGenerations": "{{count, number}} generáció",
+    "countFamilies": "{{count, number}} pár",
+    "showMore": "Még {{count, number}}",
+    "showAll": "Mind a {{count, number}}",
+    "andMore": "és még {{count, number}}",
+    "sections": "A statisztika részei",
+    "tab": {
+      "overview": "Összegzés",
+      "ancestors": "Ősök",
+      "population": "Népesség",
+      "names": "Nevek",
+      "places": "Helyek",
+      "occupations": "Foglalkozások"
+    },
+    "nobody": "Ebben a körben nincs senki.",
+    "ageAtDeath": "Halálozási kor",
+    "diedAged": "{{from}}–{{to}} évesen haltak meg",
+    "missingField": "Hiányzik: {{field}}",
+    "field": {
+      "name": "név",
+      "sex": "nem",
+      "birthDate": "születési dátum",
+      "birthPlace": "születési hely",
+      "deathDate": "halálozási dátum",
+      "deathPlace": "halálozási hely",
+      "marriageDate": "házasság dátuma",
+      "marriagePlace": "házasság helye",
+      "occupation": "foglalkozás",
+      "photo": "fénykép",
+      "source": "forrás"
+    },
+    "ancestorsOf": "{{name}} ősei",
+    "generation": {
+      "1": "Szülők",
+      "2": "Nagyszülők",
+      "3": "Dédszülők"
+    },
+    "generationN": "{{n}}. generáció",
+    "openEnds": "Itt érdemes folytatni",
+    "openEndsNote": "A legközelebbi ősök, akiknek még nincs meg valamelyik szülője.",
+    "missingFather": "apja nem ismert",
+    "missingMother": "anyja nem ismert",
+    "missingBoth": "szülei nem ismertek",
+    "birthsDeaths": "Születések és halálozások",
+    "bornBetween": "Születtek: {{period}}",
+    "diedBetween": "Meghaltak: {{period}}",
+    "marriedBetween": "Házasságot kötöttek: {{period}}",
+    "months": "Az év hónapjai",
+    "lifespans": "Meddig éltek",
+    "lifespansOpen": "Aki {{year}}-ben vagy később született, még élhet, ezért ők nem szerepelnek.",
+    "median": "Középső életkor",
+    "halfLived": "a felük eddig élt",
+    "middleHalf": "a középső felük",
+    "weddingAges": "Hány évesen házasodtak",
+    "weddingAgesFound": "A férfiak fele {{husband}}, a nők fele {{wife}} éves koráig megházasodott.",
+    "husbands": "férfiak",
+    "wives": "nők",
+    "couples": "Pár",
+    "people": "Fő",
+    "surnames": "Vezetéknevek",
+    "menNames": "Férfinevek",
+    "womenNames": "Női nevek",
+    "givenNote": "A használt, annak híján az első keresztnév.",
+    "records": "Rekordok",
+    "record": {
+      "earliestBirth": "Legkorábbi születés",
+      "longestLife": "Leghosszabb élet",
+      "mostChildren": "Legtöbb gyermek",
+      "youngestParent": "Legfiatalabb szülő",
+      "oldestParent": "Legidősebb szülő",
+      "longestMarriage": "Leghosszabb házasság",
+      "widestAgeGap": "Legnagyobb korkülönbség",
+      "latestBirth": "Legkésőbbi születés"
+    },
+    "missingN": "{{count, number}} hiányzik",
+    "longestLine": "a leghosszabb ágon",
+    "childrenPerFamily": "átlagosan {{children}} gyermek",
+    "knownAncestors": "Ismert ősök",
+    "openLines": "Nyitott ágak",
+    "openLinesNote": "hiányzik legalább egy szülő",
+    "implexNote": "{{people}} ős {{places}} helyen",
+    "livedOnAverage": "átlagosan {{count}} évet éltek",
+    "byGeneration": "Ősök generációnként",
+    "byGenerationNote": "Hányan ismertek annyiból, ahányan lehetnének.",
+    "weddings": "Esküvők",
+    "alive": "Élők",
+    "dead": "Elhunytak",
+    "noData": "Ehhez még nincs adat.",
+    "surnameYears": "Az első és az utolsó viselőjük születési éve.",
+    "occupations": "Miből éltek",
+    "birthPlaces": "Születési helyek",
+    "deathPlaces": "Halálozási helyek"
   }
 }

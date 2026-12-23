@@ -1,230 +1,124 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type PointerEvent, type SyntheticEvent } from 'react'
+import { Crop, ImageUp, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { ImageUp, RotateCcw, Trash2, ZoomIn } from 'lucide-react'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
-import { mediaThumb } from '@/lib/mediaUrl'
-import {
-  DEFAULT_FRAME,
-  frameOverflow,
-  frameStyle,
-  frameToJson,
-  frameToRegion,
-  parseFrame,
-  type PhotoFrame
-} from '@/lib/photoFrame'
-import { fullName } from '@/lib/utils'
 import type { Person } from '@shared/types'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog'
+import { percent, SliderRow } from '@/components/ui/slider'
+import { mediaThumb } from '@/lib/mediaUrl'
+import { choosePhoto, framePhoto, removePhoto } from '@/lib/personPhoto'
+import { DEFAULT_FRAME, frameOverflow, frameStyle, parseFrame, type PhotoFrame } from '@/lib/photoFrame'
+import { fullName } from '@/lib/utils'
 
-const clamp01 = (n: number): number => (n < 0 ? 0 : n > 1 ? 1 : n)
+const within = (n: number): number => Math.min(1, Math.max(0, n))
 
-/**
- * Lets the user reposition (drag) and zoom (slider) a profile photo so a cut-off
- * head can be framed. The preview uses the EXACT same CSS as PersonAvatar, so
- * what you see here is what every avatar will show.
- */
-export function PhotoFrameDialog({
-  open,
-  person,
-  onOpenChange,
-  onChanged,
-  onReplace
-}: {
-  open: boolean
-  person: Person
-  onOpenChange: (v: boolean) => void
-  /** Called with the updated person after the framing is saved. */
-  onChanged: (p: Person) => void
-  /** Open the file picker to swap the photo entirely. */
-  onReplace: () => void
-}): JSX.Element {
+/** Moves and enlarges somebody's picture until the face is in the middle. It is drawn
+ *  as every avatar draws it, so this is what will be seen everywhere. */
+export function PhotoFrameDialog({ person, onClose }: { person: Person; onClose: () => void }): JSX.Element {
   const { t } = useTranslation()
-  const [frame, setFrame] = useState<PhotoFrame>(() => parseFrame(person.profilePhotoCrop))
-  const [saving, setSaving] = useState(false)
-  const boxRef = useRef<HTMLDivElement>(null)
-  const drag = useRef<{ x: number; y: number } | null>(null)
+  const [frame, setFrame] = useState(() => parseFrame(person.profilePhotoCrop))
+  const [busy, setBusy] = useState(false)
+  const held = useRef<{ x: number; y: number } | null>(null)
 
-  const url = person.profilePhotoId ? mediaThumb(person.profilePhotoId, 512) : null
-
-  const onPointerDown = (e: React.PointerEvent): void => {
-    drag.current = { x: e.clientX, y: e.clientY }
-    e.currentTarget.setPointerCapture(e.pointerId)
-  }
-  const onPointerMove = (e: React.PointerEvent): void => {
-    if (!drag.current) return
-    const box = boxRef.current
-    if (!box) return
-    const dx = e.clientX - drag.current.x
-    const dy = e.clientY - drag.current.y
-    drag.current = { x: e.clientX, y: e.clientY }
-    // Map the pixel drag to a pan fraction via the actual overflow, so the image
-    // follows the cursor 1:1 and the full (zoom-dependent) range is reachable.
+  const drag = (e: PointerEvent<HTMLDivElement>): void => {
+    if (!held.current) return
+    const { clientWidth, clientHeight } = e.currentTarget
+    const dx = e.clientX - held.current.x
+    const dy = e.clientY - held.current.y
+    held.current = { x: e.clientX, y: e.clientY }
+    // The picture goes with the pointer, as far as there is something of it to show.
     setFrame((f) => {
-      const ov = frameOverflow(f)
-      const ovX = ov.x * box.clientWidth
-      const ovY = ov.y * box.clientHeight
+      const over = frameOverflow(f)
       return {
         ...f,
-        x: ovX > 0 ? clamp01(f.x - dx / ovX) : f.x,
-        y: ovY > 0 ? clamp01(f.y - dy / ovY) : f.y
+        x: over.x > 0 ? within(f.x - dx / (over.x * clientWidth)) : f.x,
+        y: over.y > 0 ? within(f.y - dy / (over.y * clientHeight)) : f.y
       }
     })
   }
-
-  // The image's real aspect ratio drives the pan range — read it once it loads
-  // (overrides any stale stored value).
-  const onImgLoad = (e: React.SyntheticEvent<HTMLImageElement>): void => {
-    const img = e.currentTarget
-    if (!img.naturalWidth || !img.naturalHeight) return
-    const a = img.naturalWidth / img.naturalHeight
-    setFrame((f) => (Math.abs(f.a - a) < 0.0001 ? f : { ...f, a }))
+  const measure = ({ currentTarget: image }: SyntheticEvent<HTMLImageElement>): void => {
+    if (image.naturalWidth && image.naturalHeight)
+      setFrame((f) => ({ ...f, a: image.naturalWidth / image.naturalHeight }))
   }
-  const onPointerUp = (e: React.PointerEvent): void => {
-    drag.current = null
-    e.currentTarget.releasePointerCapture(e.pointerId)
-  }
-
-  const save = async (): Promise<void> => {
-    setSaving(true)
+  const finish = async (work: Promise<void>): Promise<void> => {
+    setBusy(true)
     try {
-      const updated = await window.api.people.update(person.id, {
-        profilePhotoCrop: frameToJson(frame)
-      })
-      // Auto-tag: the profile-photo crop marks WHERE this person is on that
-      // image. Upsert a photo region at the crop rectangle (best-effort — a tag
-      // hiccup must never block saving the framing).
-      if (person.profilePhotoId) {
-        try {
-          const rect = frameToRegion(frame)
-          const existing = (await window.api.regions.forDocument(person.profilePhotoId)).find(
-            (r) => r.personId === person.id
-          )
-          if (existing) await window.api.regions.update(existing.id, rect)
-          else await window.api.regions.create({ documentId: person.profilePhotoId, personId: person.id, ...rect })
-        } catch {
-          /* non-fatal */
-        }
-      }
-      onChanged(updated)
-      onOpenChange(false)
+      await work
+      onClose()
     } finally {
-      setSaving(false)
-    }
-  }
-
-  /** Clear the profile photo (keeps the underlying document) and drop the tag
-   *  that its crop auto-created. */
-  const remove = async (): Promise<void> => {
-    setSaving(true)
-    try {
-      const oldDoc = person.profilePhotoId
-      const updated = await window.api.people.update(person.id, {
-        profilePhotoId: null,
-        profilePhotoCrop: null
-      })
-      if (oldDoc) {
-        try {
-          const mine = (await window.api.regions.forDocument(oldDoc)).find((r) => r.personId === person.id)
-          if (mine) await window.api.regions.remove(mine.id)
-        } catch {
-          /* non-fatal */
-        }
-      }
-      onChanged(updated)
-      onOpenChange(false)
-    } finally {
-      setSaving(false)
+      setBusy(false)
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle>{t('photo.frameTitle', { name: fullName(person) })}</DialogTitle>
-        </DialogHeader>
-
-        {url ? (
-          <div className="flex flex-col items-center gap-4">
-            <div
-              ref={boxRef}
-              onPointerDown={onPointerDown}
-              onPointerMove={onPointerMove}
-              onPointerUp={onPointerUp}
-              className="relative h-64 w-64 cursor-grab touch-none select-none overflow-hidden rounded-full border-2 border-border bg-muted active:cursor-grabbing"
-              title={t('photo.dragHint')}
-            >
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader icon={Crop} title={t('photo.adjust')} note={fullName(person)} />
+        <div className="flex flex-col items-center gap-4">
+          <div
+            onPointerDown={(e) => {
+              held.current = { x: e.clientX, y: e.clientY }
+              e.currentTarget.setPointerCapture(e.pointerId)
+            }}
+            onPointerMove={drag}
+            onPointerUp={() => (held.current = null)}
+            onPointerCancel={() => (held.current = null)}
+            className="relative h-60 w-60 cursor-grab touch-none select-none overflow-hidden rounded-full bg-muted ring-1 ring-border active:cursor-grabbing"
+          >
+            {person.profilePhotoId && (
               <img
-                src={url}
+                src={mediaThumb(person.profilePhotoId, 512)}
                 alt={fullName(person)}
-                className="pointer-events-none"
                 style={frameStyle(frame)}
                 draggable={false}
-                onLoad={onImgLoad}
+                onLoad={measure}
+                className="pointer-events-none"
               />
-            </div>
-            <p className="text-center text-xs text-muted-foreground">{t('photo.dragHint')}</p>
-
-            <div className="flex w-full items-center gap-2">
-              <ZoomIn className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <input
-                type="range"
-                min={1}
-                max={4}
-                step={0.02}
-                value={frame.scale}
-                onChange={(e) => setFrame((f) => ({ ...f, scale: Number(e.target.value) }))}
-                className="h-2 w-full cursor-pointer accent-[hsl(var(--primary))]"
-              />
-              <button
-                type="button"
-                onClick={() => setFrame(DEFAULT_FRAME)}
-                title={t('photo.reset')}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              >
-                <RotateCcw className="h-4 w-4" />
-              </button>
-            </div>
+            )}
           </div>
-        ) : (
-          <p className="py-6 text-center text-sm text-muted-foreground">{t('photo.none')}</p>
-        )}
-
-        {/* flex-wrap so the four buttons never overflow the narrow dialog: the
-            primary pair (ml-auto) drops to its own right-aligned row when the
-            long (e.g. German) labels don't all fit on one line. */}
-        <DialogFooter className="flex-wrap items-center gap-2">
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" className="gap-2" onClick={onReplace}>
-              <ImageUp className="h-4 w-4" />
+          <p className="text-xs text-muted-foreground">{t('photo.dragHint')}</p>
+          <SliderRow
+            className="w-full"
+            label={t('photo.zoom')}
+            min={1}
+            max={4}
+            step={0.02}
+            value={frame.scale}
+            format={percent}
+            onChange={(scale) => setFrame((f) => ({ ...f, scale }))}
+          />
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                onClose()
+                void choosePhoto(person.id)
+              }}
+            >
+              <ImageUp />
               {t('photo.replace')}
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="gap-2 text-destructive hover:text-destructive"
-              disabled={!person.profilePhotoId || saving}
-              onClick={() => void remove()}
-            >
-              <Trash2 className="h-4 w-4" />
-              {t('photo.remove')}
+            <Button variant="outline" size="sm" onClick={() => setFrame((f): PhotoFrame => ({ ...DEFAULT_FRAME, a: f.a }))}>
+              {t('photo.reset')}
             </Button>
           </div>
-          <div className="flex gap-2 ml-auto">
-            <Button type="button" variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="button" size="sm" disabled={!url || saving} onClick={() => void save()}>
-              {t('common.save')}
-            </Button>
-          </div>
+        </div>
+        <DialogFooter>
+          <Button
+            variant="ghost"
+            className="mr-auto text-destructive hover:text-destructive"
+            onClick={() => void finish(removePhoto(person, parseFrame(person.profilePhotoCrop)))}
+          >
+            <Trash2 />
+            {t('photo.remove')}
+          </Button>
+          <Button variant="outline" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button busy={busy} onClick={() => void finish(framePhoto(person, frame))}>
+            {t('common.save')}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

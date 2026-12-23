@@ -806,19 +806,6 @@ export interface RelationshipPath {
   relations: RelationKind[]
 }
 
-/** A user-added "famous person" row. The famous-relatives feature was removed,
- *  but the table/repo are kept inert so existing databases and the merge logic
- *  stay valid without a migration. */
-export interface CustomFamous {
-  id: string
-  name: string
-  birthYear: number | null
-  deathYear: number | null
-  occupation: string | null
-  url: string | null
-}
-export type CustomFamousInput = Omit<CustomFamous, 'id'>
-
 // ---- Sanity check (data issues) ----
 
 export type SanitySeverity = 'high' | 'medium' | 'low'
@@ -827,15 +814,19 @@ export type SanitySeverity = 'high' | 'medium' | 'low'
 export type SanityFix =
   | { kind: 'markDeceased'; personId: string; personName: string }
   /** Swap husband ↔ wife on a family (parents entered in the wrong slots). */
-  | { kind: 'swapParents'; familyId: string; husbandId: string; wifeId: string; label: string }
+  | { kind: 'swapParents'; familyId: string }
   /** Move a lone parent into the slot that matches their sex. */
-  | { kind: 'moveParentSlot'; familyId: string; personId: string; to: 'husband' | 'wife'; personName: string }
+  | { kind: 'moveParentSlot'; familyId: string }
+
+/** A piece of what an issue says: text, or a person or a kind of event, which are
+ *  put into words where they are shown. */
+export type IssuePart = string | { person: string } | { event: string }
 
 export interface SanityIssue {
   id: string
   rule: string
   severity: SanitySeverity
-  detail: string
+  detail: IssuePart[]
   people: { id: string; name: string }[]
   /** Stable key (rule + sorted person ids) for dismissing false positives. */
   key?: string
@@ -845,25 +836,22 @@ export interface SanityIssue {
 
 // ---- Undoable deletion snapshots ----
 
+/** A row that went with something deleted, as it stood in its table. */
+export interface SnapshotRow {
+  table: string
+  row: Record<string, string | number | null>
+}
+
 /** Everything needed to fully restore a deleted person. */
 export interface PersonSnapshot {
   person: Person
+  /** The families they were a partner in. */
   husbandOf: string[]
   wifeOf: string[]
-  childOf: {
-    familyId: string
-    ordinal: number
-    /** Per-parent (and legacy) relation types, so undo restores adopted/foster/step. */
-    relation?: string | null
-    fatherRelation?: string | null
-    motherRelation?: string | null
-  }[]
-  documentIds: string[]
-  citations: Citation[]
-  noteIds: string[]
-  /** Families removed because deleting this person left them empty (no spouses,
-   *  no children) — kept so undo can recreate them. */
-  emptiedFamilies?: Family[]
+  /** Whatever else goes with a person: their place among the children, names, jobs,
+   *  documents, godparents, to-dos … First of all the families that were left without
+   *  anybody. */
+  rows: SnapshotRow[]
   /** The person's voice notes. Their audio is kept aside until the next start
    *  (desktop) or for a while in memory (browser), so undo can restore it. */
   voiceNotes?: VoiceNoteSnapshot[]
@@ -872,8 +860,8 @@ export interface PersonSnapshot {
 /** A deleted document (the media file is kept on disk so it can be restored). */
 export interface DocumentSnapshot {
   document: DocumentRecord
-  /** Per-person fact tags of the attachments (personId → BIRT/DEAT/… or null). */
-  eventTags?: Record<string, string | null>
+  /** The document itself, whom it belongs to, and who is marked on it. */
+  rows: SnapshotRow[]
 }
 
 export interface BoardMeta {
@@ -920,34 +908,8 @@ export interface AtlasPoint {
   lon: number
   /** Extra label for 'other' events (the event's type/value). */
   detail: string | null
-}
-
-export type MapEventKind = 'birth' | 'death' | 'marriage'
-
-export interface MapEvent {
-  kind: MapEventKind
-  personId: string
-  personName: string
-  year: string
-}
-
-export interface MapMarker {
-  name: string
-  lat: number
-  lon: number
-  events: MapEvent[]
-}
-
-/** A historical event near a place in a given era (from Wikidata), for the map's
- *  "what was happening" overlay + side panel. */
-export interface HistEvent {
-  id: string
-  title: string
-  date: string | null
-  year: number | null
-  lat: number
-  lon: number
-  url: string
+  /** What an 'other' event is, as recorded: "military", "education"… */
+  type: string | null
 }
 
 // ---- Local API server (Settings-toggled, 127.0.0.1-only) ----
@@ -1195,11 +1157,13 @@ export interface AuditEntry {
   /** Primary key (or "a:b" for join tables) of the affected row. */
   entityId: string
   action: 'create' | 'update' | 'delete'
-  /** Best-effort human label (a person's name, a document title, …). */
+  /** The name of the person, or the name variant, as it was written then. */
+  name: Pick<Person, 'givenName' | 'patronymic' | 'surname'> | null
+  /** What anything else is called: the title of a document, of a source, … */
   label: string
-  /** The related person id for click-through, when the row is/belongs to a person. */
-  personId: string | null
-  /** For updates: which columns changed and how. */
+  /** Whom it is about: the person, both of a couple, whoever a fact belongs to. */
+  personIds: string[]
+  /** Which columns changed and how; of a new or deleted row, everything in it. */
   fields: { field: string; from: string | null; to: string | null }[]
   /** Whether this entry has already been reverted. */
   undone: boolean
@@ -1217,7 +1181,7 @@ export interface AuditImpact {
 
 /** Filter + keyset cursor for paging the audit log at scale. */
 export interface AuditFilter {
-  /** Free-text match against the entry's label (names, places, titles, …). */
+  /** Words to be found in the entry or in the names of those it is about. */
   search?: string
   /** Restrict to one entity category ('person' | 'family' | …); '' = all. */
   entity?: string
@@ -1248,18 +1212,6 @@ export interface DuplicateCandidate {
   reasons: string[]
 }
 
-/** A set of names — surnames OR given names — that are spelling/accent variants
- *  of one another (e.g. "József" / "Jozsef", "Kovács" / "Kovacs"). */
-export interface NameGroup {
-  /** The folded key the variants share (internal). */
-  key: string
-  /** The most common spelling — suggested as the canonical form. */
-  suggested: string
-  /** Total people across all variants. */
-  total: number
-  variants: { name: string; count: number }[]
-}
-
 /** The survivor's final field values, chosen field-by-field in the merge dialog. */
 export interface MergeResolution {
   givenName?: string
@@ -1281,17 +1233,9 @@ export interface MergeResolution {
   profilePhotoId?: string | null
 }
 
-/** Outcome of a merge: the survivor + the audit entry that can undo it + a tally. */
+/** Outcome of a merge: the survivor + the audit entry that can undo it. */
 export interface MergeResult {
   survivorId: string
   /** audit_log seq of the merge entry — undo via `audit.revert(seq)`. */
   auditSeq: number
-  moved: {
-    families: number
-    children: number
-    documents: number
-    events: number
-    citations: number
-    other: number
-  }
 }

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BoardEdge, BoardNode } from '@shared/types'
 import type { InvestigationPlan } from '@/lib/boardWizard'
-import { useBoardStore } from '../useBoardStore'
+import { CARD, freePlace, useBoardStore } from '../useBoardStore'
 
 const nodes = new Map<string, BoardNode>()
 const edges = new Map<string, BoardEdge>()
@@ -56,6 +56,28 @@ beforeEach(async () => {
   useBoardStore.getState().prepareFocus('main', '')
   useBoardStore.setState({ nodes: [], edges: [], loaded: false, pendingSpotlightId: null })
   await useBoardStore.getState().load()
+})
+
+describe('freePlace', () => {
+  it('starts in the middle and fills what is in view before it covers anything', () => {
+    useBoardStore.setState({ nodes: [] })
+    const view = { x: -600, y: -400, w: 1200, h: 800 }
+    const places = Array.from({ length: 9 }, () => {
+      const place = freePlace(view)
+      useBoardStore.getState().add('person', place, { height: CARD.height })
+      return place
+    })
+    expect(places[0]).toEqual({ x: -CARD.width / 2, y: -CARD.height / 2 })
+    for (const { x, y } of places) {
+      expect(x >= -600 && x + CARD.width <= 600 && y >= -400 && y + CARD.height <= 400).toBe(true)
+    }
+    const covers = places.flatMap((a, i) =>
+      places.slice(i + 1).filter((b) => Math.abs(a.x - b.x) < CARD.width && Math.abs(a.y - b.y) < CARD.height)
+    )
+    expect(covers).toEqual([])
+    const tenth = freePlace(view)
+    expect(Math.hypot(tenth.x - places[0].x, tenth.y - places[0].y)).toBeLessThan(90)
+  })
 })
 
 describe('durable investigation assembly', () => {

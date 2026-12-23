@@ -1,7 +1,8 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
-import { formatDisplayDate, maskDateTyping } from '@/lib/dates'
+import { DropList, DropListItem } from '@/components/ui/popover'
+import { formatDisplayDate, fromDisplayFormat, maskDateTyping } from '@shared/dates'
 import { smartNormalizeDate } from '@/lib/smartDate'
 import { useSettings } from '@/store/useSettings'
 
@@ -61,10 +62,11 @@ export const DateInput = React.forwardRef<HTMLInputElement, DateInputProps>(
           title={t('person.dateQualifierHint')}
           value={shown}
           onChange={(e) => {
-            const v = maskDateTyping(e.target.value)
-            setDraft(v)
-            onValueChange(v)
-            lookup(v)
+            const typed = maskDateTyping(e.target.value)
+            const date = fromDisplayFormat(typed, dateFormat)
+            setDraft(typed)
+            onValueChange(date)
+            lookup(date)
             setOpen(true)
           }}
           onFocus={(e) => {
@@ -82,26 +84,21 @@ export const DateInput = React.forwardRef<HTMLInputElement, DateInputProps>(
           }}
           {...rest}
         />
-        {open && suggestion && (
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault()
-              onValueChange(suggestion)
+        <DropList open={open && !!suggestion} role="listbox">
+          <DropListItem
+            onClick={() => {
+              onValueChange(suggestion!)
               setSuggestion(null)
               setDraft(null) // revert to the formatted display of the applied value
               setOpen(false)
               // Commit right away so the canonical value persists.
               setTimeout(() => onCommit?.(), 0)
             }}
-            className="absolute left-0 top-full z-50 mt-1 w-full truncate rounded-md border border-border bg-popover px-3 py-1.5 text-left text-sm shadow-md hover:bg-accent"
           >
-            {/* Preview in the SAME display format the committed value will show
-                (storage stays the ISO `suggestion` via onValueChange above) —
-                otherwise the dropdown shows raw ISO while the field shows eu/us. */}
-            {formatDisplayDate(suggestion, dateFormat, i18n.language)}
-          </button>
-        )}
+            {/* In the format the field itself will show it in; stored is the ISO date. */}
+            {formatDisplayDate(suggestion ?? '', dateFormat, i18n.language)}
+          </DropListItem>
+        </DropList>
       </div>
     )
   }

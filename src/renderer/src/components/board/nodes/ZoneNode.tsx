@@ -1,37 +1,41 @@
-import { memo, useEffect, useState } from 'react'
+import { memo } from 'react'
 import { NodeResizer, type NodeProps } from '@xyflow/react'
 import { Layers } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { useBoardStore, type BoardNodeData } from '../useBoardStore'
-import { useTranslation } from 'react-i18next'
+import { useCork, useEditing } from './BoardCard'
 
-const ZONE_COLORS = ['#6366f1', '#ef4444', '#22c55e', '#eab308', '#a855f7', '#0ea5e9']
+const COLORS = ['#6366f1', '#ef4444', '#22c55e', '#eab308', '#a855f7', '#0ea5e9']
 
-/** Investigation Zone — a translucent colored box that encloses & moves nodes. */
-function ZoneNodeImpl({ id, data, selected }: NodeProps): JSX.Element {
+/** A coloured sheet under the cards that belong together; it takes them along. */
+function ZoneNodeImpl({ id, data: nodeData, selected }: NodeProps): JSX.Element {
   const { t } = useTranslation()
-  const d = data as BoardNodeData
-  const update = useBoardStore((s) => s.updateNodeData)
-  const persist = useBoardStore((s) => s.persistNode)
-  const editReq = useBoardStore((s) => s.editingNodeId === id)
-  const requestEdit = useBoardStore((s) => s.requestEdit)
-  const actionTotal = useBoardStore(s => s.nodes.reduce((total, node) => total + Number(node.data.parentZoneId === id && node.data.researchAction === true), 0))
-  const actionDone = useBoardStore(s => s.nodes.reduce((total, node) => total + Number(node.data.parentZoneId === id && node.data.researchAction === true && node.data.actionDone === true), 0))
-  const [editing, setEditing] = useState(false)
-  const color = d.color ?? '#6366f1'
-
-  useEffect(() => {
-    if (editReq) {
-      setEditing(true)
-      requestEdit(null)
-    }
-  }, [editReq, requestEdit])
+  const data = nodeData as BoardNodeData
+  const cork = useCork()
+  const save = useBoardStore((s) => s.saveNodeData)
+  /** The steps of the search on this sheet, and how many of them are done. */
+  const steps = useBoardStore((s) => {
+    const all = s.nodes.filter((n) => n.data.parentZoneId === id && n.data.researchAction)
+    return `${all.filter((n) => n.data.actionDone).length}/${all.length}`
+  })
+  const [done, total] = steps.split('/').map(Number)
+  const [editing, setEditing] = useEditing(id)
+  const color = data.color ?? COLORS[0]
 
   return (
-    <div className={cn('relative h-full w-full', selected && 'rounded ring-2 ring-offset-2 ring-offset-transparent ring-primary/60')}>
-      {/* Aged paper sheet (no frame) — a separate layer behind the label/handles
-          carrying the paper texture, soft shadow and a faint wash of the zone colour. */}
-      <div className="tm-zone-paper" style={{ ['--zone' as string]: color }} />
+    <div className={cn('relative h-full w-full', cork && 'tm-paper', selected && 'rounded-lg ring-2 ring-primary/60')}>
+      <div
+        className={cork ? 'tm-zone-paper' : 'absolute inset-0 rounded-xl border'}
+        style={
+          cork
+            ? { ['--zone' as string]: color }
+            : {
+                borderColor: `color-mix(in srgb, ${color} 45%, transparent)`,
+                backgroundColor: `color-mix(in srgb, ${color} 7%, hsl(var(--card)))`
+              }
+        }
+      />
       <NodeResizer
         isVisible={selected}
         minWidth={180}
@@ -39,52 +43,57 @@ function ZoneNodeImpl({ id, data, selected }: NodeProps): JSX.Element {
         lineClassName="!border-transparent"
         handleClassName="!h-3 !w-3 !rounded-sm !border-2 !bg-background"
         handleStyle={{ borderColor: color }}
-        onResizeEnd={(_, p) => {
-          update(id, { width: Math.round(p.width), height: Math.round(p.height) })
-          persist(id)
-        }}
+        onResizeEnd={(_, { width, height }) => save(id, { width: Math.round(width), height: Math.round(height) })}
       />
-      {/* Header — grab here to drag the whole zone (+ its contents). */}
+      {/* The tab one takes the sheet by. */}
       <div
-        className="absolute -top-3 left-3 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-white shadow-md"
-        style={{ background: color }}
+        className="absolute -top-3 left-3 flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-white shadow-md"
+        style={{ background: `color-mix(in srgb, ${color} 85%, black)` }}
         onDoubleClick={() => setEditing(true)}
       >
         <Layers className="h-3 w-3" />
         {editing ? (
           <input
             autoFocus
-            className="nodrag w-32 bg-transparent text-white outline-none placeholder:text-white/60"
-            defaultValue={d.label ?? ''}
+            className="nodrag w-40 bg-transparent outline-none placeholder:text-white/60"
+            defaultValue={data.label ?? ''}
+            placeholder={t('board.addZone')}
             onBlur={(e) => {
-              update(id, { label: e.target.value })
-              persist(id)
+              save(id, { label: e.target.value.trim() })
               setEditing(false)
             }}
-            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           />
         ) : (
-          <span className="max-w-[40rem] truncate" title={d.label || undefined}>{d.label || t('board.addZone')}</span>
+          <span className="max-w-[40rem] truncate" title={data.label || undefined}>
+            {data.label || t('board.addZone')}
+          </span>
         )}
-        {actionTotal > 0 && <span data-testid="board-action-progress" className="ml-2 whitespace-nowrap rounded-full bg-white/20 px-2 py-0.5 normal-case tracking-normal">{t('board.wizard.v2.progress', { done: actionDone, total: actionTotal })}</span>}
+        {total > 0 && (
+          <span data-testid="board-action-progress" className="ml-1 whitespace-nowrap rounded-full bg-white/20 px-2 py-0.5">
+            {t('board.wizard.v2.progress', { done, total })}
+          </span>
+        )}
       </div>
-      {d.investigationColumns?.map((title, index) => (
-        <div key={index} className="pointer-events-none absolute top-7 border-b border-teal-900/20 pb-2 text-xs font-semibold text-teal-950 [overflow-wrap:anywhere]" style={{ left: 36 + index * 356, width: 300 }}>
+      {data.investigationColumns?.map((title, i) => (
+        <div
+          key={i}
+          className="pointer-events-none absolute top-7 border-b border-foreground/20 pb-2 text-xs font-semibold text-foreground/80 [overflow-wrap:anywhere]"
+          style={{ left: 36 + i * 356, width: 300 }}
+        >
           {title}
         </div>
       ))}
-
-      {/* Color swatches (visible when selected). */}
       {selected && (
-        <div className="nodrag absolute -bottom-3 left-1/2 flex -translate-x-1/2 gap-1 rounded-full border border-border bg-popover px-2 py-1 shadow-lg">
-          {ZONE_COLORS.map((c) => (
+        <div className="nodrag absolute -bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5 rounded-full border border-border bg-popover px-2 py-1 shadow-lg">
+          {COLORS.map((c) => (
             <button
               key={c}
-              onClick={() => {
-                update(id, { color: c })
-                persist(id)
-              }}
-              className="h-4 w-4 rounded-full border border-black/20"
+              type="button"
+              aria-label={c}
+              aria-pressed={c === color}
+              onClick={() => save(id, { color: c })}
+              className="h-4 w-4 rounded-full ring-1 ring-inset ring-black/20 aria-pressed:outline aria-pressed:outline-2 aria-pressed:outline-offset-1 aria-pressed:outline-primary"
               style={{ background: c }}
             />
           ))}

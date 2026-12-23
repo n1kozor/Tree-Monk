@@ -43,11 +43,6 @@ export interface TreeSvg {
   pieces: Piece[]
 }
 
-/** Flattens pieces into one SVG body (for the whole-canvas SVG / single page). */
-export function piecesInner(pieces: Piece[]): string {
-  return pieces.map((p) => p.svg).join('')
-}
-
 /** Everything the dialog collects to flesh out the cards + poster chrome. */
 export interface ExportContent {
   photos: boolean

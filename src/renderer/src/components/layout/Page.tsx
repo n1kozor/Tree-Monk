@@ -1,6 +1,7 @@
-import type { HTMLAttributes, ReactNode } from 'react'
-import { Search, X, type LucideIcon } from 'lucide-react'
+import { forwardRef, type HTMLAttributes, type ReactNode } from 'react'
+import { Search, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { IconTile } from '@/components/ui/icon-tile'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { VIEW_META } from '@/lib/viewMeta'
@@ -11,15 +12,19 @@ import type { View } from '@/store/useAppStore'
  * the ground under the user:
  *
  *   <Page>
- *     <PageHeader view="people" subtitle=… meta=… actions=… />   fixed
- *     <PageToolbar>search · filters</PageToolbar>                 fixed, optional
- *     …the page's own body (scrolls on its own)…
+ *     <PageHeader view="people" subtitle=… actions=… />   fixed
+ *     <PageToolbar>search · filters</PageToolbar>          fixed, optional
+ *     <PageBody>…</PageBody>                                scrolls
  *   </Page>
  *
  * The header shows the same icon and name as the sidebar (VIEW_META), in the
- * same place and size on every page. Full-canvas pages (tree, map, board) keep
- * the whole surface for drawing and float their controls instead.
+ * same place and size on every page. All three share one column, so their left
+ * and right edges line up at any window size. Full-canvas pages (tree, map,
+ * board) keep the whole surface for drawing and float their controls instead.
  */
+
+/** The column everything on a page stands in. */
+export const PAGE_COLUMN = 'mx-auto w-full max-w-[1720px] px-6'
 
 /** Outer frame of a page: a column that fills the view and never scrolls itself. */
 export function Page({ className, children, ...rest }: HTMLAttributes<HTMLDivElement>): JSX.Element {
@@ -33,82 +38,92 @@ export function Page({ className, children, ...rest }: HTMLAttributes<HTMLDivEle
 interface PageHeaderProps {
   /** Takes the icon and the name from the sidebar's entry for this page. */
   view?: View
-  /** Overrides (pages outside the sidebar, e.g. a plugin). */
-  icon?: LucideIcon
+  /** Stands in the place of icon, title and subtitle: a page about somebody. */
+  head?: ReactNode
+  /** In place of the entry's own, on a page of a plugin. */
   iconNode?: ReactNode
   title?: ReactNode
   subtitle?: ReactNode
-  /** Small facts next to the title (counts, version). Use <PageMeta>. */
-  meta?: ReactNode
   /** Buttons and pickers on the right. */
   actions?: ReactNode
-  /** Extra rows inside the header (rarely needed — prefer <PageToolbar>). */
-  children?: ReactNode
-  className?: string
 }
 
-export function PageHeader({
-  view,
-  icon,
-  iconNode,
-  title,
-  subtitle,
-  meta,
-  actions,
-  children,
-  className
-}: PageHeaderProps): JSX.Element {
+export function PageHeader({ view, head, iconNode, title, subtitle, actions }: PageHeaderProps): JSX.Element {
   const { t } = useTranslation()
-  const metaOf = view ? VIEW_META[view] : undefined
-  const Icon = icon ?? metaOf?.icon
-  const heading = title ?? (metaOf ? t(metaOf.labelKey) : null)
+  const entry = view && VIEW_META[view]
 
   return (
     <header
       data-page-header=""
-      className={cn('shrink-0 border-b border-border/40 bg-background/40 px-6 py-3', className)}
+      // Header and toolbar are one block: only the last of them has the line below.
+      className="shrink-0 border-b border-border/50 bg-background/40 [&:has(+[data-page-toolbar])]:border-b-0"
     >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div className={cn(PAGE_COLUMN, 'flex min-h-[3.75rem] flex-wrap items-center gap-x-4 gap-y-2 py-3')}>
         <div className="flex min-w-0 flex-1 basis-64 items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
-            {iconNode ?? (Icon ? <Icon className="h-[18px] w-[18px]" /> : null)}
-          </span>
-          <div className="min-w-0">
-            <div className="flex min-w-0 items-center gap-2">
-              <h1 className="truncate text-lg font-semibold leading-tight">{heading}</h1>
-              {meta}
-            </div>
-            {subtitle && <p className="truncate text-xs leading-snug text-muted-foreground">{subtitle}</p>}
-          </div>
+          {head ?? (
+            <>
+              <IconTile icon={iconNode ? undefined : entry?.icon}>{iconNode}</IconTile>
+              <div className="min-w-0">
+                <h1 className="truncate text-lg font-semibold leading-tight">{title ?? (entry && t(entry.labelKey))}</h1>
+                {subtitle && (
+                  <p
+                    title={typeof subtitle === 'string' ? subtitle : undefined}
+                    className="truncate text-xs leading-snug text-muted-foreground"
+                  >
+                    {subtitle}
+                  </p>
+                )}
+              </div>
+            </>
+          )}
         </div>
         {actions && <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>}
       </div>
-      {children}
     </header>
-  )
-}
-
-/** A quiet pill next to a page title: "120 people", "3 open", "v2.0.0". */
-export function PageMeta({ children, className }: { children: ReactNode; className?: string }): JSX.Element {
-  return (
-    <span
-      className={cn(
-        'shrink-0 rounded-full bg-secondary/70 px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground',
-        className
-      )}
-    >
-      {children}
-    </span>
   )
 }
 
 /** The row under the header for search and filters. */
 export function PageToolbar({ className, children, ...rest }: HTMLAttributes<HTMLDivElement>): JSX.Element {
   return (
+    <div data-page-toolbar="" className="relative z-20 shrink-0 border-b border-border/50 bg-background/40" {...rest}>
+      <div className={cn(PAGE_COLUMN, 'space-y-2.5 pb-3', className)}>{children}</div>
+    </div>
+  )
+}
+
+/** What scrolls under the header; the ref is the scrolling element. The scrollbar (10px, see
+ *  index.css) lies in the margin of the column, which keeps the edges it has in the header. */
+export const PageBody = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
+  ({ className, children, ...rest }, ref) => (
     <div
-      className={cn('glass-subtle relative z-20 shrink-0 space-y-2.5 border-b border-border/40 px-6 py-3', className)}
+      ref={ref}
+      className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]"
       {...rest}
     >
+      <div className="-mr-2.5 h-full">
+        <div className={cn(PAGE_COLUMN, 'py-5', className)}>{children}</div>
+      </div>
+    </div>
+  )
+)
+PageBody.displayName = 'PageBody'
+
+/** A body that does not scroll itself, for one card that does — a table, say, whose
+ *  head has to stay in view. */
+export function PageFill({ className, children, ...rest }: HTMLAttributes<HTMLDivElement>): JSX.Element {
+  return (
+    <div className={cn(PAGE_COLUMN, 'flex min-h-0 flex-1 flex-col py-5', className)} {...rest}>
+      {children}
+    </div>
+  )
+}
+
+/** Cards of different heights beside each other where there is room for it, read
+ *  downwards. A single one takes the whole width. */
+export function CardColumns({ children }: { children: ReactNode[] }): JSX.Element {
+  return (
+    <div className={cn('gap-4 [&>*:last-child]:mb-0 [&>*]:mb-4 [&>*]:break-inside-avoid', children.length > 1 && '[columns:2_22rem]')}>
       {children}
     </div>
   )
@@ -150,7 +165,7 @@ export function SearchField({
         aria-label={label}
         autoFocus={autoFocus}
         data-testid={testId}
-        className="h-9 pl-9 pr-8"
+        className="pl-9 pr-8 text-[13px]"
       />
       {value && (
         <button

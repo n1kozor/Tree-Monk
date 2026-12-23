@@ -13,7 +13,7 @@
  * numbering, cycle guards, the same caps.
  */
 import type { Family } from '@shared/types'
-import { buildBirthParents, sosaPath, type ParentLink } from './pedigreeCollapse'
+import { buildBirthParents, sosaPath, walkAncestors, type CollapseOccurrence, type ParentLink } from './pedigreeCollapse'
 
 export interface BloodConnection {
   /** The common ancestor(s) — one person, or a couple [father, mother]. */
@@ -32,55 +32,17 @@ export interface BloodResult {
   truncated: boolean
 }
 
-const MAX_GEN = 25
-const MAX_POSITIONS = 200_000
-
-interface Hit {
-  sosa: number
-  gen: number
-}
-
-/** Every ancestor of `rootId` with its NEAREST occurrence (min gen, then min
- *  Sosa) — the walk itself follows every path, like the collapse detector. */
+/** Every ancestor of `rootId`, each at the nearest place where they stand. */
 function ancestorHits(
   rootId: string,
   validIds: Set<string>,
   parents: Map<string, ParentLink>
-): { hits: Map<string, Hit>; truncated: boolean } {
-  const hits = new Map<string, Hit>()
-  let positions = 0
-  let truncated = false
-  interface Slot {
-    id: string
-    sosa: number
-    gen: number
-    path: Set<string>
-  }
-  const queue: Slot[] = [{ id: rootId, sosa: 1, gen: 0, path: new Set([rootId]) }]
-  let qi = 0
-  while (qi < queue.length) {
-    const cur = queue[qi++]
-    if (cur.gen > 0) {
-      positions++
-      const prev = hits.get(cur.id)
-      if (!prev || cur.gen < prev.gen || (cur.gen === prev.gen && cur.sosa < prev.sosa)) {
-        hits.set(cur.id, { sosa: cur.sosa, gen: cur.gen })
-      }
-    }
-    if (cur.gen >= MAX_GEN || positions + (queue.length - qi) > MAX_POSITIONS) {
-      truncated = true
-      continue
-    }
-    const p = parents.get(cur.id)
-    for (const [next, sosa] of [
-      [p?.father, cur.sosa * 2],
-      [p?.mother, cur.sosa * 2 + 1]
-    ] as [string | null | undefined, number][]) {
-      if (!next || !validIds.has(next)) continue
-      if (cur.path.has(next)) continue
-      queue.push({ id: next, sosa, gen: cur.gen + 1, path: new Set(cur.path).add(next) })
-    }
-  }
+): { hits: Map<string, CollapseOccurrence>; truncated: boolean } {
+  const hits = new Map<string, CollapseOccurrence>()
+  const truncated = walkAncestors(rootId, validIds, parents, (id, at) => {
+    // Generation by generation, the father's side first: the first is the nearest.
+    if (!hits.has(id)) hits.set(id, at)
+  })
   return { hits, truncated }
 }
 
@@ -105,7 +67,7 @@ export function computeBloodConnections(
   // NEAREST only: an ancestor whose on-path child is common on BOTH sides is
   // subsumed by that closer connection (the parents of a common couple are
   // trivially common too — showing them would bury the list in noise).
-  const childOn = (rootId: string, hit: Hit): string | null => {
+  const childOn = (rootId: string, hit: CollapseOccurrence): string | null => {
     const path = sosaPath(rootId, hit.sosa, parents)
     return path.length >= 2 ? path[path.length - 2] : null
   }

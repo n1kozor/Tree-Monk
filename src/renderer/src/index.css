@@ -23,6 +23,7 @@
     --accent: 38 18% 84%;
     --accent-foreground: 30 12% 16%;
     --destructive: 0 72% 46%;
+    --destructive-text: 0 72% 46%;
     --destructive-foreground: 0 0% 100%;
     --border: 38 16% 82%;
     --input: 38 16% 82%;
@@ -42,12 +43,28 @@
     --glass-highlight: 0 0% 100%;
     --glass-shadow: 30 30% 30%;
     --glass-opacity: 0.62;
+    /* What such a pane looks like above a dimmed page, for parts of it that must not let
+       the text behind them shine through. */
+    --glass-solid: 40 7% 92%;
 
     /* Ambient backdrop blobs — soft pastel light the glass picks up. */
     --amb-1: 175 70% 70%;
     --amb-2: 28 90% 78%;
     --amb-3: 265 70% 80%;
     --amb-4: 200 80% 78%;
+
+    /* What the charts are drawn in; where men and women stand side by side, the
+       teal is for the men. It differs from the pink in lightness too, so that
+       colour-blind readers can tell them apart. */
+    --chart: 173 79% 37%;
+    --chart-women: 333 51% 48%;
+    --chart-quiet: 215 16% 62%;
+
+    /* A row of a list of pages, the gap between two of them, and what the heading of a
+       group takes up. The menu itself fits its rows to the window (see Sidebar). */
+    --nav-row: 36px;
+    --nav-gap: 2px;
+    --nav-head: calc(0.875rem + 14px);
 
     /* Canvas */
     --dots: 38 12% 77%;
@@ -74,6 +91,7 @@
     --accent: 240 5% 16%;
     --accent-foreground: 0 0% 98%;
     --destructive: 0 72% 51%;
+    --destructive-text: 0 88% 70%;
     --destructive-foreground: 0 0% 98%;
     --border: 240 6% 16%;
     --input: 240 6% 16%;
@@ -90,12 +108,17 @@
     --glass-highlight: 0 0% 100%;
     --glass-shadow: 240 60% 2%;
     --glass-opacity: 0.55;
+    --glass-solid: 240 13% 12%;
 
     /* Ambient backdrop blobs — deep vibrant glow over near-black. */
     --amb-1: 175 80% 32%;
     --amb-2: 265 70% 40%;
     --amb-3: 205 85% 38%;
     --amb-4: 320 60% 38%;
+
+    --chart: 173 68% 40%;
+    --chart-women: 333 55% 50%;
+    --chart-quiet: 217 12% 46%;
 
     --dots: 240 5% 17%;
     --thread: 0 75% 55%;
@@ -123,11 +146,15 @@
     --accent: 0 0% 82%;
     --accent-foreground: 0 0% 0%;
     --destructive: 0 100% 33%;
+    --destructive-text: 0 100% 33%;
     --destructive-foreground: 0 0% 100%;
     --border: 0 0% 0%;
     --input: 0 0% 20%;
     --ring: 173 100% 22%;
     --glass-opacity: 1;
+    --chart: var(--primary);
+    --chart-women: 333 90% 30%;
+    --chart-quiet: 0 0% 40%;
   }
   .hc.dark {
     --background: 0 0% 0%;
@@ -145,11 +172,15 @@
     --accent: 0 0% 24%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 100% 68%;
+    --destructive-text: 0 100% 68%;
     --destructive-foreground: 0 0% 0%;
     --border: 0 0% 100%;
     --input: 0 0% 82%;
     --ring: 173 90% 62%;
     --glass-opacity: 1;
+    --chart: var(--primary);
+    --chart-women: 333 90% 74%;
+    --chart-quiet: 0 0% 62%;
   }
 }
 
@@ -162,6 +193,10 @@
 .hc .tm-glass {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+}
+.hc,
+.no-glass {
+  --glass-solid: var(--glass-bg);
 }
 .hc *:focus-visible {
   outline: 3px solid hsl(var(--ring)) !important;
@@ -229,6 +264,9 @@
   .no-anim body::before {
     animation: none;
   }
+  input:placeholder-shown {
+    text-overflow: ellipsis;
+  }
   ::-webkit-scrollbar {
     width: 10px;
     height: 10px;
@@ -262,29 +300,6 @@
   width: 10px;
   height: 10px;
 }
-.react-flow__controls {
-  border-radius: var(--radius);
-  overflow: hidden;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
-}
-.react-flow__controls-button {
-  background: hsl(var(--card)) !important;
-  border: none !important;
-  border-bottom: 1px solid hsl(var(--border)) !important;
-  color: hsl(var(--foreground)) !important;
-  fill: hsl(var(--foreground)) !important;
-}
-.react-flow__controls-button svg {
-  fill: hsl(var(--foreground)) !important;
-}
-.react-flow__controls-button:hover {
-  background: hsl(var(--accent)) !important;
-}
-.react-flow__minimap {
-  background: hsl(var(--card)) !important;
-  border-radius: var(--radius);
-}
-
 /* ---- Time Machine dual-range slider ---- */
 .tm-range::-webkit-slider-runnable-track {
   background: transparent;
@@ -322,7 +337,11 @@
 .tm-slider::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 9999px;
-  background: hsl(var(--muted));
+  background: linear-gradient(
+    to right,
+    hsl(var(--primary)) var(--fill, 0%),
+    hsl(var(--muted-foreground) / 0.25) var(--fill, 0%)
+  );
 }
 .tm-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -465,30 +484,139 @@
 }
 }
 
-/* ---- MapLibre hover popup (themed) ---- */
-.tm-map-popup .maplibregl-popup-content {
-  background: hsl(var(--popover));
-  color: hsl(var(--popover-foreground));
-  border: 1px solid hsl(var(--border) / 0.7);
-  border-radius: 0.6rem;
-  padding: 0.5rem 0.7rem;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+/* ============================================================================
+   TWO SURFACES, TWO KINDS OF TEAL
+   Content sits on a card: white, opaque, with a soft edge (.tm-card). Whatever
+   floats above it — menus, dialogs, tools over a canvas — is glass.
+   Solid teal is something to press; pale teal is what is chosen (.tm-chosen).
+   ============================================================================ */
+@layer components {
+  .tm-card {
+    border-radius: 1rem;
+    border: 1px solid hsl(var(--border) / 0.8);
+    background: hsl(var(--card));
+    color: hsl(var(--card-foreground));
+    box-shadow:
+      0 1px 2px hsl(var(--glass-shadow) / 0.05),
+      0 14px 30px -24px hsl(var(--glass-shadow) / 0.4);
+  }
+  .tm-card-link {
+    cursor: pointer;
+    transition:
+      border-color 0.18s ease,
+      box-shadow 0.18s ease;
+  }
+  .tm-card-link:hover {
+    border-color: hsl(var(--primary) / 0.5);
+    box-shadow:
+      0 1px 2px hsl(var(--glass-shadow) / 0.06),
+      0 18px 34px -22px hsl(var(--glass-shadow) / 0.55);
+  }
+  .tm-chosen {
+    background: hsl(var(--primary) / 0.14);
+    color: hsl(var(--primary));
+  }
+  /* Bars and columns of a chart rise from their line when a page opens. */
+  .tm-grow-x {
+    animation: tm-grow-x 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .tm-grow-y {
+    animation: tm-grow-y 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes tm-grow-x {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes tm-grow-y {
+    from {
+      transform: translateX(-50%) scaleY(0);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tm-grow-x,
+    .tm-grow-y {
+      animation: none;
+    }
+  }
+  /* The heading of a group inside a panel, a dialog or a card. */
+  .tm-heading {
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 600;
+  }
+  .hc .tm-chosen {
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+  }
+  .tm-nav-heading {
+    padding: 0.625rem 0.75rem 0.25rem;
+    font-size: 11px;
+    line-height: 14px;
+    font-weight: 600;
+    color: hsl(var(--muted-foreground) / 0.85);
+  }
 }
-.tm-map-popup .maplibregl-popup-tip {
-  border-top-color: hsl(var(--popover));
-  border-bottom-color: hsl(var(--popover));
+/* In low windows the menu gives up its headings and then the gaps, so that its rows stay
+   high enough. */
+@media (max-height: 875px) {
+  :root {
+    --nav-row: 30px;
+    --nav-head: 9px;
+  }
+  .tm-nav-heading {
+    height: 9px;
+    padding: 0;
+    overflow: hidden;
+    color: transparent;
+  }
+}
+@media (max-height: 760px) {
+  :root {
+    --nav-gap: 0px;
+  }
 }
 
-/* ---- Migration tracker (animated life-movement paths) ---- */
-.tm-migration {
-  stroke-dasharray: 10 8;
-  animation: tm-march 1s linear infinite;
-  filter: drop-shadow(0 0 3px rgba(245, 158, 11, 0.6));
+/* ---- Map ---- */
+.maplibregl-map {
+  font-family: inherit;
 }
-@keyframes tm-march {
-  to {
-    stroke-dashoffset: -18;
-  }
+/* The credits, as high as what the tools leave free under them. */
+.maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  padding: 0 6px;
+  background: hsl(var(--background) / 0.7);
+  font-size: 11px;
+  line-height: 16px;
+  color: hsl(var(--muted-foreground));
+}
+.maplibregl-map .maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+.tm-map-popup .maplibregl-popup-content {
+  max-height: 16rem;
+  overflow-y: auto;
+  padding: 0.5rem 0.375rem;
+  background: hsl(var(--popover));
+  color: hsl(var(--popover-foreground));
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+.tm-map-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip {
+  border-bottom-color: hsl(var(--popover));
+}
+.tm-map-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip {
+  border-top-color: hsl(var(--popover));
+}
+.tm-map-popup.maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: hsl(var(--popover));
+}
+.tm-map-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: hsl(var(--popover));
+}
+/* The period map in the colours of old paper. */
+.map-vintage .maplibregl-canvas {
+  filter: sepia(0.32) saturate(0.92) contrast(1.04) brightness(1.02);
 }
 
 /* ---- Tree reveal ----
@@ -541,19 +669,6 @@
   display: none;
 }
 
-/* ---- Context menu items ---- */
-@layer components {
-  .ctx-item {
-    @apply flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-accent;
-  }
-  .ctx-label {
-    @apply flex items-center gap-1.5 px-2 pt-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground;
-  }
-  .ctx-chip {
-    @apply flex-1 cursor-pointer rounded border border-border py-1 text-xs font-medium hover:bg-accent;
-  }
-}
-
 /* ---- Detective corkboard surface (procedural cork-granule texture) ---- */
 .cork-surface {
   background-color: hsl(var(--cork-base));
@@ -573,55 +688,9 @@
     inset 0 0 60px hsl(var(--cork-edge) / 0.45);
 }
 
-/* ---- Leaflet map theming ---- */
-.leaflet-container {
-  background: hsl(var(--muted));
-  font-family: inherit;
-}
-.map-dark .leaflet-tile-pane {
-  filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.9);
-}
-/* Period ("historical") map → warm, old-paper tint for the era mood. */
-.map-vintage .maplibregl-canvas {
-  filter: sepia(0.32) saturate(0.92) contrast(1.04) brightness(1.02);
-}
-.leaflet-popup-content-wrapper,
-.leaflet-popup-tip {
-  background: hsl(var(--popover));
-  color: hsl(var(--popover-foreground));
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-}
-.leaflet-popup-content {
-  margin: 0;
-  min-width: 230px;
-}
-.leaflet-popup-close-button {
-  color: hsl(var(--muted-foreground)) !important;
-}
-.leaflet-bar a {
-  background: hsl(var(--card));
-  color: hsl(var(--foreground));
-  border-color: hsl(var(--border));
-}
-.leaflet-bar a:hover {
-  background: hsl(var(--accent));
-}
-.tm-pin {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 9999px 9999px 9999px 2px;
-  transform: rotate(45deg);
-  border: 2px solid hsl(var(--background));
-  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.4);
-  font-size: 11px;
-  font-weight: 700;
-}
-.tm-pin > span {
-  transform: rotate(-45deg);
-  color: #fff;
+/* Tools need more body over cork than over a pale page. */
+.cork-surface .glass-subtle {
+  background: hsl(var(--glass-bg) / 0.88);
 }
 
 /* ---- Real pushpin — opaque, glossy 3D head + steel needle. Placed on the
@@ -690,12 +759,23 @@
     7px 7px;
 }
 
-/* ---- Aged paper card (corkboard person / link / file / mystery surfaces) ----
-   Warm, evenly-yellowed stock: a soft diagonal age wash, faint paper fibres and
-   a fine grain — no ring stains, no torn triangles. A soft inner vignette plus a
-   drop shadow give it weight and lift it off the cork. */
+/* What hangs on the corkboard is a light sheet in both themes, so what is written
+   on it is always dark: the usual colours, as they are on paper. */
+.tm-paper {
+  --foreground: 33 15% 15%;
+  --muted-foreground: 33 12% 36%;
+  --border: 35 24% 74%;
+  --card: 43 58% 89%;
+  --primary: 173 80% 26%;
+  --destructive: 0 72% 42%;
+  --destructive-text: 0 72% 42%;
+  color: hsl(var(--foreground));
+}
+
+/* ---- Aged paper card (person, link, file) ---- Warm, evenly yellowed stock: a soft
+   diagonal age wash, faint fibres and a fine grain. A soft inner vignette and a drop
+   shadow give it weight and lift it off the cork. */
 .cork-paper {
-  position: relative;
   background-color: #f3ead2;
   background-image:
     linear-gradient(135deg, rgba(122, 86, 38, 0.1), transparent 48%),
@@ -703,7 +783,6 @@
     repeating-linear-gradient(91deg, rgba(120, 90, 40, 0.025) 0 1px, transparent 1px 27px),
     radial-gradient(rgba(120, 90, 40, 0.045) 1px, transparent 1.4px);
   background-size: auto, auto, auto, 7px 7px;
-  color: #2b2620;
   box-shadow:
     inset 0 0 30px rgba(120, 80, 30, 0.08),
     inset 0 -14px 22px -14px rgba(90, 60, 20, 0.16),
@@ -717,10 +796,9 @@
   box-shadow: 0 12px 22px -10px rgba(0, 0, 0, 0.5);
 }
 
-/* Evidence — a physical photo / snapshot. */
+/* Evidence — a photo with its white margin. */
 .tm-evidence {
-  position: relative;
-  background: #ffffff;
+  background: #fff;
   padding: 8px 8px 10px;
   border-radius: 2px;
   box-shadow: 0 16px 32px -10px rgba(0, 0, 0, 0.6);
@@ -728,36 +806,30 @@
 .tm-evidence-frame {
   overflow: hidden;
   background: #e7e5e4;
-  line-height: 0;
 }
 .tm-evidence-caption {
   margin-top: 6px;
   text-align: center;
   font-size: 11px;
   font-weight: 600;
-  color: #44403c;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* Mystery / blindspot — an aged "unknown subject" dossier card (theme-agnostic,
-   sits naturally on the corkboard). */
+/* Somebody unknown — an aged card of a file. */
 .tm-mystery {
-  position: relative;
   border-radius: 6px;
   background-color: #f3ead4;
   background-image: radial-gradient(rgba(120, 90, 20, 0.09) 1px, transparent 1.4px);
   background-size: 8px 8px;
   border: 1px solid rgba(120, 90, 20, 0.28);
   box-shadow: 0 16px 28px -12px rgba(0, 0, 0, 0.6);
-  color: #3f3a2e;
 }
 .tm-mystery-avatar {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
   height: 58px;
   width: 58px;
   border-radius: 9999px;
@@ -772,8 +844,8 @@
   height: 22px;
   width: 22px;
   color: #b45309;
-  background: #f3ead4;
-  border: 1px solid rgba(120, 90, 20, 0.3);
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
   border-radius: 9999px;
   padding: 1px;
 }
@@ -877,50 +949,6 @@
   box-shadow: 0 0 8px hsl(var(--primary) / 0.45);
 }
 
-/* Relationship finder: a glowing light streak that flows along each connector.
-   A per-connector --rel-delay staggers them so the light travels down the
-   whole path like a beam. */
-.rel-connector {
-  position: relative;
-  height: 3px;
-  border-radius: 9999px;
-  background: hsl(var(--primary) / 0.18);
-  overflow: hidden;
-}
-.rel-connector::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -45%;
-  height: 100%;
-  width: 45%;
-  border-radius: 9999px;
-  background: linear-gradient(90deg, transparent, hsl(var(--primary)), transparent);
-  box-shadow: 0 0 10px 2px hsl(var(--primary) / 0.7);
-  animation: rel-flow 1.6s linear infinite;
-  animation-delay: var(--rel-delay, 0s);
-}
-@keyframes rel-flow {
-  0% {
-    left: -45%;
-  }
-  100% {
-    left: 100%;
-  }
-}
-/* The endpoint cards softly pulse so the two ends read as "connected". */
-.rel-endpoint {
-  animation: rel-pulse 2s ease-in-out infinite;
-}
-@keyframes rel-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 hsl(var(--primary) / 0.45);
-  }
-  50% {
-    box-shadow: 0 0 0 5px hsl(var(--primary) / 0);
-  }
-}
 /* A glowing light that runs ALONG an SVG connector path (the moving "beam"). */
 .rel-flow {
   stroke-dasharray: 2 15;
@@ -984,6 +1012,8 @@
   }
   .print-area .print-sheet-content {
     padding: 0;
+    border-radius: 0;
+    box-shadow: none;
   }
   .print-sheet-parents {
     grid-template-columns: repeat(2, minmax(0, 1fr));

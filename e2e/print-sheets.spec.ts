@@ -76,7 +76,7 @@ test('person sheets stay scrollable and printable from the person panel', async 
   await window.getByTestId('family-detail').getByRole('button').filter({ hasText: 'Mihaly' }).first().click()
   const panel = window.getByTestId('person-panel')
   await expect(panel).toBeVisible()
-  await panel.getByRole('button', { name: /Print|Nyomtatás/i }).click()
+  await panel.getByRole('button', { name: /^(More actions|További műveletek)$/i }).click()
   await window.getByRole('menuitem', { name: /Person sheet|Személylap/i }).click()
   const sheet = window.locator('.print-area')
   await expect(sheet).toBeVisible()

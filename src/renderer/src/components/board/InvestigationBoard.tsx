@@ -3,33 +3,36 @@ import {
   Background,
   BackgroundVariant,
   ConnectionMode,
-  Controls,
   MiniMap,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
-  type Edge,
   type EdgeTypes,
-  type Node,
   type NodeTypes
 } from '@xyflow/react'
+import { Maximize, Minus, Plus, Wand2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import type { BoardNodeKind } from '@shared/types'
+import { toastUndo } from '@/lib/toastUndo'
+import { EmptyState } from '@/components/common/EmptyState'
+import { CANVAS_INSET, CanvasFoot, GroupedTool, ToolGroup } from '@/components/layout/Canvas'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { useBoardStore } from './useBoardStore'
-import { NoteNode } from './nodes/NoteNode'
-import { PersonNode } from './nodes/PersonNode'
+import { VIEW_META } from '@/lib/viewMeta'
+import { BoardBar } from './BoardBar'
+import { BoardMenu, type MenuTarget } from './BoardMenu'
+import { BoardWizard } from './BoardWizard'
+import { FuseEdge, ThreadEdge } from './edges'
+import { KINDS } from './kinds'
 import { DocumentNode } from './nodes/DocumentNode'
 import { EvidenceNode } from './nodes/EvidenceNode'
-import { MysteryNode } from './nodes/MysteryNode'
-import { ZoneNode } from './nodes/ZoneNode'
 import { LinkNode } from './nodes/LinkNode'
 import { MapNode } from './nodes/MapNode'
-import { ThreadEdge } from './edges/ThreadEdge'
-import { FuseEdge } from './edges/FuseEdge'
-import { BoardToolbar } from './BoardToolbar'
-import { BoardTabs } from './BoardTabs'
-import { BoardWizard } from './BoardWizard'
-import { BoardContextMenu, type MenuState } from './BoardContextMenu'
+import { MysteryNode } from './nodes/MysteryNode'
+import { NoteNode } from './nodes/NoteNode'
+import { PersonNode } from './nodes/PersonNode'
+import { ZoneNode } from './nodes/ZoneNode'
+import { freePlace, useBoardStore } from './useBoardStore'
 
 const nodeTypes: NodeTypes = {
   note: NoteNode,
@@ -43,225 +46,216 @@ const nodeTypes: NodeTypes = {
 }
 const edgeTypes: EdgeTypes = { thread: ThreadEdge, fuse: FuseEdge }
 
+const isTyping = (el: Element | null): boolean => !!el?.closest('input, textarea')
+
+/** A wall to pin people, notes and finds to, and to tie them together with threads. */
 function BoardCanvas(): JSX.Element {
   const { t } = useTranslation()
   const wrapper = useRef<HTMLDivElement>(null)
-  const { screenToFlowPosition } = useReactFlow()
-
-  const nodes = useBoardStore((s) => s.nodes)
-  const edges = useBoardStore((s) => s.edges)
-  const loaded = useBoardStore((s) => s.loaded)
-  const loadBoards = useBoardStore((s) => s.loadBoards)
-  const onNodesChange = useBoardStore((s) => s.onNodesChange)
-  const onEdgesChange = useBoardStore((s) => s.onEdgesChange)
-  const onConnect = useBoardStore((s) => s.onConnect)
-  const addDroppedFiles = useBoardStore((s) => s.addDroppedFiles)
-  const addPastedImage = useBoardStore((s) => s.addPastedImage)
-  const setConnecting = useBoardStore((s) => s.setConnecting)
-  const connecting = useBoardStore((s) => s.connecting)
-  const requestEdit = useBoardStore((s) => s.requestEdit)
-  const boardMode = useBoardStore((s) => s.boardMode)
-  const spotlightId = useBoardStore((s) => s.spotlightId)
-  const setSpotlight = useBoardStore((s) => s.setSpotlight)
-
-  const [menu, setMenu] = useState<MenuState | null>(null)
+  const { screenToFlowPosition, fitView, zoomIn, zoomOut } = useReactFlow()
+  const {
+    nodes,
+    edges,
+    loaded,
+    loadBoards,
+    boardMode,
+    connecting,
+    setConnecting,
+    spotlightId,
+    setSpotlight,
+    onNodesChange,
+    onEdgesChange,
+    onConnect,
+    addDroppedFiles,
+    addPastedImage
+  } = useBoardStore()
+  const [menu, setMenu] = useState<MenuTarget | null>(null)
   const [wizardOpen, setWizardOpen] = useState(false)
   const cork = boardMode === 'corkboard'
 
-  useEffect(() => {
-    loadBoards()
-  }, [loadBoards])
+  useEffect(() => void loadBoards(), [loadBoards])
 
-  // ---- Spotlight: dim everything not directly connected to the focused node ----
-  const connected = useMemo(() => {
+  const fit = useCallback(
+    (ids?: string[]): void =>
+      void fitView({
+        nodes: ids?.map((id) => ({ id })),
+        padding: { x: '32px', top: `${CANVAS_INSET.top}px`, bottom: `${CANVAS_INSET.bottom}px` },
+        maxZoom: 1,
+        duration: 400
+      }),
+    [fitView]
+  )
+
+  /** The card in the spotlight and what is tied to it. All the rest is dimmed. */
+  const lit = useMemo(() => {
     if (!spotlightId) return null
-    const set = new Set<string>([spotlightId])
-    for (const e of edges) {
-      if (e.source === spotlightId) set.add(e.target)
-      if (e.target === spotlightId) set.add(e.source)
-    }
-    return set
+    const ends = edges.filter((e) => e.source === spotlightId || e.target === spotlightId)
+    return new Set([spotlightId, ...ends.flatMap((e) => [e.source, e.target])])
   }, [spotlightId, edges])
 
-  const displayNodes = useMemo(() => {
-    if (!connected) return nodes
-    return nodes.map((n) =>
-      n.data.kind === 'zone'
-        ? n
-        : { ...n, style: { ...n.style, opacity: connected.has(n.id) ? 1 : 0.16, transition: 'opacity .2s' } }
-    )
-  }, [nodes, connected])
+  // A board opens with everything in view — or with the person one came to it for.
+  const opened = useRef(false)
+  useEffect(() => {
+    if (loaded && !opened.current) fit(lit ? [...lit] : undefined)
+    opened.current = loaded
+  }, [loaded, lit, fit])
 
-  const displayEdges = useMemo(() => {
-    const type = cork ? 'thread' : 'fuse'
-    return edges.map((e) => ({
-      ...e,
-      type,
-      data: {
-        ...e.data,
-        dimmed: connected ? !(connected.has(e.source) && connected.has(e.target)) : false
-      }
-    }))
-  }, [edges, cork, connected])
+  const shownNodes = useMemo(
+    () =>
+      nodes.map((n) =>
+        !lit || n.data.kind === 'zone'
+          ? n
+          : { ...n, style: { ...n.style, opacity: lit.has(n.id) ? 1 : 0.16, transition: 'opacity .2s' } }
+      ),
+    [nodes, lit]
+  )
+  const shownEdges = useMemo(
+    () =>
+      edges.map((e) => ({
+        ...e,
+        type: cork ? 'thread' : 'fuse',
+        data: { ...e.data, dimmed: !!lit && !(lit.has(e.source) && lit.has(e.target)) }
+      })),
+    [edges, cork, lit]
+  )
 
-  // ---- Clipboard paste → spawn an Evidence node in the viewport centre ----
+  const middle = useCallback((): { x: number; y: number } => {
+    const { left, top, width, height } = wrapper.current!.getBoundingClientRect()
+    return screenToFlowPosition({ x: left + width / 2, y: top + height / 2 })
+  }, [screenToFlowPosition])
+
+  /** Where something new goes: beside the other cards, below the tools. */
+  const spawnAt = useCallback((): { x: number; y: number } => {
+    const { left, right, top, bottom } = wrapper.current!.getBoundingClientRect()
+    const { x, y } = screenToFlowPosition({ x: left, y: top + CANVAS_INSET.top })
+    const end = screenToFlowPosition({ x: right, y: bottom })
+    return freePlace({ x, y, w: end.x - x, h: end.y - y })
+  }, [screenToFlowPosition])
+
+  // A picture from the clipboard lands in the middle.
   useEffect(() => {
     const onPaste = (e: ClipboardEvent): void => {
-      const el = document.activeElement
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return // let text paste through
-      const items = e.clipboardData?.items
-      if (!items) return
-      for (const it of items) {
-        if (!it.type.startsWith('image/')) continue
-        const file = it.getAsFile()
-        if (!file) continue
-        e.preventDefault()
-        const reader = new FileReader()
-        reader.onload = (): void => {
-          const rect = wrapper.current?.getBoundingClientRect()
-          const center = rect
-            ? screenToFlowPosition({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 })
-            : { x: 0, y: 0 }
-          void addPastedImage(String(reader.result), center)
-        }
-        reader.readAsDataURL(file)
-        break
-      }
+      // The board stays there, hidden, while one is on another page.
+      if (!wrapper.current?.offsetParent || isTyping(document.activeElement)) return
+      const picture = [...(e.clipboardData?.items ?? [])].find((item) => item.type.startsWith('image/'))?.getAsFile()
+      if (!picture) return
+      e.preventDefault()
+      const reader = new FileReader()
+      reader.onload = () => void addPastedImage(String(reader.result), middle())
+      reader.readAsDataURL(picture)
     }
     window.addEventListener('paste', onPaste)
     return () => window.removeEventListener('paste', onPaste)
-  }, [addPastedImage, screenToFlowPosition])
+  }, [addPastedImage, middle])
 
-  const spawnAt = useCallback((): { x: number; y: number } => {
-    const el = wrapper.current
-    if (!el) return { x: 0, y: 0 }
-    const rect = el.getBoundingClientRect()
-    return screenToFlowPosition({
-      x: rect.left + rect.width / 2 + (Math.random() - 0.5) * 120,
-      y: rect.top + rect.height / 2 + (Math.random() - 0.5) * 120
-    })
-  }, [screenToFlowPosition])
-
-  const minimapColor = useCallback((n: { type?: string }): string => {
-    if (n.type === 'note') return '#fbbf24'
-    if (n.type === 'document' || n.type === 'evidence') return '#38bdf8'
-    if (n.type === 'link') return '#0ea5e9'
-    if (n.type === 'mystery') return '#64748b'
-    if (n.type === 'zone') return '#6366f1'
-    return '#2dd4bf'
-  }, [])
-
-  const onDrop = useCallback(
-    (e: React.DragEvent): void => {
-      e.preventDefault()
-      const paths = Array.from(e.dataTransfer.files)
-        .map((f) => window.api.app.pathForFile(f))
-        .filter((p) => !!p)
-      if (!paths.length) return
-      addDroppedFiles(paths, screenToFlowPosition({ x: e.clientX, y: e.clientY }))
+  const remove = useCallback(
+    (ids: string[]): void => {
+      if (!ids.length) return
+      const board = useBoardStore.getState()
+      const taken = board.remove(ids)
+      toastUndo(t('board.removed'), () => board.putBack(taken))
     },
-    [screenToFlowPosition, addDroppedFiles]
+    [t]
   )
 
-  const onNodeContextMenu = useCallback((e: React.MouseEvent, node: Node): void => {
+  const openMenu = (e: MouseEvent | React.MouseEvent, target: Omit<MenuTarget, 'x' | 'y'> = {}): void => {
     e.preventDefault()
-    setMenu({ type: 'node', id: node.id, x: e.clientX, y: e.clientY, nodeKind: node.type })
-  }, [])
-  const onEdgeContextMenu = useCallback((e: React.MouseEvent, edge: Edge): void => {
-    e.preventDefault()
-    setMenu({ type: 'edge', id: edge.id, x: e.clientX, y: e.clientY })
-  }, [])
-  const onPaneContextMenu = useCallback((e: MouseEvent | React.MouseEvent): void => {
-    e.preventDefault()
-    setMenu({ type: 'pane', id: '', x: e.clientX, y: e.clientY })
-  }, [])
-
-  const isEmpty = loaded && nodes.length === 0
+    setMenu({ x: e.clientX, y: e.clientY, ...target })
+  }
 
   return (
-    <div className="flex h-full w-full flex-col">
-      <BoardTabs />
-      <div
-        ref={wrapper}
-        className={cn('relative min-h-0 flex-1', cork && 'cork-surface', connecting && 'tm-connecting')}
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={onDrop}
+    <div
+      ref={wrapper}
+      className={cn('relative h-full w-full', cork && 'cork-surface', connecting && 'tm-connecting')}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault()
+        const paths = [...e.dataTransfer.files].map((file) => window.api.app.pathForFile(file)).filter(Boolean)
+        if (paths.length) void addDroppedFiles(paths, screenToFlowPosition({ x: e.clientX, y: e.clientY }))
+      }}
+      onKeyDown={(e) => {
+        if ((e.key !== 'Delete' && e.key !== 'Backspace') || isTyping(e.target as Element)) return
+        remove([...nodes, ...edges].filter((item) => item.selected).map((item) => item.id))
+      }}
+    >
+      <svg className="pointer-events-none absolute h-0 w-0">
+        <filter id="thread-shadow" x="-20%" y="-20%" width="140%" height="140%">
+          <feDropShadow dx="0" dy="3" stdDeviation="2.5" floodColor="#000" floodOpacity="0.45" />
+        </filter>
+      </svg>
+
+      <ReactFlow
+        nodes={shownNodes}
+        edges={shownEdges}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onConnect={onConnect}
+        onConnectStart={() => setConnecting(true)}
+        onConnectEnd={() => setConnecting(false)}
+        onNodeContextMenu={(e, node) => openMenu(e, { nodeId: node.id })}
+        onEdgeContextMenu={(e, edge) => openMenu(e, { edgeId: edge.id })}
+        onEdgeClick={(e, edge) => openMenu(e, { edgeId: edge.id })}
+        onPaneContextMenu={(e) => openMenu(e)}
+        onNodeClick={(_, node) => setSpotlight(node.type === 'zone' ? null : node.id)}
+        onPaneClick={() => setSpotlight(null)}
+        connectionMode={ConnectionMode.Loose}
+        connectionRadius={34}
+        elevateNodesOnSelect={false}
+        elevateEdgesOnSelect={false}
+        // The order of the store: zones, threads, cards. Otherwise a thread comes to
+        // lie over the cards of a zone.
+        zIndexMode="manual"
+        onlyRenderVisibleElements
+        minZoom={0.1}
+        maxZoom={2.5}
+        proOptions={{ hideAttribution: true }}
+        // See onKeyDown above. The key here would work on every page, as long as a card is selected.
+        deleteKeyCode={null}
       >
-        <svg className="pointer-events-none absolute h-0 w-0">
-          <defs>
-            <filter id="thread-shadow" x="-20%" y="-20%" width="140%" height="140%">
-              <feDropShadow dx="0" dy="3" stdDeviation="2.5" floodColor="#000" floodOpacity="0.45" />
-            </filter>
-            <filter id="spark-glow" x="-200%" y="-200%" width="500%" height="500%">
-              <feGaussianBlur stdDeviation="3" result="b" />
-              <feMerge>
-                <feMergeNode in="b" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
-        </svg>
+        {!cork && <Background variant={BackgroundVariant.Dots} gap={22} size={1.5} color="hsl(var(--dots))" />}
+        {nodes.length > 0 && (
+          <MiniMap
+            pannable
+            zoomable
+            position="bottom-left"
+            nodeColor={(n) => KINDS[n.type as BoardNodeKind].color}
+            nodeBorderRadius={12}
+            maskColor="hsl(var(--foreground) / 0.12)"
+            bgColor="transparent"
+            style={{ width: 168, height: 116 }}
+            className="glass-subtle !bottom-4 !left-6 !m-0 overflow-hidden rounded-xl"
+          />
+        )}
+      </ReactFlow>
 
-        <ReactFlow
-          nodes={displayNodes}
-          edges={displayEdges}
-          nodeTypes={nodeTypes}
-          edgeTypes={edgeTypes}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onConnect={onConnect}
-          onConnectStart={() => setConnecting(true)}
-          onConnectEnd={() => setConnecting(false)}
-          onNodeContextMenu={onNodeContextMenu}
-          onEdgeContextMenu={onEdgeContextMenu}
-          onPaneContextMenu={onPaneContextMenu}
-          onEdgeClick={(e, edge) => setMenu({ type: 'edge', id: edge.id, x: e.clientX, y: e.clientY })}
-          onNodeClick={(_, node) => setSpotlight(node.type === 'zone' ? null : node.id)}
-          onPaneClick={() => {
-            setMenu(null)
-            setSpotlight(null)
-          }}
-          onMoveStart={() => setMenu(null)}
-          connectionMode={ConnectionMode.Loose}
-          connectionRadius={34}
-          elevateNodesOnSelect={false}
-          elevateEdgesOnSelect={false}
-          // Honour our literal z-index (Z_ZONE 0 < Z_EDGE 1 < Z_NODE 2) instead of
-          // lifting edges to their connected nodes' z — which made a thread cover
-          // a node dropped onto it (esp. nodes parented to a zone).
-          zIndexMode="manual"
-          onlyRenderVisibleElements
-          fitView
-          minZoom={0.1}
-          maxZoom={2.5}
-          zoomOnScroll
-          proOptions={{ hideAttribution: true }}
-          deleteKeyCode={['Backspace', 'Delete']}
-          className={cork ? 'bg-transparent' : 'bg-background'}
-        >
-          {!cork && (
-            <Background variant={BackgroundVariant.Dots} gap={22} size={1.5} color="hsl(var(--dots))" />
-          )}
-          <Controls className="!shadow-2xl" />
-          <MiniMap pannable zoomable nodeColor={minimapColor} maskColor="rgba(0,0,0,0.55)" />
-        </ReactFlow>
+      <BoardBar spawnAt={spawnAt} onWizard={() => setWizardOpen(true)} onOrganized={fit} onRemove={remove} />
+      <CanvasFoot
+        end={
+          <ToolGroup>
+            <GroupedTool icon={<Maximize />} title={t('board.fit')} onClick={() => fit()} />
+            <GroupedTool icon={<Minus />} title={t('documents.zoomOut')} onClick={() => void zoomOut({ duration: 200 })} />
+            <GroupedTool icon={<Plus />} title={t('documents.zoomIn')} onClick={() => void zoomIn({ duration: 200 })} />
+          </ToolGroup>
+        }
+      />
 
-        <BoardToolbar spawnAt={spawnAt} onWizard={() => setWizardOpen(true)} />
-        <BoardWizard open={wizardOpen} onOpenChange={setWizardOpen} spawnAt={spawnAt} />
-
-        {isEmpty && (
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 text-center">
-            <p className={cn('text-sm', cork ? 'text-zinc-800' : 'text-muted-foreground')}>{t('board.empty')}</p>
-            <p className={cn('text-xs', cork ? 'text-zinc-700/80' : 'text-muted-foreground/70')}>
-              {t('board.dropHint')}
-            </p>
+      {loaded && !nodes.length && (
+        <div className="pointer-events-none absolute inset-0 grid place-items-center">
+          <div className="glass-strong pointer-events-auto flex w-96 rounded-3xl">
+            <EmptyState icon={VIEW_META.board.icon} title={t('board.empty')} note={t('board.dropHint')}>
+              <Button onClick={() => setWizardOpen(true)}>
+                <Wand2 />
+                {t('board.wizard.button')}
+              </Button>
+            </EmptyState>
           </div>
-        )}
+        </div>
+      )}
 
-        {menu && (
-          <BoardContextMenu menu={menu} onClose={() => setMenu(null)} onEdit={(id) => requestEdit(id)} />
-        )}
-      </div>
+      {menu && <BoardMenu key={`${menu.x},${menu.y}`} at={menu} onClose={() => setMenu(null)} onRemove={remove} />}
+      <BoardWizard open={wizardOpen} onClose={() => setWizardOpen(false)} spawnAt={middle} onCreated={fit} />
     </div>
   )
 }

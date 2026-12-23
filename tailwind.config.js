@@ -1,7 +1,8 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  darkMode: ['class'],
-  content: ['./src/renderer/index.html', './src/renderer/src/**/*.{js,ts,jsx,tsx}'],
+  // Not on paper (the cards on the corkboard): that is pale in the dark as well.
+  darkMode: ['variant', '&:is(.dark *):not(:where(.tm-paper *))'],
+  content: ['./src/renderer/index.html', './src/renderer/src/**/*.{js,ts,jsx,tsx}', './src/web/**/*.tsx'],
   theme: {
     container: {
       center: true,
@@ -44,10 +45,14 @@ export default {
           foreground: 'hsl(var(--card-foreground))'
         }
       },
+      // As writing it has to be lighter in the dark than as a surface.
+      textColor: { destructive: { DEFAULT: 'hsl(var(--destructive-text))' } },
+      // One rising scale: chips and rows (md, lg) < controls (xl) < cards (2xl) <
+      // dialogs (3xl). The last three are Tailwind's own 12, 16 and 24 px.
       borderRadius: {
-        lg: 'var(--radius)',
-        md: 'calc(var(--radius) - 2px)',
-        sm: 'calc(var(--radius) - 4px)'
+        sm: '6px',
+        md: '8px',
+        lg: '10px'
       },
       keyframes: {
         'accordion-down': {

@@ -1,274 +1,230 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Download, Save, Search, Settings, Sparkles, Upload, UserPlus, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { isFsMode } from '@/lib/fsMode'
-import {
-  CornerDownLeft,
-  Download,
-  type LucideIcon,
-  Save,
-  Search,
-  Upload,
-  UserPlus,
-  Users
-} from 'lucide-react'
 import { toast } from 'sonner'
-import { cn, fullName, yearOf } from '@/lib/utils'
+import { PersonAvatar } from '@/components/common/PersonAvatar'
+import { Dialog, DialogContent, DialogHeader } from '@/components/ui/dialog'
+import { isWeb } from '@/lib/demo'
+import { childPlace, takePlace } from '@/lib/familyEdits'
+import { isFsMode } from '@/lib/fsMode'
+import { importGedcom } from '@/lib/importGedcom'
 import { norm } from '@/lib/nameMatch'
 import { aliasMap, personScore } from '@/lib/personSearch'
-import { importGedcomWithToast } from '@/lib/importGedcom'
-import { useAppStore, type View } from '@/store/useAppStore'
-import { PersonAvatar } from '@/components/common/PersonAvatar'
+import { openSettings } from '@/lib/settingsNav'
+import { cn, fullName, lifeYears } from '@/lib/utils'
 import { NAV_VIEWS, VIEW_META } from '@/lib/viewMeta'
-import { requestSettingsSection } from '@/lib/settingsNav'
+import { useAppStore } from '@/store/useAppStore'
+import type { Person } from '@shared/types'
 
-interface CmdItem {
+interface Command {
   id: string
   label: string
-  hint?: string
-  category: string
-  icon: LucideIcon
-  /** Avatar info for person items. */
-  person?: { id: string; sex: 'M' | 'F' | 'U' }
-  disabled?: boolean
-  score: number
+  icon?: LucideIcon
+  person?: Person
   run: () => void
 }
 
-/** Lightweight subsequence fuzzy score for command labels (0 = no match). */
-function fuzzy(query: string, label: string): number {
-  const q = norm(query)
-  const l = norm(label)
-  if (!q) return 1
-  if (l.includes(q)) return l.startsWith(q) ? 3 : 2
-  let i = 0
-  for (let j = 0; j < l.length && i < q.length; j++) if (l[j] === q[i]) i++
-  return i === q.length ? 1 : 0
+const PEOPLE_SHOWN = 40
+
+/** How well a command answers what was typed; its letters in the same order will do. */
+function fit(typed: string, label: string): number {
+  const [query, text] = [norm(typed), norm(label)]
+  if (!query) return 1
+  if (text.includes(query)) return text.startsWith(query) ? 3 : 2
+  let found = 0
+  for (const letter of text) if (letter === query[found]) found++
+  return found === query.length ? 1 : 0
 }
 
-export function CommandPalette(): JSX.Element | null {
+/** Ctrl+K: every page, the commonest actions and everybody in the tree, by typing a
+ *  few letters. */
+export function CommandPalette(): JSX.Element {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState('')
-  const [active, setActive] = useState(0)
-  const inputRef = useRef<HTMLInputElement>(null)
-  const listRef = useRef<HTMLDivElement>(null)
-
-  const setView = useAppStore((s) => s.setView)
-  const focusPersonTree = useAppStore((s) => s.focusPersonTree)
-  const selectPerson = useAppStore((s) => s.selectPerson)
-  const refreshAll = useAppStore((s) => s.refreshAll)
-  const people = useAppStore((s) => s.people)
-  const aliases = useAppStore((s) => s.aliases)
-  const families = useAppStore((s) => s.families)
-  const selectedPersonId = useAppStore((s) => s.selectedPersonId)
-
-  // ---- Global Cmd/Ctrl+K ----
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        setOpen((v) => !v)
-      }
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'k') return
+      e.preventDefault()
+      setOpen((was) => !was)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
-
-  useEffect(() => {
-    if (open) {
-      setQuery('')
-      setActive(0)
-      setTimeout(() => inputRef.current?.focus(), 20)
-    }
-  }, [open])
-
-  const close = useCallback(() => setOpen(false), [])
-  const go = useCallback(
-    (fn: () => void) => {
-      fn()
-      close()
-    },
-    [close]
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent hideClose className="mt-[12vh] block max-w-xl overflow-hidden p-0">
+        <DialogHeader title={t('cmd.placeholder')} className="sr-only" />
+        <Commands onDone={() => setOpen(false)} />
+      </DialogContent>
+    </Dialog>
   )
+}
 
-  const activePerson = selectedPersonId ? people.find((p) => p.id === selectedPersonId) : undefined
+function Commands({ onDone }: { onDone: () => void }): JSX.Element {
+  const { t } = useTranslation()
+  const [query, setQuery] = useState('')
+  const [active, setActive] = useState(0)
+  const listRef = useRef<HTMLDivElement>(null)
+  const people = useAppStore((s) => s.people)
+  const aliases = useAppStore((s) => s.aliases)
 
-  const addChildToActive = useCallback(async () => {
-    if (!activePerson) return
-    const fam = families.find((f) => f.husbandId === activePerson.id || f.wifeId === activePerson.id)
-    const child = await window.api.people.create({ givenName: '', surname: activePerson.surname })
-    if (fam) {
-      await window.api.families.update(fam.id, { childIds: [...fam.childIds, child.id] })
-    } else {
-      const role = activePerson.sex === 'F' ? { wifeId: activePerson.id } : { husbandId: activePerson.id }
-      await window.api.families.create({ ...role, childIds: [child.id] })
-    }
-    await refreshAll()
-    selectPerson(child.id)
-  }, [activePerson, families, refreshAll, selectPerson])
+  const groups = useMemo(() => {
+    const { peopleById, selectedPersonId, setView, focusPersonTree } = useAppStore.getState()
+    const typed = query.trim()
 
-  // ---- Build the command list ----
-  const items = useMemo<CmdItem[]>(() => {
-    const q = query.trim()
-    const out: CmdItem[] = []
-
-    // Every page in the sidebar, plus Settings and What's new — with the same
-    // icon and name as the sidebar and the page's own header.
-    const NAV: { view: View; label: string; icon: LucideIcon }[] = ([...NAV_VIEWS, 'settings', 'changelog'] as View[]).map(
-      (view) => ({ view, label: t(VIEW_META[view].labelKey), icon: VIEW_META[view].icon })
-    )
-    for (const n of NAV) {
-      const label = t('cmd.goTo', { name: n.label })
-      const s = fuzzy(q, `${n.label} ${label}`)
-      if (s) out.push({ id: `nav_${n.view}`, label, category: t('cmd.navigate'), icon: n.icon, score: s + 0.4, run: () =>
-            go(() => {
-              // "What's new" is a section of Settings, not a page of its own.
-              if (n.view === 'changelog') {
-                requestSettingsSection('news')
-                setView('settings')
-              } else setView(n.view)
-            })
-        })
+    const pages: Command[] = NAV_VIEWS.map((view) => ({
+      id: view,
+      label: t(VIEW_META[view].labelKey),
+      icon: VIEW_META[view].icon,
+      run: () => setView(view)
+    }))
+    pages.push({ id: 'settings', label: t('nav.settings'), icon: Settings, run: () => setView('settings') })
+    if (!isWeb()) {
+      pages.push({ id: 'news', label: t('nav.changelog'), icon: Sparkles, run: () => openSettings('news') })
     }
 
-    const ACTIONS: { id: string; label: string; icon: LucideIcon; disabled?: boolean; hidden?: boolean; run: () => void }[] = [
-      {
-        id: 'add_child',
-        label: activePerson ? t('cmd.addChildTo', { name: fullName(activePerson) }) : t('cmd.addChild'),
+    const actions: Command[] = []
+    const selected = selectedPersonId ? peopleById.get(selectedPersonId) : undefined
+    if (selected) {
+      actions.push({
+        id: 'add-child',
+        label: t('cmd.addChildTo', { name: fullName(selected) }),
         icon: UserPlus,
-        disabled: !activePerson,
-        run: () => go(() => void addChildToActive())
-      },
-      { id: 'export', label: t('cmd.exportGedcom'), icon: Download, run: () => go(() => void window.api.gedcom.export()) },
+        run: () => void addChild(selected)
+      })
+    }
+    if (!isFsMode()) {
+      actions.push({ id: 'import', label: t('cmd.importGedcom'), icon: Upload, run: () => void importGedcom(t) })
+    }
+    actions.push(
       {
-        id: 'import',
-        label: t('cmd.importGedcom'),
-        hidden: isFsMode(),
-        icon: Upload,
+        id: 'export',
+        label: t('cmd.exportGedcom'),
+        icon: Download,
         run: () =>
-          go(() =>
-            void importGedcomWithToast(t).then((r) => {
-              if (r) {
-                void refreshAll()
-                useAppStore.getState().setGedcomSummary(r)
-              }
-            })
-          )
+          void window.api.gedcom
+            .export()
+            .then((saved) => saved && toast.success(t('gedcom.exported', { path: saved.path })))
       },
       {
         id: 'backup',
         label: t('cmd.backup'),
         icon: Save,
         run: () =>
-          go(() =>
-            void window.api.backup.create().then((r) => r && toast.success(t('settings.backupDone', { path: r.path })))
-          )
+          void window.api.backup
+            .create()
+            .then((saved) => saved && toast.success(t('settings.backupDone', { path: saved.path })))
       }
+    )
+
+    const ranked = (commands: Command[]): { command: Command; score: number }[] =>
+      commands
+        .map((command) => ({ command, score: fit(typed, command.label) }))
+        .filter(({ score }) => score > 0)
+        .sort((a, b) => b.score - a.score)
+    const otherNames = aliasMap(aliases)
+    const persons: { command: Command; score: number }[] = !typed
+      ? []
+      : people
+          .map((person) => ({ person, score: personScore(person, otherNames.get(person.id) ?? [], typed) }))
+          .filter(({ score }) => score > 0)
+          .sort((a, b) => b.score - a.score)
+          .slice(0, PEOPLE_SHOWN)
+          .map(({ person, score }) => ({
+            score,
+            command: { id: person.id, label: fullName(person), person, run: () => focusPersonTree(person.id) }
+          }))
+
+    let index = 0
+    return [
+      { title: t('cmd.pages'), rows: ranked(pages) },
+      { title: t('cmd.actions'), rows: ranked(actions) },
+      { title: t('nav.people'), rows: persons }
     ]
-    for (const a of ACTIONS) {
-      const s = fuzzy(q, a.label)
-      if (s && !a.hidden)
-        out.push({ id: `act_${a.id}`, label: a.label, category: t('cmd.action'), icon: a.icon, disabled: a.disabled, score: s, run: a.run })
-    }
+      .filter(({ rows }) => rows.length > 0)
+      .sort((a, b) => b.rows[0].score - a.rows[0].score)
+      .map(({ title, rows }) => ({ title, rows: rows.map(({ command }) => ({ command, index: index++ })) }))
+  }, [query, people, aliases, t])
+  const commands = groups.flatMap(({ rows }) => rows.map(({ command }) => command))
 
-    if (q) {
-      const aMap = aliasMap(aliases)
-      for (const p of people) {
-        const s = personScore(p, aMap.get(p.id) ?? [], q)
-        if (s <= 0) continue
-        const span = `${yearOf(p.birthDate)}${p.deathDate ? '–' + yearOf(p.deathDate) : ''}`
-        out.push({
-          id: `p_${p.id}`,
-          label: fullName(p),
-          hint: span,
-          category: t('cmd.people'),
-          icon: Users,
-          person: { id: p.id, sex: p.sex },
-          score: s,
-          run: () => go(() => focusPersonTree(p.id))
-        })
-      }
-    }
-
-    return out.sort((a, b) => b.score - a.score).slice(0, 50)
-  }, [query, people, aliases, t, go, setView, addChildToActive, activePerson, refreshAll, focusPersonTree])
-
-  useEffect(() => setActive(0), [query])
   useEffect(() => {
-    listRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' })
+    listRef.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' })
   }, [active])
 
-  const onInputKey = (e: React.KeyboardEvent): void => {
-    if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      setActive((i) => Math.min(items.length - 1, i + 1))
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      setActive((i) => Math.max(0, i - 1))
-    } else if (e.key === 'Enter') {
-      e.preventDefault()
-      const it = items[active]
-      if (it && !it.disabled) it.run()
-    } else if (e.key === 'Escape') {
-      e.preventDefault()
-      close()
-    }
+  const run = (command: Command | undefined): void => {
+    if (!command) return
+    onDone()
+    command.run()
+  }
+  const onKeyDown = (e: React.KeyboardEvent): void => {
+    if (e.key === 'ArrowDown') setActive(Math.min(commands.length - 1, active + 1))
+    else if (e.key === 'ArrowUp') setActive(Math.max(0, active - 1))
+    else if (e.key === 'Enter') run(commands[active])
+    else return
+    e.preventDefault()
   }
 
-  if (!open) return null
-
   return (
-    <div className="fixed inset-0 z-[2000] flex items-start justify-center pt-[12vh]" onMouseDown={close}>
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-md" />
-      <div
-        className="glass-strong relative w-full max-w-xl overflow-hidden rounded-3xl text-popover-foreground"
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center gap-2 border-b border-border/40 px-4">
-          <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <input
-            ref={inputRef}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={onInputKey}
-            placeholder={t('cmd.placeholder')}
-            className="h-12 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-          />
-          <kbd className="hidden rounded border border-border px-1.5 py-0.5 text-[10px] text-muted-foreground sm:block">ESC</kbd>
-        </div>
-
-        <div ref={listRef} className="max-h-[55vh] overflow-y-auto p-1.5">
-          {items.length === 0 && (
-            <p className="px-3 py-6 text-center text-sm text-muted-foreground">{t('cmd.empty')}</p>
-          )}
-          {items.map((it, i) => (
-            <button
-              key={it.id}
-              data-active={i === active}
-              disabled={it.disabled}
-              onMouseEnter={() => setActive(i)}
-              onClick={() => !it.disabled && it.run()}
-              className={cn(
-                'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors',
-                i === active ? 'bg-accent' : 'hover:bg-accent/50',
-                it.disabled && 'cursor-not-allowed opacity-40'
-              )}
-            >
-              {it.person ? (
-                <PersonAvatar personId={it.person.id} name={it.label} sex={it.person.sex} className="h-6 w-6 text-[9px]" />
-              ) : (
-                <it.icon className="h-4 w-4 shrink-0 text-muted-foreground" />
-              )}
-              <span className="flex-1 truncate text-sm">{it.label}</span>
-              {it.hint && <span className="text-xs text-muted-foreground">{it.hint}</span>}
-              <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
-                {it.category}
-              </span>
-              {i === active && <CornerDownLeft className="h-3.5 w-3.5 text-muted-foreground" />}
-            </button>
-          ))}
-        </div>
+    <>
+      <div className="flex items-center gap-3 border-b border-border/50 px-5">
+        <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <input
+          autoFocus
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value)
+            setActive(0)
+          }}
+          onKeyDown={onKeyDown}
+          placeholder={t('cmd.placeholder')}
+          aria-label={t('cmd.placeholder')}
+          className="h-14 w-full bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
+        />
       </div>
-    </div>
+      <div ref={listRef} role="listbox" aria-label={t('cmd.placeholder')} className="max-h-[55vh] overflow-y-auto p-2">
+        {commands.length === 0 && (
+          <p className="px-3 py-8 text-center text-sm text-muted-foreground">{t('cmd.empty')}</p>
+        )}
+        {groups.map(({ title, rows }) => (
+          <div key={title} role="group" aria-label={title} className="pb-1.5">
+            <p className="tm-heading px-3 pb-1 pt-2">{title}</p>
+            {rows.map(({ command, index }) => {
+              const { id, label, person, icon: Icon } = command
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="option"
+                  aria-selected={index === active}
+                  onMouseMove={() => index !== active && setActive(index)}
+                  onClick={() => run(command)}
+                  className={cn(
+                    'flex h-9 w-full items-center gap-3 rounded-lg px-3 text-left text-sm',
+                    index === active && 'bg-accent'
+                  )}
+                >
+                  {person && <PersonAvatar personId={id} name={label} sex={person.sex} className="-ml-1 h-6 w-6 text-[10px]" />}
+                  {Icon && <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />}
+                  <span className="min-w-0 flex-1 truncate">{label}</span>
+                  {person && (
+                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{lifeYears(person)}</span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        ))}
+      </div>
+    </>
   )
+}
+
+/** A child still without a name, into the first family of the parent, and opened so
+ *  that the name can be typed in. */
+async function addChild(parent: Person): Promise<void> {
+  const { families, selectPerson } = useAppStore.getState()
+  const child = await window.api.people.create({ givenName: '', surname: parent.surname })
+  const family = families.find((f) => f.husbandId === parent.id || f.wifeId === parent.id)
+  await takePlace(childPlace(parent, family), child.id)
+  selectPerson(child.id)
 }

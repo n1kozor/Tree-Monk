@@ -83,7 +83,12 @@
 }
 
 .tm-wood {
-  stroke: var(--tm-wood);
+  fill: var(--tm-wood);
+}
+
+/* The strokes of the mask that uncovers the wood. */
+.tm-uncover {
+  stroke: #fff;
 }
 
 /* Underground: the same wood, fainter. */
@@ -223,7 +228,8 @@
   letter-spacing: -0.01em;
   font-variant-numeric: lining-nums tabular-nums;
   color: var(--tm-accent);
-  animation: tm-fade 0.9s ease-out both;
+  /* no rise of its own: the wordmark's edge would cut off its feet */
+  animation: tm-appear 0.9s ease-out both;
 }
 
 .tm-edition {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { motion } from 'framer-motion'
 import {
@@ -7,41 +7,76 @@ import {
   CalendarRange,
   Dna,
   Hourglass,
-  ListChecks,
   MapPin,
   Network,
   Printer,
   Route,
-  StickyNote,
   Users,
   X,
   type LucideIcon
 } from 'lucide-react'
 import type { Person } from '@shared/types'
-import { Button } from '@/components/ui/button'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { PersonAvatar } from '@/components/common/PersonAvatar'
+import { PersonChip } from '@/components/common/PersonChip'
+import { PersonRow } from '@/components/common/PersonRow'
 import { FamilySheetDialog } from '@/components/print/PrintSheets'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { FadeOut } from '@/components/ui/dialog'
+import { Notice } from '@/components/ui/notice'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { useDateFormat } from '@/hooks/useDateFormat'
-import { useAppStore } from '@/store/useAppStore'
-import { cn, fullName } from '@/lib/utils'
 import type { FamilyRow, SharedAncestry } from '@/lib/familyStats'
-import { FamilyChips, KIND_TONE, KindIcon, lifeYears } from './parts'
+import { eventTypeName } from '@/lib/eventType'
+import { cn, fullName, lifeYears } from '@/lib/utils'
+import { useAppStore } from '@/store/useAppStore'
+import { WeddingDate } from './FamilyCards'
+import { FamilyChips, KIND_TONE, KindIcon } from './parts'
 
-function Fact({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: React.ReactNode }): JSX.Element {
+function Fact({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: ReactNode }): JSX.Element | null {
+  if (!children) return null
   return (
-    <div className="flex gap-2.5">
+    <div className="flex gap-3">
       <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] text-muted-foreground">{label}</p>
-        <div className="text-sm">{children}</div>
+      <div className="min-w-0 flex-1 text-sm">
+        <p className="text-xs text-muted-foreground">{label}</p>
+        {children}
       </div>
     </div>
   )
 }
 
-function SectionTitle({ children }: { children: React.ReactNode }): JSX.Element {
-  return <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{children}</h3>
+function Spouse({ person, age }: { person: Person | null; age: number | null }): JSX.Element {
+  const { t } = useTranslation()
+  const selectPerson = useAppStore((s) => s.selectPerson)
+  if (!person) {
+    return (
+      <div className="flex flex-col items-center gap-2 p-1.5 text-center">
+        <span className="h-16 w-16 rounded-full border-2 border-dashed border-muted-foreground/30 bg-muted/40" />
+        <span className="text-sm italic text-muted-foreground">{t('families.unknownSpouse')}</span>
+      </div>
+    )
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => selectPerson(person.id)}
+      className="flex min-w-0 flex-col items-center gap-1 rounded-xl p-1.5 text-center transition-colors hover:bg-accent/60"
+    >
+      <PersonAvatar
+        personId={person.id}
+        name={fullName(person)}
+        sex={person.sex}
+        className="mb-1 h-16 w-16 text-lg ring-2 ring-border"
+      />
+      <span className="line-clamp-2 text-sm font-semibold leading-tight">{fullName(person)}</span>
+      <span className="text-xs tabular-nums text-muted-foreground">{lifeYears(person) || '—'}</span>
+      {age != null && (
+        <span className="text-xs text-muted-foreground">{t('families.detail.ageAtWedding', { count: age })}</span>
+      )}
+    </button>
+  )
 }
 
 export function FamilyDetail({
@@ -54,7 +89,7 @@ export function FamilyDetail({
   onClose: () => void
 }): JSX.Element {
   const { t } = useTranslation()
-  const fmtDate = useDateFormat()
+  const formatDate = useDateFormat()
   const selectPerson = useAppStore((s) => s.selectPerson)
   const focusPersonTree = useAppStore((s) => s.focusPersonTree)
   const openKinship = useAppStore((s) => s.openKinship)
@@ -62,84 +97,47 @@ export function FamilyDetail({
   const peopleById = useAppStore((s) => s.peopleById)
   const [sheetOpen, setSheetOpen] = useState(false)
   const { husband, wife, family } = row
-  const anchorId = husband?.id ?? wife?.id ?? null
+  const anchor = husband ?? wife
 
-  // Each child's own children (across all their unions) + the grandchildren total.
-  const { kidsOf, grandchildren } = useMemo(() => {
-    const ids = new Set(row.children.map((c) => c.id))
-    const per = new Map<string, Set<string>>()
-    const all = new Set<string>()
+  /** The children of each child, out of every one of their families. */
+  const childrenOf = useMemo(() => {
+    const of = new Map(row.children.map((c) => [c.id, new Set<string>()]))
     for (const f of families) {
       for (const parent of [f.husbandId, f.wifeId]) {
-        if (!parent || !ids.has(parent)) continue
-        const set = per.get(parent) ?? new Set<string>()
-        for (const c of f.childIds) {
-          set.add(c)
-          all.add(c)
-        }
-        per.set(parent, set)
+        const known = parent && of.get(parent)
+        if (known) f.childIds.forEach((id) => known.add(id))
       }
     }
-    return { kidsOf: per, grandchildren: all.size }
+    return of
   }, [families, row.children])
+  const grandchildren = new Set([...childrenOf.values()].flatMap((ids) => [...ids])).size
 
-  const firstChildGap =
-    row.firstChildYear != null && row.marriageYear != null ? row.firstChildYear - row.marriageYear : null
-
-  const spouse = (p: Person | null, age: number | null): JSX.Element =>
-    p ? (
-      <button
-        onClick={() => selectPerson(p.id)}
-        className="group flex min-w-0 flex-col items-center gap-1.5 rounded-xl p-1.5 text-center transition-colors hover:bg-accent/60"
-      >
-        <PersonAvatar
-          personId={p.id}
-          name={fullName(p)}
-          sex={p.sex}
-          className="h-16 w-16 text-lg ring-2 ring-border transition-shadow group-hover:ring-primary/50"
-        />
-        <span className="line-clamp-2 text-sm font-semibold leading-tight">{fullName(p)}</span>
-        <span className="text-[11px] text-muted-foreground tabular-nums">{lifeYears(p) || '—'}</span>
-        {age != null && (
-          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
-            {t('families.detail.ageAtWedding', { count: age })}
-          </span>
-        )}
-      </button>
-    ) : (
-      <div className="flex flex-col items-center gap-1.5 p-1.5 text-center">
-        <div className="h-16 w-16 rounded-full border-2 border-dashed border-muted-foreground/30 bg-muted/40" />
-        <span className="text-sm italic text-muted-foreground">{t('families.unknownSpouse')}</span>
-      </div>
-    )
-
-  const durationText = (): string => {
-    if (row.durationYears == null) return '—'
-    const years = t('families.years', { count: row.durationYears })
-    if (row.ongoing) return `${years} · ${t('families.ongoing')}`
-    if (row.endReason === 'divorce') return `${years} · ${t('families.detail.untilDivorce', { year: row.endYear })}`
-    if (row.endReason === 'separation') return `${years} · ${t('families.detail.untilSeparation', { year: row.endYear })}`
-    if (row.endReason === 'death') return `${years} · ${t('families.detail.untilDeath', { year: row.endYear })}`
-    return years
+  const duration = (): string | null => {
+    if (row.durationYears == null) return null
+    const how = row.ongoing
+      ? t('families.ongoing')
+      : row.endReason === 'divorce'
+        ? t('families.detail.untilDivorce', { year: row.endYear })
+        : row.endReason === 'separation'
+          ? t('families.detail.untilSeparation', { year: row.endYear })
+          : row.endReason === 'death'
+            ? t('families.detail.untilDeath', { year: row.endYear })
+            : null
+    return [t('families.years', { count: row.durationYears }), how].filter(Boolean).join(' · ')
   }
-
-  const gapText = (): string | null => {
+  const ageGap = (): string | null => {
     if (row.ageGap == null) return null
-    if (row.ageGap > 0) return t('families.detail.gapHusband', { count: row.ageGap })
-    if (row.ageGap < 0) return t('families.detail.gapWife', { count: -row.ageGap })
-    return t('families.detail.gapNone')
+    if (row.ageGap === 0) return t('families.detail.gapNone')
+    return t(row.ageGap > 0 ? 'families.detail.gapHusband' : 'families.detail.gapWife', { count: Math.abs(row.ageGap) })
+  }
+  const firstChild = (): string | null => {
+    if (row.firstChildYear == null || row.marriageYear == null) return null
+    const gap = row.firstChildYear - row.marriageYear
+    if (gap === 0) return t('families.detail.firstChildSameYear')
+    return t(gap > 0 ? 'families.detail.firstChildAfter' : 'families.detail.firstChildBefore', { count: Math.abs(gap) })
   }
 
-  const firstChildText = (): string | null => {
-    if (firstChildGap == null) return null
-    if (firstChildGap > 0) return t('families.detail.firstChildAfter', { count: firstChildGap })
-    if (firstChildGap < 0) return t('families.detail.firstChildBefore', { count: -firstChildGap })
-    return t('families.detail.firstChildSameYear')
-  }
-
-  const ancestors = (ancestry?.ancestorIds ?? [])
-    .map((id) => peopleById.get(id))
-    .filter((p): p is Person => !!p)
+  const kindIcon = cn('h-4 w-4', KIND_TONE[row.kind].text, row.kind === 'married' && 'fill-current')
 
   return (
     <motion.aside
@@ -147,191 +145,144 @@ export function FamilyDetail({
       animate={{ x: 0, opacity: 1 }}
       transition={{ type: 'spring', stiffness: 420, damping: 36 }}
       data-testid="family-detail"
-      className="absolute inset-y-0 right-0 z-20 flex w-[420px] max-w-full flex-col border-l border-border bg-background/95 shadow-2xl backdrop-blur-xl xl:static xl:z-auto xl:shadow-none"
+      className="absolute inset-y-0 right-0 z-20 flex w-[420px] max-w-full flex-col border-l border-border bg-background shadow-2xl xl:static xl:z-auto xl:shrink-0 xl:shadow-none"
     >
-      <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+      <header className="flex items-center gap-3 border-b border-border/60 py-3 pl-5 pr-3">
         <span className={cn('grid h-7 w-7 place-items-center rounded-lg', KIND_TONE[row.kind].soft)}>
-          <KindIcon row={row} className={cn('h-4 w-4', KIND_TONE[row.kind].text, row.kind === 'married' && 'fill-current')} />
+          <KindIcon relationship={family.relationship} className={kindIcon} />
         </span>
         <h2 className="flex-1 truncate text-sm font-semibold">{t('person.family')}</h2>
         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onClose} title={t('common.close')}>
-          <X className="h-4 w-4" />
+          <X />
         </Button>
-      </div>
+      </header>
 
       <ScrollArea className="flex-1">
-        <div className="space-y-4 p-4">
+        <div className="space-y-5 p-5">
           <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-1">
-            {spouse(husband, row.husbandAge)}
+            <Spouse person={husband} age={row.husbandAge} />
             <span className="mt-6 grid h-8 w-8 place-items-center rounded-full bg-card ring-1 ring-border">
-              <KindIcon row={row} className={cn('h-4 w-4', KIND_TONE[row.kind].text, row.kind === 'married' && 'fill-current')} />
+              <KindIcon relationship={family.relationship} className={kindIcon} />
             </span>
-            {spouse(wife, row.wifeAge)}
+            <Spouse person={wife} age={row.wifeAge} />
           </div>
           <FamilyChips row={row} ancestry={ancestry} className="justify-center" />
 
-          <section className="space-y-3 rounded-2xl border border-border bg-card p-3">
+          <Card className="space-y-3.5 p-4">
             <Fact icon={CalendarHeart} label={t('families.detail.wedding')}>
-              {row.marriageDate ? (
-                <span className="tabular-nums">{fmtDate(row.marriageDate)}</span>
-              ) : row.startEstimated ? (
-                <span className="italic text-muted-foreground" title={t('families.estimatedStart')}>
-                  ~{row.startYear} · {t('families.estimatedStart')}
-                </span>
-              ) : (
-                <span className="italic text-muted-foreground">{t('families.noDate')}</span>
-              )}
+              <p title={row.startEstimated ? t('families.estimatedStart') : undefined}>
+                <WeddingDate row={row} />
+              </p>
               {row.marriagePlace && (
-                <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-                  <MapPin className="h-3 w-3 shrink-0" />
+                <p className="mt-0.5 flex items-start gap-1 text-xs text-muted-foreground">
+                  <MapPin className="mt-0.5 h-3 w-3 shrink-0" />
                   {row.marriagePlace}
-                </span>
+                </p>
               )}
             </Fact>
             <Fact icon={Hourglass} label={t('families.col.duration')}>
-              {durationText()}
+              {duration()}
             </Fact>
-            {gapText() && (
-              <Fact icon={CalendarRange} label={t('families.stats.ageGap')}>
-                {gapText()}
-              </Fact>
-            )}
-            {firstChildText() && (
-              <Fact icon={Baby} label={t('families.detail.firstChild')}>
-                {firstChildText()}
-              </Fact>
-            )}
-            {grandchildren > 0 && (
-              <Fact icon={Users} label={t('families.detail.grandchildren')}>
-                <span className="tabular-nums">{grandchildren}</span>
-              </Fact>
-            )}
-          </section>
+            <Fact icon={CalendarRange} label={t('families.stats.ageGap')}>
+              {ageGap()}
+            </Fact>
+            <Fact icon={Baby} label={t('families.detail.firstChild')}>
+              {firstChild()}
+            </Fact>
+            <Fact icon={Users} label={t('families.detail.grandchildren')}>
+              {grandchildren > 0 && <span className="tabular-nums">{grandchildren}</span>}
+            </Fact>
+          </Card>
 
           {ancestry && (
-            <section className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3">
-              <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-800 dark:text-amber-300">
-                <Dna className="h-4 w-4" />
-                {t('families.detail.related')}
-              </p>
-              <p className="mt-1 text-xs text-amber-900/80 dark:text-amber-200/80">
-                {t('families.detail.relatedBody', { genA: ancestry.genA, genB: ancestry.genB })}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {ancestors.map((p) => (
-                  <button
-                    key={p.id}
-                    onClick={() => selectPerson(p.id)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-background/70 py-0.5 pl-0.5 pr-2 text-xs transition-colors hover:bg-background"
-                  >
-                    <PersonAvatar personId={p.id} name={fullName(p)} sex={p.sex} className="h-5 w-5 text-[8px]" />
-                    {fullName(p)}
-                  </button>
-                ))}
+            <Notice icon={Dna}>
+              <p className="font-semibold">{t('families.detail.related')}</p>
+              <p>{t('families.detail.relatedBody', { genA: ancestry.genA, genB: ancestry.genB })}</p>
+              <div className="mt-2 flex flex-wrap gap-1.5 text-foreground">
+                {ancestry.ancestorIds.map((id) => {
+                  const ancestor = peopleById.get(id)
+                  return ancestor && <PersonChip key={id} person={ancestor} onOpen={() => selectPerson(id)} />
+                })}
               </div>
-              {husband && wife && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="mt-2 h-7 gap-1.5 border-amber-500/40 bg-background/60 text-xs"
-                  onClick={() => openKinship(wife.id, husband.id)}
-                >
-                  <Route className="h-3.5 w-3.5" />
-                  {t('families.detail.openKinship')}
-                </Button>
-              )}
-            </section>
+            </Notice>
           )}
 
           {row.events.length > 0 && (
-            <section>
-              <SectionTitle>{t('families.detail.events')}</SectionTitle>
-              <div className="space-y-1.5">
+            <section className="space-y-2">
+              <h3 className="tm-heading">{t('families.detail.events')}</h3>
+              <Card className="divide-y divide-border/60 px-4">
                 {row.events.map((e) => (
-                  <div key={e.id} className="flex gap-2.5 rounded-xl border border-border/60 bg-card/60 px-3 py-2">
-                    <ListChecks className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                    <div className="min-w-0 flex-1 text-xs">
-                      <p className="font-medium">{t(`events.type.${e.type}`, { defaultValue: e.type })}</p>
-                      <p className="text-muted-foreground">
-                        {[e.date ? fmtDate(e.date) : null, e.place, e.value].filter(Boolean).join(' · ') || '—'}
-                      </p>
-                    </div>
+                  <div key={e.id} className="py-2.5 text-[13px]">
+                    <p className="font-medium">{eventTypeName(t, e.type)}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {[e.date && formatDate(e.date), e.place, e.value].filter(Boolean).join(' · ') || '—'}
+                    </p>
                   </div>
                 ))}
-              </div>
+              </Card>
             </section>
           )}
 
-          <section>
-            <SectionTitle>
-              {t('person.children')} · {row.children.length}
-            </SectionTitle>
-            {row.children.length === 0 ? (
-              <p className="text-xs italic text-muted-foreground">{t('families.noChildren')}</p>
-            ) : (
-              <div className="space-y-1">
-                {row.children.map((c) => {
-                  const rel = family.childRelations?.[c.id]
-                  const relType = rel?.father ?? rel?.mother ?? null
-                  const own = kidsOf.get(c.id)?.size ?? 0
+          <section className="space-y-2">
+            <h3 className="tm-heading">
+              {row.children.length ? t('families.childrenN', { count: row.children.length }) : t('families.noChildren')}
+            </h3>
+            {row.children.length > 0 && (
+              <Card className="p-1.5">
+                {row.children.map((child) => {
+                  const relation = family.childRelations?.[child.id]
+                  const kind = relation?.father ?? relation?.mother
+                  const own = childrenOf.get(child.id)?.size ?? 0
                   return (
-                    <button
-                      key={c.id}
-                      onClick={() => selectPerson(c.id)}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-accent/60"
+                    <PersonRow
+                      key={child.id}
+                      person={child}
+                      note={own > 0 && t('families.childrenN', { count: own })}
+                      onOpen={() => selectPerson(child.id)}
                     >
-                      <PersonAvatar personId={c.id} name={fullName(c)} sex={c.sex} className="h-8 w-8 shrink-0 text-[11px]" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">{fullName(c)}</span>
-                        <span className="block truncate text-[11px] text-muted-foreground tabular-nums">
-                          {[lifeYears(c), own ? t('families.childrenN', { count: own }) : null].filter(Boolean).join(' · ') || '—'}
-                        </span>
-                      </span>
-                      {relType && (
-                        <span className="shrink-0 rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-400">
-                          {t(`childRelation.${relType}`)}
-                        </span>
-                      )}
-                    </button>
+                      {kind && <Badge tone="time">{t(`childRelation.${kind}`)}</Badge>}
+                    </PersonRow>
                   )
                 })}
-              </div>
+              </Card>
             )}
           </section>
 
           {family.notes && (
-            <section>
-              <SectionTitle>{t('person.notes')}</SectionTitle>
-              <p className="flex gap-2 whitespace-pre-wrap rounded-xl bg-muted/40 p-3 text-xs italic text-muted-foreground">
-                <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                {family.notes}
-              </p>
+            <section className="space-y-2">
+              <h3 className="tm-heading">{t('person.notes')}</h3>
+              <Card className="whitespace-pre-wrap p-4 text-[13px]">{family.notes}</Card>
             </section>
           )}
         </div>
       </ScrollArea>
 
-      <div className="flex flex-wrap gap-2 border-t border-border p-3">
-        {anchorId && (
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => focusPersonTree(anchorId)}>
-            <Network className="h-3.5 w-3.5" />
-            {t('families.detail.showOnTree')}
+      {anchor && (
+        <footer className="flex flex-wrap gap-2 border-t border-border/60 px-5 py-3">
+          <Button
+            variant="outline"
+            size="sm"
+            title={t('families.detail.showOnTree')}
+            onClick={() => focusPersonTree(anchor.id)}
+          >
+            <Network />
+            {t('person.treeShort')}
           </Button>
-        )}
-        {anchorId && (
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setSheetOpen(true)}>
-            <Printer className="h-3.5 w-3.5" />
+          <Button variant="outline" size="sm" onClick={() => setSheetOpen(true)}>
+            <Printer />
             {t('print.familySheet')}
           </Button>
-        )}
-        {husband && wife && (
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openKinship(wife.id, husband.id)}>
-            <Route className="h-3.5 w-3.5" />
-            {t('nav.kinship')}
-          </Button>
-        )}
-      </div>
-      {sheetOpen && anchorId && <FamilySheetDialog personId={anchorId} onClose={() => setSheetOpen(false)} />}
+          {husband && wife && (
+            <Button variant="outline" size="sm" onClick={() => openKinship(wife.id, husband.id)}>
+              <Route />
+              {t('nav.kinship')}
+            </Button>
+          )}
+        </footer>
+      )}
+      <FadeOut>
+        {sheetOpen && anchor && <FamilySheetDialog personId={anchor.id} onClose={() => setSheetOpen(false)} />}
+      </FadeOut>
     </motion.aside>
   )
 }

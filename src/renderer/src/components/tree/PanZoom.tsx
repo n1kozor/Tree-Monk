@@ -77,6 +77,7 @@ export function PanZoom({
   contentWidth,
   contentHeight,
   minScale,
+  inset = { top: 30, bottom: 30 },
   focusKey,
   focusX,
   focusY,
@@ -87,6 +88,8 @@ export function PanZoom({
   contentWidth?: number
   contentHeight?: number
   minScale?: number
+  /** Room to leave above and below when the whole content is brought into view. */
+  inset?: { top: number; bottom: number }
   focusScale?: number
   /** Pan (keeping the current zoom) so this content point centres — used to
    *  follow the just-expanded branch. */
@@ -255,16 +258,16 @@ export function PanZoom({
     if (!el) return
     const rect = el.getBoundingClientRect()
     if (!rect.width || !rect.height) return // not laid out yet — ResizeObserver will re-run this
-    const pad = 60
+    const free = rect.height - inset.top - inset.bottom
     const scale = clamp(
-      Math.min((rect.width - pad) / contentWidth, (rect.height - pad) / contentHeight),
+      Math.min((rect.width - 60) / contentWidth, free / contentHeight),
       minScale ?? 0.25,
       1.1
     )
     move(
       {
         x: (rect.width - contentWidth * scale) / 2,
-        y: (rect.height - contentHeight * scale) / 2,
+        y: inset.top + (free - contentHeight * scale) / 2,
         scale
       },
       true

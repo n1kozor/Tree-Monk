@@ -17,7 +17,6 @@ import {
   Search,
   Settings,
   ShieldAlert,
-  Sparkles,
   User,
   Users,
   type LucideIcon
@@ -51,7 +50,6 @@ export const VIEW_META: Record<View, ViewMeta> = {
   todos: { icon: ListChecks, labelKey: 'nav.todos' },
   calendar: { icon: Calendar, labelKey: 'nav.calendar' },
   audit: { icon: History, labelKey: 'nav.audit' },
-  changelog: { icon: Sparkles, labelKey: 'nav.changelog' },
   profile: { icon: User, labelKey: 'nav.people' },
   settings: { icon: Settings, labelKey: 'nav.settings' },
   plugin: { icon: Puzzle, labelKey: 'plugins.title' },
@@ -59,23 +57,13 @@ export const VIEW_META: Record<View, ViewMeta> = {
   pluginGuide: { icon: Code2, labelKey: 'plugins.menuGuide' }
 }
 
-/** The sidebar's main list, top to bottom. ("What's new" lives in Settings;
- *  plugins, accessibility and settings have their own controls lower down.) */
-export const NAV_VIEWS: readonly View[] = [
-  'board',
-  'dashboard',
-  'tree',
-  'templates',
-  'map',
-  'people',
-  'families',
-  'documents',
-  'issues',
-  'query',
-  'kinship',
-  'collapse',
-  'research',
-  'todos',
-  'calendar',
-  'audit'
+/** The sidebar's main list, in groups of what belongs together. Plugins and settings
+ *  stand at the bottom of the bar. */
+export const NAV_GROUPS: readonly { labelKey: string; views: readonly View[] }[] = [
+  { labelKey: 'nav.group.family', views: ['dashboard', 'tree', 'people', 'families', 'documents'] },
+  { labelKey: 'nav.group.views', views: ['templates', 'map', 'calendar'] },
+  { labelKey: 'nav.group.analysis', views: ['issues', 'query', 'kinship', 'collapse'] },
+  { labelKey: 'nav.group.work', views: ['board', 'research', 'todos', 'audit'] }
 ]
+
+export const NAV_VIEWS: readonly View[] = NAV_GROUPS.flatMap((g) => g.views)

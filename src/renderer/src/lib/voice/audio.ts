@@ -19,11 +19,6 @@ export function pickRecordMime(): string {
   return ''
 }
 
-/** The browser build (treemonk.eu/webapp) — permissions live in the browser,
- *  not in the operating system's privacy settings. */
-export const isBrowserBuild = (): boolean =>
-  typeof window !== 'undefined' && (window as unknown as { __TREEMONK_WEB__?: boolean }).__TREEMONK_WEB__ === true
-
 export const canRecord = (): boolean =>
   typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
 
@@ -88,9 +83,14 @@ export function watchLevel(stream: MediaStream, onLevel: (v: number) => void): (
   }
 }
 
+export interface AudioDevice {
+  id: string
+  label: string
+}
+
 export interface AudioDevices {
-  inputs: { id: string; label: string }[]
-  outputs: { id: string; label: string }[]
+  inputs: AudioDevice[]
+  outputs: AudioDevice[]
   /** False until the user allowed the microphone once — the browser hides
    *  device names until then. */
   labelled: boolean

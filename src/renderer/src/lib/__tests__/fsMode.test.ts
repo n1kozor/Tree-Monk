@@ -50,6 +50,18 @@ describe('FamilySearch mode is per family tree', () => {
     expect((await openTree({ id: 'C', kind: 'fs' })).isFsMode()).toBe(false)
   })
 
+  it('signing out makes a local tree a local one again, but not one from FamilySearch', async () => {
+    const local = await openTree({ id: 'B', kind: 'manual' })
+    local.setFsMode(true)
+    await local.leaveFsMode()
+    expect(local.isFsMode()).toBe(false)
+
+    const imported = await openTree({ id: 'C', kind: 'fs' })
+    imported.setFsMode(true)
+    await imported.leaveFsMode()
+    expect(imported.isFsMode()).toBe(true)
+  })
+
   it('an empty tree follows the start chooser', async () => {
     const fresh = await openTree({ id: 'NEW' })
     fresh.setFsMode(true)

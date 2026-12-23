@@ -11,6 +11,7 @@
  * generation cap + position fuse keep pathological trees from exploding.
  */
 import type { Family } from '@shared/types'
+import { isBirthLink } from './parentLinks'
 
 export interface ParentLink {
   father: string | null
@@ -49,8 +50,45 @@ export interface CollapseResult {
 const MAX_GEN = 25
 const MAX_POSITIONS = 200_000
 
-/** '' / null / 'birth' all mean a biological link (the UI stores '' as birth). */
-const isBirth = (rel: string | null | undefined): boolean => !rel || rel === 'birth'
+interface Position {
+  id: string
+  sosa: number
+  gen: number
+  /** The child this parent was reached from. */
+  child: Position | null
+}
+
+const isOwnAncestor = (id: string, position: Position): boolean => {
+  for (let p: Position | null = position; p; p = p.child) if (p.id === id) return true
+  return false
+}
+
+/**
+ * Visits every ancestor of `rootId` along every line, generation by generation: whoever
+ * is reached by two lines is visited twice. Answers whether the limits above cut it short.
+ */
+export function walkAncestors(
+  rootId: string,
+  validIds: Set<string>,
+  parents: Map<string, ParentLink>,
+  visit: (id: string, at: CollapseOccurrence) => void
+): boolean {
+  let truncated = false
+  const queue: Position[] = [{ id: rootId, sosa: 1, gen: 0, child: null }]
+  for (let i = 0; i < queue.length; i++) {
+    const here = queue[i]
+    const { id, sosa, gen } = here
+    if (gen > 0) visit(id, { sosa, gen })
+    const { father, mother } = parents.get(id) ?? {}
+    for (const [parent, number] of [[father, 2 * sosa], [mother, 2 * sosa + 1]] as const) {
+      // Somebody recorded as their own ancestor is a mistake in the tree: that line ends.
+      if (!parent || !validIds.has(parent) || isOwnAncestor(parent, here)) continue
+      if (gen < MAX_GEN && queue.length <= MAX_POSITIONS) queue.push({ id: parent, sosa: number, gen: gen + 1, child: here })
+      else truncated = true
+    }
+  }
+  return truncated
+}
 
 /**
  * child → biological {father, mother}. A child linked into several families
@@ -64,8 +102,8 @@ export function buildBirthParents(families: Family[], validIds: Set<string>): Ma
       if (!validIds.has(cid)) continue
       const rel = f.childRelations?.[cid]
       const cur = parents.get(cid) ?? { father: null, mother: null }
-      if (!cur.father && f.husbandId && validIds.has(f.husbandId) && isBirth(rel?.father)) cur.father = f.husbandId
-      if (!cur.mother && f.wifeId && validIds.has(f.wifeId) && isBirth(rel?.mother)) cur.mother = f.wifeId
+      if (!cur.father && f.husbandId && validIds.has(f.husbandId) && isBirthLink(rel?.father)) cur.father = f.husbandId
+      if (!cur.mother && f.wifeId && validIds.has(f.wifeId) && isBirthLink(rel?.mother)) cur.mother = f.wifeId
       parents.set(cid, cur)
     }
   }
@@ -80,44 +118,13 @@ export function computePedigreeCollapse(
   const occ = new Map<string, CollapseOccurrence[]>()
   let positions = 0
   let generations = 0
-  let truncated = false
-
-  interface Slot {
-    id: string
-    sosa: number
-    gen: number
-    /** Persons already on THIS root→here path — cycle guard for loop-y data. */
-    path: Set<string>
-  }
-  const queue: Slot[] = [{ id: rootId, sosa: 1, gen: 0, path: new Set([rootId]) }]
-  let qi = 0
-  while (qi < queue.length) {
-    const cur = queue[qi++]
-    if (cur.gen > 0) {
-      positions++
-      if (cur.gen > generations) generations = cur.gen
-      const list = occ.get(cur.id)
-      if (list) list.push({ sosa: cur.sosa, gen: cur.gen })
-      else occ.set(cur.id, [{ sosa: cur.sosa, gen: cur.gen }])
-    }
-    if (cur.gen >= MAX_GEN) {
-      truncated = true
-      continue
-    }
-    if (positions + (queue.length - qi) > MAX_POSITIONS) {
-      truncated = true
-      continue
-    }
-    const p = parents.get(cur.id)
-    for (const [next, sosa] of [
-      [p?.father, cur.sosa * 2],
-      [p?.mother, cur.sosa * 2 + 1]
-    ] as [string | null | undefined, number][]) {
-      if (!next || !validIds.has(next)) continue
-      if (cur.path.has(next)) continue // own-ancestor loop in the data — stop this line
-      queue.push({ id: next, sosa, gen: cur.gen + 1, path: new Set(cur.path).add(next) })
-    }
-  }
+  const truncated = walkAncestors(rootId, validIds, parents, (id, at) => {
+    positions++
+    generations = at.gen // generation by generation: the last one is the farthest
+    const list = occ.get(id)
+    if (list) list.push(at)
+    else occ.set(id, [at])
+  })
 
   const collapsed: CollapsedAncestor[] = []
   for (const [personId, occurrences] of occ) {

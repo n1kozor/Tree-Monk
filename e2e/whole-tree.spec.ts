@@ -1,7 +1,7 @@
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test'
 import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { execFileSync } from 'child_process'
-import { launchApp } from './helpers'
+import { launchApp, pick } from './helpers'
 
 let app: ElectronApplication, window: Page
 let ids: string[]
@@ -9,7 +9,6 @@ const names = ['Kovács Miklós', 'Első Anna', 'Második Mária', 'Gyermek Pét
 test.beforeAll(async () => {
   ;({ app, window } = await launchApp())
   expect(await app.evaluate(({ app }) => app.getPath('userData'))).toContain('treemonk-e2e-')
-  await app.evaluate(({ BrowserWindow }) => { for (const w of BrowserWindow.getAllWindows()) { w.webContents.setBackgroundThrottling(false); w.hide() } })
   ids = await window.evaluate(async names => {
     localStorage.setItem('tm_fs_arrived_notice', '1'); localStorage.setItem('treemonk.lang', 'hu')
     await window.api.supportInvite.markSeen()
@@ -27,6 +26,7 @@ test.beforeAll(async () => {
   await window.reload()
   await window.getByTestId('nav-tree').click()
   await window.getByTestId('tree-view-whole').click()
+  await window.getByTestId('tree-look').click()
   await expect(window.getByTestId('whole-tree')).toHaveAttribute('data-ready', 'true')
 })
 test.afterAll(async () => { await app?.close() })
@@ -35,8 +35,23 @@ async function capture(path: string) {
   const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString('base64'))
   writeFileSync(path, Buffer.from(png, 'base64'))
 }
+/** Reads a PDF with whichever library the Python at hand has. */
+const READ_PDF = `
+import json, sys
+try:
+    import pdfplumber
+    pages = pdfplumber.open(sys.argv[1]).pages
+    width = float(pages[0].width)
+    text = [page.extract_text() or "" for page in pages]
+except ImportError:
+    import pymupdf
+    pages = pymupdf.open(sys.argv[1])
+    width = pages[0].rect.width
+    text = [page.get_text() for page in pages]
+print(json.dumps({"pages": len(pages), "width": width, "text": " ".join(text)}))
+`
 function auditPdf(path: string): { pages: number; width: number; text: string } {
-  return JSON.parse(execFileSync(process.env.PDF_PYTHON || 'python', ['-c', 'import pdfplumber,json,sys; d=pdfplumber.open(sys.argv[1]); print(json.dumps({"pages":len(d.pages),"width":float(d.pages[0].width),"text":" ".join(p.extract_text() or "" for p in d.pages)},ensure_ascii=True))', path], { encoding: 'utf8' }))
+  return JSON.parse(execFileSync(process.env.PDF_PYTHON || 'python', ['-c', READ_PDF, path], { encoding: 'utf8' }))
 }
 
 test('all people, both marriages, in-laws and isolated people appear exactly once', async ({}, info) => {
@@ -51,13 +66,14 @@ test('all people, both marriages, in-laws and isolated people appear exactly onc
     return svg.left >= viewport.left && svg.right <= viewport.right && svg.top >= viewport.top && svg.bottom <= viewport.bottom
   })).toBe(true)
   await capture(info.outputPath('whole-family-tree.png'))
-  await window.getByTestId('whole-direction').selectOption('LR')
+  await pick(window, 'whole-direction', 'LR')
   await expect(window.getByTestId('whole-tree')).toHaveAttribute('data-ready', 'true')
   await expect(art.locator('[data-person]')).toHaveCount(8)
-  await window.getByTestId('whole-search').fill('Após János')
-  await window.getByRole('button', { name: 'Após János', exact: true }).click()
+  await window.getByTestId('whole-search').click()
+  await window.getByTestId('person-picker-search').fill('Apos Janos')
+  await window.getByTestId(`person-picker-person-${ids[5]}`).click()
   await expect(art.locator(`[data-person="${ids[5]}"]`)).toBeVisible()
-  await window.getByTestId('whole-direction').selectOption('TB')
+  await pick(window, 'whole-direction', 'TB')
   await expect(window.getByTestId('whole-tree')).toHaveAttribute('data-ready', 'true')
 })
 
@@ -74,7 +90,7 @@ test('exports one 914 mm vector PDF and complete SVG, with opt-in privacy', asyn
   expect(audit.pages).toBe(1)
   expect(Math.abs(audit.width - 914 / 25.4 * 72)).toBeLessThan(2)
   for (const name of names) expect(audit.text.replace(/\s+/g, ' ')).toContain(name)
-  await window.getByTestId('whole-format').selectOption('svg')
+  await pick(window, 'whole-format', 'svg')
   const svg = info.outputPath('complete-tree.svg')
   await saveTo(svg)
   await window.getByTestId('whole-export').click()
@@ -93,13 +109,13 @@ test('exports one 914 mm vector PDF and complete SVG, with opt-in privacy', asyn
 
 test('oversized PDF is blocked while SVG and tiled export remain available', async ({}, info) => {
   await window.getByTestId('tree-export').click()
-  await window.getByTestId('whole-format').selectOption('pdf')
+  await pick(window, 'whole-format', 'pdf')
   await window.getByTestId('whole-width').fill('5000')
   await expect(window.getByTestId('whole-export')).toBeDisabled()
-  await window.getByTestId('whole-format').selectOption('svg')
+  await pick(window, 'whole-format', 'svg')
   await expect(window.getByTestId('whole-export')).toBeEnabled()
-  await window.getByTestId('whole-format').selectOption('pdf')
-  await window.getByTestId('whole-page-mode').selectOption('tiled')
+  await pick(window, 'whole-format', 'pdf')
+  await pick(window, 'whole-page-mode', 'tiled')
   await expect(window.getByTestId('whole-export')).toBeEnabled()
   const pdf = info.outputPath('complete-tree-tiled.pdf')
   await saveTo(pdf)
@@ -113,13 +129,13 @@ test('oversized PDF is blocked while SVG and tiled export remain available', asy
 })
 
 test('compact network preserves all families and exports its child arrows', async ({}, info) => {
-  await window.getByTestId('whole-direction').selectOption('compact')
+  await pick(window, 'whole-direction', 'compact')
   await expect(window.getByTestId('whole-tree')).toHaveAttribute('data-ready', 'true')
   await expect(window.getByTestId('whole-art').locator('[data-person]')).toHaveCount(8)
   await expect(window.getByTestId('whole-art').locator('[data-union]')).toHaveCount(3)
   await expect(window.getByTestId('whole-art').locator('[data-child-arrow]')).toHaveCount(3)
   await window.getByTestId('tree-export').click()
-  await window.getByTestId('whole-page-mode').selectOption('single')
+  await pick(window, 'whole-page-mode', 'single')
   await window.getByTestId('whole-width').fill('914')
   const pdf = info.outputPath('compact-family-network.pdf')
   await saveTo(pdf)

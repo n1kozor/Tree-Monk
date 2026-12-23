@@ -1,20 +1,17 @@
 import { useTranslation } from 'react-i18next'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { ModeChooser } from './ModeChooser'
+import { Sprout } from 'lucide-react'
+import { Dialog, DialogContent, DialogHeader } from '@/components/ui/dialog'
 import { markStartChoiceSeen, setFsMode } from '@/lib/fsMode'
+import { ModeChooser } from './ModeChooser'
 
-/**
- * First-launch choice on an empty database: FamilySearch mode or Manual/GEDCOM
- * mode. The modes are strictly separated; the chooser requires an explicit
- * confirmation after a detailed description.
- */
+/** How an empty family tree begins. It has to be answered, so nothing closes it. */
 export function StartModeDialog({
   open,
   onOpenChange,
   onChooseFs
 }: {
   open: boolean
-  onOpenChange: (v: boolean) => void
+  onOpenChange: (open: boolean) => void
   onChooseFs: () => void
 }): JSX.Element {
   const { t } = useTranslation()
@@ -25,12 +22,9 @@ export function StartModeDialog({
     if (fs) onChooseFs()
   }
   return (
-    <Dialog open={open} onOpenChange={() => undefined}>
-      <DialogContent className="max-w-xl" onInteractOutside={(e) => e.preventDefault()}>
-        <DialogHeader>
-          <DialogTitle className="pr-8">{t('start.title')}</DialogTitle>
-        </DialogHeader>
-        <p className="text-sm text-muted-foreground">{t('start.intro')}</p>
+    <Dialog open={open}>
+      <DialogContent hideClose className="max-w-xl">
+        <DialogHeader icon={Sprout} title={t('start.title')} note={t('start.intro')} />
         <ModeChooser onDone={done} />
       </DialogContent>
     </Dialog>

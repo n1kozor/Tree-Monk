@@ -17,7 +17,7 @@ test.afterAll(async () => {
 test('captures a created person in the history and undoes it', async () => {
   // Make a change: add a person (this fires an INSERT the trigger records).
   await window.getByTestId('nav-people').click()
-  await window.getByTestId('people-add').click()
+  await window.getByTestId('people-add').first().click()
   await expect(window.getByTestId('person-panel')).toBeVisible()
   // Close the person panel so it doesn't overlay the history view.
   await window.getByTestId('person-panel-backdrop').click({ force: true })

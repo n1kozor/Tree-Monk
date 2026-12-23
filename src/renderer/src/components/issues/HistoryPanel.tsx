@@ -1,38 +1,33 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { ArrowRight, History, Loader2, ScrollText, Undo2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { ScrollArea } from '@/components/ui/scroll-area'
-import { ConfirmDialog } from '@/components/common/ConfirmDialog'
-import { useAppStore } from '@/store/useAppStore'
-import { cn } from '@/lib/utils'
+import { ArrowRight, History, ScrollText, Undo2 } from 'lucide-react'
 import type { ValueMergeRecord } from '@shared/types'
-import { Empty, KIND_ICON, quoteList } from './issuesShared'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { EmptyState } from '@/components/common/EmptyState'
+import { PageBody } from '@/components/layout/Page'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { IconTile } from '@/components/ui/icon-tile'
+import { cn } from '@/lib/utils'
+import { useAppStore } from '@/store/useAppStore'
+import { useUndoUnify } from './useUnify'
+import { KIND_ICON, quoteList } from './issuesShared'
 
-/** Every unification done with the cleanup wizard, each undoable on its own. */
-export function HistoryPanel({
-  rows,
-  onChanged
-}: {
-  rows: ValueMergeRecord[] | null
-  /** After an undo: refresh the store, counts and this list. */
-  onChanged: () => Promise<void>
-}): JSX.Element {
+/** Every unification so far; each can be taken back on its own. */
+export function HistoryPanel({ rows }: { rows: ValueMergeRecord[] | null }): JSX.Element {
   const { t, i18n } = useTranslation()
-  const q = (v: string): string => t('issues.q', { v })
   const setView = useAppStore((s) => s.setView)
-  const [confirm, setConfirm] = useState<ValueMergeRecord | null>(null)
+  const undo = useUndoUnify()
+  const [asked, setAsked] = useState<ValueMergeRecord | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const when = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' })
 
-  const undo = async (r: ValueMergeRecord): Promise<void> => {
-    setBusy(r.id)
+  const takeBack = async ({ id }: ValueMergeRecord): Promise<void> => {
+    setBusy(id)
     try {
-      const u = await window.api.values.undo(r.id)
-      toast.success(t('issues.history.undoDone', { count: u.restored }), {
-        description: u.skipped ? t('issues.history.undoSkipped', { count: u.skipped }) : undefined
-      })
-      await onChanged()
+      await undo(id)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e))
     } finally {
@@ -40,93 +35,65 @@ export function HistoryPanel({
     }
   }
 
-  const fmt = (iso: string): string => {
-    try {
-      return new Date(iso).toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' })
-    } catch {
-      return iso
-    }
-  }
-
+  const openLog = (
+    <Button variant="outline" onClick={() => setView('audit')}>
+      <ScrollText />
+      {t('issues.history.openAudit')}
+    </Button>
+  )
+  if (rows && !rows.length)
+    return (
+      <EmptyState icon={History} title={t('issues.history.none')} note={t('issues.history.empty')}>
+        {openLog}
+      </EmptyState>
+    )
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border/40 px-4 py-2.5">
-        <p className="min-w-0 flex-1 text-xs text-muted-foreground">{t('issues.history.hint')}</p>
-        <Button size="sm" variant="outline" className="h-7 gap-1.5 text-xs" onClick={() => setView('audit')}>
-          <ScrollText className="h-3.5 w-3.5" />
-          {t('issues.history.openAudit')}
-        </Button>
+    <PageBody className="space-y-4">
+      <div className="flex items-center gap-4">
+        <p className="min-w-0 flex-1 text-[13px] text-muted-foreground">{t('issues.history.hint')}</p>
+        {openLog}
       </div>
-      {!rows ? (
-        <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> {t('common.loading')}
-        </div>
-      ) : rows.length === 0 ? (
-        <Empty icon={<History className="h-10 w-10 text-muted-foreground/50" />} text={t('issues.history.empty')} />
-      ) : (
-        <ScrollArea className="min-h-0 flex-1">
-          <div className="space-y-1.5 p-4">
-            {rows.map((r) => {
-              const Icon = KIND_ICON[r.kind]
-              return (
-                <div
-                  key={r.id}
-                  className={cn(
-                    'flex flex-wrap items-center gap-2 rounded-xl border border-border/40 bg-secondary/30 px-3 py-2 text-xs',
-                    r.undone && 'opacity-60'
-                  )}
-                >
-                  <Icon className="h-4 w-4 shrink-0 text-primary" />
-                  <span className="shrink-0 font-medium">{t(`issues.kind.${r.kind}`)}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className={cn('text-muted-foreground', r.undone && 'line-through')}>{quoteList(r.sources, q, 6)}</span>{' '}
-                    <ArrowRight className="inline h-3 w-3 align-[-2px] text-primary" />{' '}
-                    <span className={cn('font-semibold', r.undone && 'line-through')}>{q(r.target)}</span>
-                  </span>
-                  <span className="shrink-0 tabular-nums text-muted-foreground">{t('issues.cleanup.fields', { count: r.changed })}</span>
-                  <span className="shrink-0 text-muted-foreground">{fmt(r.createdAt)}</span>
-                  {r.undone ? (
-                    <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                      {t('issues.history.undone')}
-                    </span>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-6 shrink-0 gap-1 text-[11px]"
-                      disabled={busy === r.id}
-                      onClick={() => setConfirm(r)}
-                    >
-                      {busy === r.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Undo2 className="h-3 w-3" />}
-                      {t('issues.history.undo')}
-                    </Button>
-                  )}
-                </div>
-              )
-            })}
+      <Card className="divide-y divide-border/50">
+        {(rows ?? []).map((row) => (
+          <div key={row.id} className="flex items-center gap-3 px-4 py-2.5 text-[13px]">
+            <IconTile icon={KIND_ICON[row.kind]} tone={row.undone ? 'quiet' : 'brand'} size="sm" />
+            <div className="min-w-0 flex-1">
+              <p className={cn('flex flex-wrap items-center gap-x-2 leading-5', row.undone && 'text-muted-foreground line-through')}>
+                <span className="min-w-0">{quoteList(t, row.sources, 6)}</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 font-semibold">{quoteList(t, [row.target])}</span>
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {[t(`issues.kind.${row.kind}`), t('issues.cleanup.fields', { count: row.changed }), when.format(new Date(row.createdAt))].join(' · ')}
+              </p>
+            </div>
+            {row.undone ? (
+              <Badge>{t('issues.history.undone')}</Badge>
+            ) : (
+              <Button size="sm" variant="outline" busy={busy === row.id} onClick={() => setAsked(row)}>
+                <Undo2 />
+                {t('issues.history.undo')}
+              </Button>
+            )}
           </div>
-        </ScrollArea>
-      )}
+        ))}
+      </Card>
 
       <ConfirmDialog
-        open={!!confirm}
-        onOpenChange={(o) => !o && setConfirm(null)}
+        open={!!asked}
+        onOpenChange={(open) => !open && setAsked(null)}
         title={t('issues.history.undoTitle')}
         confirmLabel={t('issues.history.undo')}
         destructive={false}
-        onConfirm={() => {
-          const r = confirm
-          setConfirm(null)
-          if (r) void undo(r)
-        }}
+        onConfirm={() => asked && void takeBack(asked)}
       >
         <p>{t('issues.history.undoBody')}</p>
-        {confirm && (
-          <p className="mt-2 rounded-xl border border-border/40 bg-secondary/30 p-2 text-xs text-foreground">
-            {q(confirm.target)} → {quoteList(confirm.sources, q, 6)}
+        {asked && (
+          <p className="tm-card mt-3 px-3 py-2 text-[13px]">
+            {quoteList(t, [asked.target])} → {quoteList(t, asked.sources, 6)}
           </p>
         )}
       </ConfirmDialog>
-    </div>
+    </PageBody>
   )
 }

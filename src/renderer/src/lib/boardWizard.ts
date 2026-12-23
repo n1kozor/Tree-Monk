@@ -1,6 +1,6 @@
 import type { CitationDetail, DocumentRecord, EdgeCertainty, Family, Person, ResearchLog } from '@shared/types'
-import { splitQualifier } from './dates'
-import { fullName, yearOf } from './utils'
+import { readDate } from '@shared/dates'
+import { fullName, lifeYears, yearOf } from './utils'
 
 export type WizardRelation = 'father' | 'mother' | 'child' | 'spouse' | 'self'
 export type WizardFocus = 'birth' | 'marriage' | 'death'
@@ -46,14 +46,11 @@ function unique<T extends { id: string }>(items: T[]): T[] {
   return [...new Map(items.map(item => [item.id, item])).values()].sort((a, b) => order(a.id, b.id))
 }
 
-function personSub(p: Person): string {
-  const years = [yearOf(p.birthDate), yearOf(p.deathDate)].join('–').replace(/^–$/, '')
-  return [years, present(p.birthPlace)].filter(Boolean).join(' · ')
-}
+const personSub = (p: Person): string => [lifeYears(p), present(p.birthPlace)].filter(Boolean).join(' · ')
 
 /** Conservative year bounds: approximate dates cannot establish a conflict. */
 function yearBounds(date: string | null): [number, number] | null {
-  const { qual, core, end } = splitQualifier(date)
+  const { qual, core, end } = readDate(date)
   const year = Number(yearOf(core))
   if (!year || qual === 'ABT') return null
   if (qual === 'BEF') return [-Infinity, year]
@@ -77,8 +74,10 @@ export function buildInvestigationPlan(opts: {
   citations?: CitationDetail[]
   familyId?: string
   t: T
+  /** A stored date as the user reads it. */
+  formatDate: (date: string | null | undefined) => string
 }): InvestigationPlan {
-  const { relation, focus, anchor, peopleById, t } = opts
+  const { relation, focus, anchor, peopleById, t, formatDate } = opts
   const v = (key: string, values?: Record<string, unknown>): string => t(`board.wizard.v2.${key}`, values)
   const name = fullName(anchor)
   const event = v(`event.${focus}`)
@@ -159,9 +158,9 @@ export function buildInvestigationPlan(opts: {
     ['christened', anchor.christeningDate, anchor.christeningPlace, anchor.christeningNote],
     ['buried', anchor.burialDate, anchor.burialPlace, anchor.burialNote]
   ] as const) {
+    const values = { date: formatDate(date) || unknown, place: present(place) || unknown }
     if (present(date) || present(place)) vitals.push(key === 'born' || key === 'died'
-      ? t(`board.wizard.fact.${key}`, { date: present(date) || unknown, place: present(place) || unknown })
-      : v(`fact.${key}`, { date: present(date) || unknown, place: present(place) || unknown }))
+      ? t(`board.wizard.fact.${key}`, values) : v(`fact.${key}`, values))
     if (present(note)) vitals.push(present(note))
   }
   if (present(anchor.religion)) vitals.push(v('fact.religion', { value: anchor.religion }))
@@ -172,7 +171,7 @@ export function buildInvestigationPlan(opts: {
     const partners = [f.husbandId, f.wifeId].flatMap(id => id && peopleById.has(id) ? [fullName(peopleById.get(id)!)] : [])
     const content = [v('fact.family', { names: partners.join(' · ') || unknown })]
     if (present(f.marriageDate) || present(f.marriagePlace)) content.push(t('board.wizard.fact.marriage', {
-      spouse: partners.join(' · ') || unknown, date: present(f.marriageDate) || unknown, place: present(f.marriagePlace) || unknown
+      spouse: partners.join(' · ') || unknown, date: formatDate(f.marriageDate) || unknown, place: present(f.marriagePlace) || unknown
     }))
     if (present(f.notes)) content.push(present(f.notes))
     // Family context remains inspectable even when its marriage is not recorded.
@@ -195,7 +194,7 @@ export function buildInvestigationPlan(opts: {
     add({ id: `document:${doc.id}`, category: 'sources',
       kind: (doc.mimeType ?? '').startsWith('image/') ? 'evidence' : 'document',
       label: doc.title || t('board.wizard.role.document'), refId: doc.id,
-      content: [doc.date ? v('field.date', { value: doc.date }) : '', doc.description].filter(Boolean).join('\n'),
+      content: [doc.date ? v('field.date', { value: formatDate(doc.date) }) : '', doc.description].filter(Boolean).join('\n'),
       mime: doc.mimeType ?? undefined, ext: extOf(doc.filePath),
       edgeLabel: v('edge.source'), defaultSelected: index < 3 })
   }
@@ -205,7 +204,7 @@ export function buildInvestigationPlan(opts: {
   if (citations.length > 8) alert('citationLimit', 'info', { shown: 8, count: citations.length })
   for (const [index, citation] of citations.slice(0, 8).entries()) {
     const fields = [
-      ['date', citation.recordDate], ['event', citation.eventTag], ['source', citation.sourceTitle],
+      ['date', formatDate(citation.recordDate)], ['event', citation.eventTag], ['source', citation.sourceTitle],
       ['author', citation.sourceAuthor], ['publication', citation.sourcePublication],
       ['repository', citation.repositoryName], ['page', citation.page], ['quality', citation.quality]
     ] as const
@@ -220,7 +219,7 @@ export function buildInvestigationPlan(opts: {
   for (const [index, log] of logs.slice(0, 8).entries()) {
     add({ id: `research:${log.id}`, category: 'research', kind: 'note',
       label: log.title || t('board.wizard.role.priorResearch'),
-      content: [log.date, t(`research.result.${log.result}`, { defaultValue: log.result }),
+      content: [formatDate(log.date), t(`research.result.${log.result}`, { defaultValue: log.result }),
         log.repository ? v('field.repository', { value: log.repository }) : '',
         log.sourceDesc ? v('field.source', { value: log.sourceDesc }) : '',
         log.dateRange ? v('field.period', { value: log.dateRange }) : '', present(log.detail)].filter(Boolean).join('\n'),
@@ -232,8 +231,8 @@ export function buildInvestigationPlan(opts: {
   const marriageFamilies = unions.filter(f => !f.relationship || present(f.marriageDate) || present(f.marriagePlace))
   const nonMarriageOnly = focus === 'marriage' && unions.length > 0 && !marriageFamilies.length
   const events: Array<{ date: string; place: string; family?: Family }> = focus === 'marriage'
-    ? marriageFamilies.map(f => ({ date: present(f.marriageDate), place: present(f.marriagePlace), family: f }))
-    : [{ date: present(focus === 'birth' ? anchor.birthDate : anchor.deathDate),
+    ? marriageFamilies.map(f => ({ date: formatDate(f.marriageDate), place: present(f.marriagePlace), family: f }))
+    : [{ date: formatDate(focus === 'birth' ? anchor.birthDate : anchor.deathDate),
       place: present(focus === 'birth' ? anchor.birthPlace : anchor.deathPlace) }]
   const hasDate = events.some(item => !!item.date)
   const hasPlace = events.some(item => !!item.place)

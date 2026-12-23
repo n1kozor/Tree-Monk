@@ -58,8 +58,6 @@ export const CHART_FONTS: ChartFont[] = [
   { key: 'unifrakturmaguntia', label: 'Fraktur (UnifrakturMaguntia)', family: 'UnifrakturMaguntia', category: 'display' }
 ]
 
-export const DEFAULT_CHART_FONT = 'system'
-
 const GENERIC: Record<FontCategory, string> = {
   sans: 'sans-serif',
   serif: 'serif',

@@ -3,13 +3,14 @@ import ReactDOM from 'react-dom/client'
 import i18n from 'i18next'
 import { toast } from 'sonner'
 import App from '@/App'
+import { FadeOut } from '@/components/ui/dialog'
 import '@/i18n'
 import '@/index.css'
 import '@xyflow/react/dist/style.css'
 import { useTheme, type Theme } from '@/store/useTheme'
 import { initSettings } from '@/store/useSettings'
 import { initLocalDb } from './connection'
-import { createLocalApi, setReadOnlyHandler } from './api-browser'
+import { createBrowserApi, setDesktopOnlyHandler } from './api-browser'
 import { rebuildMediaRegistry } from './media-web'
 import { LocalBanner } from './LocalBanner'
 import { LocalIntroModal } from './LocalIntroModal'
@@ -24,28 +25,28 @@ function initWebTheme(): void {
 }
 
 // Flags the build as the browser app (mediaUrl registry, no Electron shell).
-// NOT the read-only demo flag — editing stays fully enabled.
 ;(window as unknown as { __TREEMONK_WEB__?: boolean }).__TREEMONK_WEB__ = true
 
 function Root({ firstRun }: { firstRun: boolean }): JSX.Element {
   const [intro, setIntro] = useState(firstRun)
   return (
-    <>
-      <App />
+    <div className="flex h-full flex-col">
+      <div className="min-h-0 flex-1">
+        <App />
+      </div>
       <LocalBanner />
-      {intro && <LocalIntroModal onDone={() => setIntro(false)} />}
-    </>
+      <FadeOut>{intro && <LocalIntroModal onDone={() => setIntro(false)} />}</FadeOut>
+    </div>
   )
 }
 
 async function boot(): Promise<void> {
-  // Restore (or create) the browser-stored database, then expose the writable
-  // browser API as window.api exactly like the Electron preload does.
+  // Restore (or create) the browser-stored database, then expose the browser's
+  // window.api, as the Electron preload does with its own.
   const hadExisting = await initLocalDb()
-  window.api = createLocalApi()
-  // Desktop-only features (FamilySearch, plugins, image/PDF export) surface a
-  // friendly toast instead of failing silently.
-  setReadOnlyHandler(() => toast(i18n.t('webLocal.desktopOnlyToast'), { id: 'web-desktop-only' }))
+  window.api = createBrowserApi()
+  // What needs the desktop says so in a friendly message instead of failing silently.
+  setDesktopOnlyHandler(() => toast(i18n.t('webLocal.desktopOnlyToast'), { id: 'web-desktop-only' }))
   await rebuildMediaRegistry()
 
   initWebTheme()

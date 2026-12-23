@@ -134,6 +134,7 @@ export interface PedigreeValues {
 export interface PedigreeSettings extends PedigreeValues {
   /** Patch one or more values (persisted immediately). */
   set: (patch: Partial<PedigreeValues>) => void
+  /** Back to the default look; which view is open does not belong to that. */
   reset: () => void
 }
 
@@ -207,8 +208,5 @@ export const usePedigreeSettings = create<PedigreeSettings>((set, get) => ({
     localStorage.setItem(KEY, JSON.stringify(next))
     set(patch)
   },
-  reset: () => {
-    localStorage.setItem(KEY, JSON.stringify(DEFAULTS))
-    set({ ...DEFAULTS })
-  }
+  reset: () => get().set({ ...DEFAULTS, viewKind: get().viewKind })
 }))

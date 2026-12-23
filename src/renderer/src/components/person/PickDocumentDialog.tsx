@@ -1,88 +1,95 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Search } from 'lucide-react'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Paperclip } from 'lucide-react'
+import type { DocumentRecord } from '@shared/types'
+import { RecordForm } from '@/components/common/RecordDialog'
 import { DocumentThumb } from '@/components/documents/DocumentThumb'
+import { SearchField } from '@/components/layout/Page'
+import { Dialog, DialogContent, DialogHeader } from '@/components/ui/dialog'
+import { sourcesChanged } from '@/hooks/usePersonSources'
+import { useGrowingLimit } from '@/hooks/useGrowingLimit'
+import { filterDocuments, NO_DOCUMENT_FILTER, sortDocuments } from '@/lib/documentFilter'
+import { fullName } from '@/lib/utils'
 import { useAppStore } from '@/store/useAppStore'
 
-/**
- * Link an EXISTING document from the general library to this person. Shows every
- * document NOT already attached to the person; clicking one attaches it (and it
- * drops out of the list on refresh). Stays open so several can be linked in a row.
- */
-export function PickDocumentDialog({
-  open,
-  onClose,
-  personId,
-  onPicked
+/** Some of the tree's documents, chosen by their pictures. */
+export function DocumentPicker({
+  from,
+  chosen,
+  onChange
 }: {
-  open: boolean
-  onClose: () => void
-  personId: string
-  onPicked: () => Promise<void> | void
+  from: readonly DocumentRecord[]
+  chosen: readonly string[]
+  onChange: (ids: string[]) => void
 }): JSX.Element {
+  const { t, i18n } = useTranslation()
+  const peopleById = useAppStore((s) => s.peopleById)
+  const [query, setQuery] = useState('')
+  const namesOf = useCallback(
+    (d: DocumentRecord): string[] =>
+      d.personIds.flatMap((id) => {
+        const person = peopleById.get(id)
+        return person ? [fullName(person)] : []
+      }),
+    [peopleById]
+  )
+  const found = useMemo(() => {
+    const matching = filterDocuments([...from], NO_DOCUMENT_FILTER, query, (d) => namesOf(d).join(' '))
+    return sortDocuments(matching, 'newest', i18n.language)
+  }, [from, query, namesOf, i18n.language])
+  const { limit, sentinelRef, scrollerRef } = useGrowingLimit(found.length, query, 60)
+
+  return (
+    <div className="space-y-3">
+      <SearchField autoFocus value={query} onChange={setQuery} placeholder={t('documents.search')} />
+      <div ref={scrollerRef} className="-mx-1 h-[min(26rem,50vh)] overflow-y-auto p-1">
+        {found.length === 0 && (
+          <p className="py-16 text-center text-[13px] text-muted-foreground">{t('attach.pickEmpty')}</p>
+        )}
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3">
+          {found.slice(0, limit).map((d) => {
+            const on = chosen.includes(d.id)
+            return (
+              <DocumentThumb
+                key={d.id}
+                doc={d}
+                chosen={on}
+                attachedTo={namesOf(d)}
+                onClick={() => onChange(on ? chosen.filter((id) => id !== d.id) : [...chosen, d.id])}
+              />
+            )
+          })}
+        </div>
+        {limit < found.length && <div ref={sentinelRef} className="h-16" />}
+      </div>
+    </div>
+  )
+}
+
+/** Attaches documents that are in the tree already to somebody. */
+export function PickDocumentDialog({ personId, onClose }: { personId: string; onClose: () => void }): JSX.Element {
   const { t } = useTranslation()
   const documents = useAppStore((s) => s.documents)
-  const [q, setQ] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [chosen, setChosen] = useState<string[]>([])
+  const free = useMemo(() => documents.filter((d) => !d.personIds.includes(personId)), [documents, personId])
 
-  const available = useMemo(() => {
-    const pool = documents.filter((d) => !d.personIds.includes(personId))
-    const needle = q.trim().toLowerCase()
-    if (!needle) return pool
-    return pool.filter((d) => `${d.title} ${d.filePath}`.toLowerCase().includes(needle))
-  }, [documents, personId, q])
-
-  const pick = async (docId: string): Promise<void> => {
-    setBusy(true)
-    await window.api.documents.attach(docId, personId)
-    setBusy(false)
-    await onPicked()
-  }
-
-  const close = (): void => {
-    setQ('')
-    onClose()
+  const attach = async (): Promise<void> => {
+    for (const id of chosen) await window.api.documents.attach(id, personId)
+    await sourcesChanged()
   }
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && !busy && close()}>
-      <DialogContent className="flex max-h-[85vh] max-w-2xl flex-col">
-        <DialogHeader>
-          <DialogTitle>{t('attach.pickTitle')}</DialogTitle>
-        </DialogHeader>
-        <p className="-mt-1 text-xs text-muted-foreground">{t('attach.pickSubtitle')}</p>
-
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            autoFocus
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={t('documents.search')}
-            className="pl-8"
-          />
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto py-1 pr-1">
-          {available.length === 0 ? (
-            <p className="px-2 py-10 text-center text-xs text-muted-foreground">{t('attach.pickEmpty')}</p>
-          ) : (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2.5">
-              {available.map((d) => (
-                <DocumentThumb key={d.id} doc={d} onClick={() => void pick(d.id)} />
-              ))}
-            </div>
-          )}
-        </div>
-
-        <DialogFooter>
-          <Button onClick={close} disabled={busy}>
-            {t('attach.done')}
-          </Button>
-        </DialogFooter>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-3xl">
+        <DialogHeader icon={Paperclip} title={t('attach.pickTitle')} note={t('attach.pickSubtitle')} />
+        <RecordForm
+          valid={chosen.length > 0}
+          saveLabel={t('attach.confirmN', { count: chosen.length })}
+          onSave={attach}
+          onClose={onClose}
+        >
+          <DocumentPicker from={free} chosen={chosen} onChange={setChosen} />
+        </RecordForm>
       </DialogContent>
     </Dialog>
   )

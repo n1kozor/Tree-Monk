@@ -7,7 +7,7 @@
  * Pure functions over the atlas points + families — the map view animates the
  * result, nothing here touches the DB or the network.
  */
-import type { AtlasPoint, Family } from '@shared/types'
+import type { AtlasKind, AtlasPoint, Family } from '@shared/types'
 import { buildBirthParents, type ParentLink } from './pedigreeCollapse'
 
 /** root + parents + the four grandparent ancestor lines. */
@@ -124,8 +124,8 @@ export function assignBranches(
   return out
 }
 
-/** Same ordering the atlas timeline uses (birth first, burial last). */
-const KIND_WEIGHT: Record<string, number> = {
+/** Where an event stands in a life, for those of the same date or without one. */
+const KIND_WEIGHT: Record<AtlasKind, number> = {
   birth: 0,
   christening: 1,
   marriage: 2,
@@ -134,7 +134,8 @@ const KIND_WEIGHT: Record<string, number> = {
   death: 8,
   burial: 9
 }
-function sortLife(points: AtlasPoint[]): AtlasPoint[] {
+/** The events of a life in the order they happened: birth first, burial last. */
+export function lifeOrder(points: readonly AtlasPoint[]): AtlasPoint[] {
   return [...points].sort((a, b) => {
     const ya = a.year ?? (KIND_WEIGHT[a.kind] <= 1 ? -1 : 9999)
     const yb = b.year ?? (KIND_WEIGHT[b.kind] <= 1 ? -1 : 9999)
@@ -164,7 +165,7 @@ export function buildMigration(points: AtlasPoint[], branches: Map<string, Branc
 
   for (const [pid, pts] of perPerson) {
     const branch = branches.get(pid)!
-    const life = sortLife(pts)
+    const life = lifeOrder(pts)
     const dated = life.filter((p) => p.year !== null)
     for (const p of dated) {
       if (p.year! < min) min = p.year!

@@ -1,524 +1,272 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { CalendarDays } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { CalendarClock, GripVertical, Plus, X } from 'lucide-react'
-import { Input } from '@/components/ui/input'
-import { SuggestInput } from '@/components/common/SuggestInput'
+import { normalizeDate } from '@shared/dates'
+import type { EventInput, EventParticipant, EventRecord, EventType } from '@shared/types'
 import { DateInput } from '@/components/common/DateInput'
-import { Button } from '@/components/ui/button'
+import { PlaceInput } from '@/components/common/PlaceInput'
+import { RecordDialog } from '@/components/common/RecordDialog'
+import { FactList, FactText } from '@/components/person/FactList'
+import { Members } from '@/components/person/Members'
+import { AddButton } from '@/components/ui/add-button'
+import { SectionCard } from '@/components/ui/card'
+import { FadeOut } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Field } from '@/components/ui/label'
+import { Select } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { useDateFormat, useDatePlaceholder, usePeriodFormat } from '@/hooks/useDateFormat'
+import { usePersonData } from '@/hooks/usePersonData'
+import { eventTypeName } from '@/lib/eventType'
+import { toastUndo } from '@/lib/toastUndo'
 import { useAppStore } from '@/store/useAppStore'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog'
-import { normalizeDate } from '@/lib/dates'
-import { useDateFormat } from '@/hooks/useDateFormat'
-import { cn, fullName } from '@/lib/utils'
-import { PersonAvatar } from '@/components/common/PersonAvatar'
-import { RelativeDialog } from './RelativeDialog'
-import type { EventParticipant, EventRecord, EventType, Person } from '@shared/types'
 
-const PERSON_TYPES: EventType[] = [
-  'residence',
-  'divorce',
-  'military',
-  'nationality',
-  'caste',
-  'title',
-  'description',
-  'naturalization',
-  'cremation',
-  'education',
-  'religious',
-  'other'
-]
+/** What can happen to a person, and to a couple. */
+const TYPES: Record<Owner['type'], readonly EventType[]> = {
+  person: [
+    'residence',
+    'divorce',
+    'military',
+    'nationality',
+    'caste',
+    'title',
+    'description',
+    'naturalization',
+    'cremation',
+    'education',
+    'religious',
+    'other'
+  ],
+  family: ['engagement', 'banns', 'civilMarriage', 'churchMarriage', 'divorce', 'separation', 'other']
+}
+const ROLES = ['priest', 'midwife', 'officiant', 'donor', 'gravedigger']
 
-/** Event types that belong to a FAMILY (the union), not a person. */
-const FAMILY_TYPES: EventType[] = [
-  'engagement',
-  'banns',
-  'civilMarriage',
-  'churchMarriage',
-  'divorce',
-  'separation',
-  'other'
-]
-
-type Tr = (key: string) => string
-/** Known types get a translated label; anything else (custom / FS-derived)
- *  shows raw. FS/GEDCOMX types arrive CamelCase ("Residence") — retry the
- *  lookup lowercased so they translate too. */
-function typeLabel(t: Tr, type: string): string {
-  for (const candidate of [type, type.toLowerCase()]) {
-    const key = `events.type.${candidate}`
-    const label = t(key)
-    if (label !== key) return label
-  }
-  return type
+interface Owner {
+  type: 'person' | 'family'
+  id: string
 }
 
-/** Modal editor for one event — create a new one (event = null) or change /
- *  delete an existing one. Participants added while CREATING are buffered
- *  locally and flushed once the event exists. */
-function EventEditDialog({
-  open,
+async function create(owner: Owner, content: EventInput, people: readonly EventParticipant[]): Promise<void> {
+  const { events, eventParticipants } = window.api
+  const { id } = await (owner.type === 'person'
+    ? events.create(owner.id, content)
+    : events.createForFamily(owner.id, content))
+  for (const { personId, role } of people) await eventParticipants.set(id, personId, role)
+}
+
+function EventDialog({
+  owner,
   event,
-  ownerType,
-  ownerId,
-  types,
-  onClose,
-  onChanged
+  onClose
 }: {
-  open: boolean
-  /** The event being edited — null means create mode. */
-  event: EventRecord | null
-  ownerType: 'person' | 'family'
-  ownerId: string
-  types: EventType[]
+  owner: Owner
+  event?: EventRecord
   onClose: () => void
-  onChanged: () => Promise<void> | void
 }): JSX.Element {
   const { t } = useTranslation()
-  const peopleById = useAppStore((s) => s.peopleById)
-  const [type, setType] = useState('other')
-  const [value, setValue] = useState('')
-  const [place, setPlace] = useState('')
-  const [date, setDate] = useState('')
-  const [dateTo, setDateTo] = useState('')
-  const [note, setNote] = useState('')
-  // Shared-event participants (pap, bába, adományozó…), free-form roles.
-  // In create mode they live only in this state until the event is saved.
-  const [participants, setParticipants] = useState<EventParticipant[]>([])
-  const [addingPart, setAddingPart] = useState(false)
+  const formatDate = useDateFormat()
+  const datePlaceholder = useDatePlaceholder()
+  const changed = useAppStore((s) => s.bumpPersonSync)
+  const person = useAppStore((s) => (owner.type === 'person' ? s.peopleById.get(owner.id) : undefined))
+  const [form, setForm] = useState({
+    type: event?.type ?? TYPES[owner.type][0],
+    value: event?.value ?? '',
+    place: event?.place ?? '',
+    date: event?.date ?? '',
+    endDate: event?.endDate ?? '',
+    note: event?.note ?? ''
+  })
+  const change = (part: Partial<typeof form>): void => setForm((f) => ({ ...f, ...part }))
 
-  const loadParticipants = useCallback(async () => {
-    if (event) setParticipants(await window.api.eventParticipants.forEvent(event.id))
+  // Who took part is kept with everything else, when the window is saved.
+  const [before, setBefore] = useState<EventParticipant[]>([])
+  const [people, setPeople] = useState<EventParticipant[]>([])
+  useEffect(() => {
+    if (!event) return
+    void window.api.eventParticipants.forEvent(event.id).then((found) => {
+      setBefore(found)
+      setPeople(found)
+    })
   }, [event])
 
-  useEffect(() => {
-    if (!open) return
-    setType(event?.type ?? types[0])
-    setValue(event?.value ?? '')
-    setPlace(event?.place ?? '')
-    setDate(event?.date ?? '')
-    setDateTo(event?.endDate ?? '')
-    setNote(event?.note ?? '')
-    setParticipants([])
-    void loadParticipants()
-  }, [open, event, types, loadParticipants])
-
-  const setRole = async (personId: string, role: string): Promise<void> => {
-    if (event) await window.api.eventParticipants.set(event.id, personId, role || null)
-    else
-      setParticipants((xs) => xs.map((x) => (x.personId === personId ? { ...x, role: role || null } : x)))
+  const content = {
+    type: form.type.trim() || 'other',
+    value: form.value.trim() || null,
+    place: form.place.trim() || null,
+    date: normalizeDate(form.date) || null,
+    endDate: normalizeDate(form.endDate) || null,
+    note: form.note.trim() || null
   }
-  const addParticipant = async (personId: string): Promise<void> => {
-    if (event) {
-      await window.api.eventParticipants.set(event.id, personId, null)
-      await loadParticipants()
-    } else {
-      setParticipants((xs) =>
-        xs.some((x) => x.personId === personId) ? xs : [...xs, { personId, role: null }]
-      )
-    }
-  }
-  const removeParticipant = async (personId: string): Promise<void> => {
-    if (event) {
-      await window.api.eventParticipants.remove(event.id, personId)
-      await loadParticipants()
-    } else {
-      setParticipants((xs) => xs.filter((x) => x.personId !== personId))
-    }
-  }
-
-  // The dialog offers the owner-appropriate type list, and includes a
-  // custom/FS-derived type as its own option so it isn't lost on save.
-  const options = types.includes(type as EventType) ? types : [type as EventType, ...types]
-
-  // Residence quick-fill: the owner's own birth/death dates, so "lived here
-  // from birth" / "until death" is one click instead of copying dates around.
-  const owner = ownerType === 'person' ? peopleById.get(ownerId) : undefined
-  const quickFrom = type === 'residence' ? owner?.birthDate ?? null : null
-  const quickTo = type === 'residence' && owner?.deceased ? owner?.deathDate ?? null : null
-
   const save = async (): Promise<void> => {
-    const input = {
-      type: type.trim() || 'other',
-      value: value.trim() || null,
-      place: place.trim() || null,
-      date: normalizeDate(date) || null,
-      endDate: normalizeDate(dateTo) || null,
-      note: note.trim() || null
-    }
+    const { events, eventParticipants } = window.api
     if (event) {
-      await window.api.events.update(event.id, input)
-    } else {
-      const created =
-        ownerType === 'person'
-          ? await window.api.events.create(ownerId, input)
-          : await window.api.events.createForFamily(ownerId, input)
-      // Flush the participants buffered while creating.
-      for (const pt of participants) {
-        await window.api.eventParticipants.set(created.id, pt.personId, pt.role)
-      }
-    }
-    await onChanged()
-    onClose()
+      await events.update(event.id, content)
+      for (const { personId } of before)
+        if (!people.some((p) => p.personId === personId)) await eventParticipants.remove(event.id, personId)
+      for (const p of people)
+        if (!before.some((b) => b.personId === p.personId && b.role === p.role))
+          await eventParticipants.set(event.id, p.personId, p.role)
+    } else await create(owner, content, people)
+    changed()
   }
-  const remove = async (): Promise<void> => {
-    if (!event) return
-    await window.api.events.remove(event.id)
-    await onChanged()
-    onClose()
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>{event ? t('events.edit') : t('events.addTitle')}</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-3 py-1">
-          <label className="block space-y-1">
-            <span className="text-xs font-medium text-muted-foreground">{t('events.title')}</span>
-            <select
-              value={type}
-              onChange={(e) => setType(e.target.value)}
-              className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm text-foreground outline-none focus:border-primary"
-            >
-              {options.map((ty) => (
-                <option key={ty} value={ty}>
-                  {typeLabel(t, ty)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block space-y-1">
-            <span className="text-xs font-medium text-muted-foreground">{t('events.value')}</span>
-            <Input value={value} onChange={(e) => setValue(e.target.value)} className="h-9 text-sm" />
-          </label>
-          <div className="flex gap-2">
-            <label className="block flex-1 space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">{t('person.place')}</span>
-              <SuggestInput kind="place" value={place} onValueChange={setPlace} className="h-9 text-sm" />
-            </label>
-            <label className="block w-24 space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">{t('events.from')}</span>
-              <DateInput value={date} onValueChange={setDate} className="h-9 text-sm" />
-            </label>
-            <label className="block w-24 space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">{t('events.to')}</span>
-              <DateInput value={dateTo} onValueChange={setDateTo} className="h-9 text-sm" />
-            </label>
-          </div>
-          {(quickFrom || quickTo) && (
-            <div className="flex justify-end gap-1.5">
-              {quickFrom && (
-                <button
-                  type="button"
-                  onClick={() => setDate(quickFrom)}
-                  title={quickFrom}
-                  className="rounded-lg border border-border/40 px-2 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
-                >
-                  {t('events.fromBirth')}
-                </button>
-              )}
-              {quickTo && (
-                <button
-                  type="button"
-                  onClick={() => setDateTo(quickTo)}
-                  title={quickTo}
-                  className="rounded-lg border border-border/40 px-2 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
-                >
-                  {t('events.toDeath')}
-                </button>
-              )}
-            </div>
-          )}
-          <label className="block space-y-1">
-            <span className="text-xs font-medium text-muted-foreground">{t('person.notes')}</span>
-            <Textarea value={note} onChange={(e) => setNote(e.target.value)} className="min-h-[64px] text-sm" />
-          </label>
-
-          {/* Participants with roles (Gramps-style shared event). While empty
-              only a quiet chip shows — no header + empty-state noise. */}
-          <div className="space-y-1.5">
-            {participants.length === 0 ? (
-              <button
-                type="button"
-                onClick={() => setAddingPart(true)}
-                className="flex items-center gap-1 rounded-lg border border-border/40 px-2 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
-              >
-                <Plus className="h-3 w-3" /> {t('participants.title')}
-              </button>
-            ) : (
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">{t('participants.title')}</span>
-                <button
-                  type="button"
-                  onClick={() => setAddingPart(true)}
-                  className="flex items-center gap-1 rounded-lg border border-border/40 px-2 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
-                >
-                  <Plus className="h-3 w-3" /> {t('participants.add')}
-                </button>
-              </div>
-            )}
-            {participants.map((pt) => {
-              const person: Person | undefined = peopleById.get(pt.personId)
-              if (!person) return null
-              return (
-                <div key={pt.personId} className="flex items-center gap-1.5">
-                  <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs">
-                    <PersonAvatar
-                      personId={person.id}
-                      name={fullName(person)}
-                      sex={person.sex}
-                      className="h-5 w-5 shrink-0 text-[8px]"
-                    />
-                    <span className="truncate font-medium">{fullName(person)}</span>
-                  </span>
-                  <Input
-                    key={`${pt.personId}-${event?.id ?? 'new'}`}
-                    defaultValue={pt.role ?? ''}
-                    list="tm-participant-roles"
-                    placeholder={t('participants.role')}
-                    onBlur={(e) => void setRole(pt.personId, e.target.value.trim())}
-                    className="h-7 w-36 text-xs"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void removeParticipant(pt.personId)}
-                    className="rounded-full p-0.5 text-muted-foreground hover:text-destructive"
-                    title={t('common.delete')}
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              )
-            })}
-            <datalist id="tm-participant-roles">
-              {(['priest', 'midwife', 'officiant', 'donor', 'gravedigger'] as const).map((r) => (
-                <option key={r} value={t(`participants.roles.${r}`)} />
-              ))}
-            </datalist>
-          </div>
-        </div>
-        <DialogFooter className="flex-row justify-between sm:justify-between">
-          {event ? (
-            <Button variant="ghost" className="text-destructive hover:text-destructive" onClick={remove}>
-              {t('common.delete')}
-            </Button>
-          ) : (
-            <span />
-          )}
-          <Button onClick={save}>{event ? t('common.save') : t('common.add')}</Button>
-        </DialogFooter>
-      </DialogContent>
-      <RelativeDialog
-        open={addingPart}
-        onOpenChange={setAddingPart}
-        title={t('participants.addTitle')}
-        defaultMode="existing"
-        excludeIds={new Set(participants.map((pt) => pt.personId))}
-        onPickExisting={(id) => void addParticipant(id)}
-        onSubmit={async (draft) => {
-          const created = await window.api.people.create(draft)
-          await addParticipant(created.id)
-          await useAppStore.getState().refreshAll()
-        }}
-      />
-    </Dialog>
-  )
-}
-
-/**
- * Events / facts of an owner: a PERSON's life events (residences — several
- * allowed — plus military, nationality, etc.) or a FAMILY's union events
- * (engagement, civil/church wedding, divorce…). Add via the same modal that
- * edits a row (click to open), delete inline. Populated by the FS/GEDCOM
- * import but fully hand-maintainable.
- */
-function EventsBlock({
-  ownerType,
-  ownerId,
-  types,
-  heading,
-  compact = false
-}: {
-  ownerType: 'person' | 'family'
-  ownerId: string
-  types: EventType[]
-  heading: string
-  /** Compact mode (union cards): while EMPTY, render just a small "+ chip". */
-  compact?: boolean
-}): JSX.Element {
-  const { t } = useTranslation()
-  const fmtDate = useDateFormat()
-  const [list, setList] = useState<EventRecord[]>([])
-  const [editing, setEditing] = useState<EventRecord | null>(null)
-  const [creating, setCreating] = useState(false)
-  const [dragId, setDragId] = useState<string | null>(null)
-
-  const load = useCallback(async () => {
-    setList(
-      ownerType === 'person'
-        ? await window.api.events.forPerson(ownerId)
-        : await window.api.events.forFamily(ownerId)
-    )
-  }, [ownerType, ownerId])
-  // Reload after a FamilySearch sync too (residence & other facts are merged
-  // into the events table, but this panel fetches its own list).
-  const syncNonce = useAppStore((s) => s.personSyncNonce)
-  useEffect(() => {
-    void load()
-  }, [load, syncNonce])
-
-  const remove = async (id: string): Promise<void> => {
+  const remove = async ({ id, ownerId: _, ownerType: __, ...was }: EventRecord): Promise<void> => {
     await window.api.events.remove(id)
-    await load()
-  }
-  // Drop the dragged (undated) event just before the target row and persist the
-  // new manual order. Dated events stay date-sorted, so only undated rows drag.
-  const reorderTo = async (targetId: string): Promise<void> => {
-    const id = dragId
-    setDragId(null)
-    if (!id || id === targetId) return
-    const next = [...list]
-    const from = next.findIndex((e) => e.id === id)
-    if (from < 0) return
-    const [moved] = next.splice(from, 1)
-    const to = next.findIndex((e) => e.id === targetId)
-    if (to < 0) return
-    next.splice(to, 0, moved)
-    setList(next)
-    await window.api.events.reorder(next.map((e) => e.id))
+    changed()
+    toastUndo(t('common.deleted', { name: eventTypeName(t, was.type) }), () => create(owner, was, before).then(changed))
   }
 
-  // Compact + empty → one quiet chip; the create modal still opens from it.
-  if (compact && list.length === 0) {
-    return (
-      <>
-        <button
-          onClick={() => setCreating(true)}
-          className="flex items-center gap-1 rounded-lg border border-border/40 px-2 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
-        >
-          <Plus className="h-3 w-3" /> {heading}
-        </button>
-        <EventEditDialog
-          open={creating}
-          event={null}
-          ownerType={ownerType}
-          ownerId={ownerId}
-          types={types}
-          onClose={() => setCreating(false)}
-          onChanged={load}
-        />
-      </>
-    )
-  }
+  // Lived there all their life: the dates are known already.
+  const lived = form.type === 'residence' ? person : undefined
+  const known = (date: string | null | undefined, label: string, part: 'date' | 'endDate'): JSX.Element | undefined =>
+    date && date !== form[part] ? (
+      <button type="button" onClick={() => change({ [part]: date })} className="text-primary hover:underline">
+        {label} ({formatDate(date)})
+      </button>
+    ) : undefined
+
+  // One that came from elsewhere under another name keeps it.
+  const types: readonly string[] =
+    !event || TYPES[owner.type].includes(event.type as EventType) ? TYPES[owner.type] : [event.type, ...TYPES[owner.type]]
 
   return (
-    <div className={compact ? 'w-full space-y-2' : 'space-y-2'}>
-      <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        <CalendarClock className="h-3.5 w-3.5" /> {heading}
-      </h4>
-
-      {list.length > 0 && (
-        <div className="space-y-1">
-          {list.map((e) => {
-            return (
-            <div
-              key={e.id}
-              role="button"
-              tabIndex={0}
-              onClick={() => setEditing(e)}
-              onKeyDown={(ev) => (ev.key === 'Enter' || ev.key === ' ') && setEditing(e)}
-              onDragOver={(ev) => ev.preventDefault()}
-              onDrop={(ev) => { ev.preventDefault(); void reorderTo(e.id) }}
-              className={cn(
-                'group flex cursor-pointer items-center gap-2 rounded-lg border border-border/40 bg-secondary/40 px-2.5 py-1 text-xs transition-colors hover:border-primary/40 hover:bg-accent',
-                dragId === e.id && 'opacity-50'
-              )}
-            >
-              <span
-                draggable
-                onClick={(ev) => ev.stopPropagation()}
-                onDragStart={() => setDragId(e.id)}
-                onDragEnd={() => setDragId(null)}
-                title={t('common.dragToReorder')}
-                className="-ml-0.5 shrink-0 cursor-grab text-muted-foreground/40 transition-colors hover:text-muted-foreground active:cursor-grabbing"
-              >
-                <GripVertical className="h-3.5 w-3.5" />
-              </span>
-              <span className="shrink-0 rounded bg-secondary/40 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                {typeLabel(t, e.type)}
-              </span>
-              <span className="min-w-0 flex-1 truncate">
-                {[e.value, e.place].filter(Boolean).join(' · ') || '—'}
-                {e.date && (
-                  <span className="ml-1.5 tabular-nums text-muted-foreground">
-                    {e.endDate ? `${fmtDate(e.date)}–${fmtDate(e.endDate)}` : fmtDate(e.date)}
-                  </span>
-                )}
-              </span>
-              <button
-                onClick={(ev) => {
-                  ev.stopPropagation()
-                  void remove(e.id)
-                }}
-                className="rounded-full p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"
-                title={t('common.delete')}
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </div>
-            )
-          })}
-        </div>
-      )}
-
-      <button
-        onClick={() => setCreating(true)}
-        className="flex items-center gap-1 rounded-lg border border-border/40 px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
-      >
-        <Plus className="h-3 w-3" /> {t('events.addTitle')}
-      </button>
-
-      <EventEditDialog
-        open={!!editing || creating}
-        event={editing}
-        ownerType={ownerType}
-        ownerId={ownerId}
-        types={types}
-        onClose={() => {
-          setEditing(null)
-          setCreating(false)
-        }}
-        onChanged={load}
-      />
-    </div>
+    <RecordDialog
+      icon={CalendarDays}
+      title={t(event ? 'events.edit' : 'events.addTitle')}
+      wide
+      onSave={save}
+      onDelete={event && (() => remove(event))}
+      onClose={onClose}
+    >
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={t('person.srcEvent')}>
+          <Select
+            className="w-full"
+            label={t('person.srcEvent')}
+            value={form.type}
+            onChange={(type) => change({ type })}
+            options={types.map((value) => ({ value, label: eventTypeName(t, value) }))}
+          />
+        </Field>
+        <Field label={t('events.value')}>
+          <Input value={form.value} onChange={(e) => change({ value: e.target.value })} />
+        </Field>
+        <Field label={t('events.from')} note={known(lived?.birthDate, t('events.fromBirth'), 'date')}>
+          <DateInput value={form.date} onValueChange={(date) => change({ date })} placeholder={datePlaceholder} />
+        </Field>
+        <Field label={t('events.to')} note={known(lived?.deathDate, t('events.toDeath'), 'endDate')}>
+          <DateInput
+            value={form.endDate}
+            onValueChange={(endDate) => change({ endDate })}
+            placeholder={datePlaceholder}
+          />
+        </Field>
+      </div>
+      <Field label={t('person.place')}>
+        <PlaceInput value={form.place} onChange={(place) => change({ place })} />
+      </Field>
+      <Field label={t('person.srcNote')}>
+        <Textarea rows={3} value={form.note} onChange={(e) => change({ note: e.target.value })} />
+      </Field>
+      <div className="flex flex-wrap gap-y-1.5">
+        <Members
+          group={{
+            label: t('participants.title'),
+            one: t('participants.one'),
+            addTitle: t('participants.addTitle'),
+            members: people,
+            roles: ROLES.map((role) => t(`participants.roles.${role}`)),
+            onAdd: (personId, role) => setPeople((p) => [...p, { personId, role }]),
+            onRemove: (personId) => setPeople((p) => p.filter((each) => each.personId !== personId)),
+            onRole: (personId, role) =>
+              setPeople((p) => p.map((each) => (each.personId === personId ? { personId, role } : each)))
+          }}
+        />
+      </div>
+    </RecordDialog>
   )
 }
 
-/** A person's life events / facts — the original public surface. */
+const useEvents = (owner: Owner): EventRecord[] =>
+  usePersonData<EventRecord[]>(
+    () => (owner.type === 'person' ? window.api.events.forPerson(owner.id) : window.api.events.forFamily(owner.id)),
+    [],
+    owner.id
+  )
+
+function EventList({ list, onOpen }: { list: EventRecord[]; onOpen: (event: EventRecord) => void }): JSX.Element {
+  const { t } = useTranslation()
+  const formatDate = useDateFormat()
+  const period = usePeriodFormat()
+  const changed = useAppStore((s) => s.bumpPersonSync)
+  return (
+    <FactList items={list} onOpen={onOpen} onReorder={(ids) => void window.api.events.reorder(ids).then(changed)}>
+      {(e) => (
+        <FactText
+          title={eventTypeName(t, e.type)}
+          when={e.endDate ? period(e.date, e.endDate) : formatDate(e.date)}
+        >
+          {[[e.value, e.place].filter(Boolean).join(' · '), e.note].filter(Boolean).join('\n')}
+        </FactText>
+      )}
+    </FactList>
+  )
+}
+
+/** What happened in a life besides what everybody has: where they lived, the army, school. */
 export function PersonEvents({ personId }: { personId: string }): JSX.Element {
   const { t } = useTranslation()
-  return <EventsBlock ownerType="person" ownerId={personId} types={PERSON_TYPES} heading={t('events.title')} />
+  const owner: Owner = { type: 'person', id: personId }
+  const list = useEvents(owner)
+  const [editing, setEditing] = useState<EventRecord | 'new' | null>(null)
+  return (
+    <>
+      <SectionCard
+        icon={CalendarDays}
+        title={t('events.title')}
+        note={!list.length && t('events.hint')}
+        aside={
+          <AddButton title={t('events.addTitle')} onClick={() => setEditing('new')}>
+            {t('common.add')}
+          </AddButton>
+        }
+        bodyClassName="px-2 pb-2"
+      >
+        {list.length > 0 && <EventList list={list} onOpen={setEditing} />}
+      </SectionCard>
+      <FadeOut>
+        {editing && (
+          <EventDialog owner={owner} event={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />
+        )}
+      </FadeOut>
+    </>
+  )
 }
 
-/** A family's (union's) events: engagement, weddings, divorce, separation. */
-export function FamilyEvents({ familyId, compact }: { familyId: string; compact?: boolean }): JSX.Element {
+/** The events of a couple: engagement, the weddings, a divorce. Goes into a box that
+ *  wraps, like <Members>. */
+export function FamilyEvents({ familyId }: { familyId: string }): JSX.Element {
   const { t } = useTranslation()
+  const owner: Owner = { type: 'family', id: familyId }
+  const list = useEvents(owner)
+  const [editing, setEditing] = useState<EventRecord | 'new' | null>(null)
   return (
-    <EventsBlock
-      ownerType="family"
-      ownerId={familyId}
-      types={FAMILY_TYPES}
-      heading={t('events.familyTitle')}
-      compact={compact}
-    />
+    <>
+      {list.length > 0 && (
+        <div className="basis-full space-y-1">
+          <p className="text-xs font-medium text-muted-foreground">{t('events.familyTitle')}</p>
+          <div className="-mx-3">
+            <EventList list={list} onOpen={setEditing} />
+          </div>
+        </div>
+      )}
+      <AddButton className="order-last" onClick={() => setEditing('new')}>
+        {t('person.srcEvent')}
+      </AddButton>
+      <FadeOut>
+        {editing && (
+          <EventDialog owner={owner} event={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />
+        )}
+      </FadeOut>
+    </>
   )
 }

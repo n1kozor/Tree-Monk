@@ -1,100 +1,105 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
+import { ListPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { ListPlus, Plus, X } from 'lucide-react'
-import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
 import type { PersonAttribute } from '@shared/types'
+import { RecordDialog } from '@/components/common/RecordDialog'
+import { FactList } from '@/components/person/FactList'
+import { AddButton } from '@/components/ui/add-button'
+import { SectionCard } from '@/components/ui/card'
+import { FadeOut } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Field } from '@/components/ui/label'
+import { usePersonData } from '@/hooks/usePersonData'
+import { toastUndo } from '@/lib/toastUndo'
+import { useAppStore } from '@/store/useAppStore'
 
-/**
- * Free-form attributes of a person (GEDCOM FACT/TYPE): height, DNA haplogroup,
- * service number… — undated facts that aren't life events. Rows edit inline
- * (saved on blur), add via the key+value pair at the bottom.
- */
-export function PersonAttributes({ personId }: { personId: string }): JSX.Element {
+function AttributeDialog({
+  personId,
+  attribute,
+  onClose
+}: {
+  personId: string
+  attribute?: PersonAttribute
+  onClose: () => void
+}): JSX.Element {
   const { t } = useTranslation()
-  const [list, setList] = useState<PersonAttribute[]>([])
-  const [key, setKey] = useState('')
-  const [value, setValue] = useState('')
+  const changed = useAppStore((s) => s.bumpPersonSync)
+  const [key, setKey] = useState(attribute?.key ?? '')
+  const [value, setValue] = useState(attribute?.value ?? '')
 
-  const load = useCallback(async () => {
-    setList(await window.api.attributes.forPerson(personId))
-  }, [personId])
-  useEffect(() => {
-    void load()
-  }, [load])
-
-  const add = async (): Promise<void> => {
-    if (!key.trim()) return
-    await window.api.attributes.create(personId, { key: key.trim(), value: value.trim() || null })
-    setKey('')
-    setValue('')
-    await load()
+  const save = async (): Promise<void> => {
+    const input = { key: key.trim(), value: value.trim() || null }
+    await (attribute
+      ? window.api.attributes.update(attribute.id, input)
+      : window.api.attributes.create(personId, input))
+    changed()
   }
-  const patchRow = (id: string, patch: Partial<PersonAttribute>): void => {
-    setList((xs) => xs.map((a) => (a.id === id ? { ...a, ...patch } : a)))
-  }
-  const saveRow = async (a: PersonAttribute): Promise<void> => {
-    if (!a.key.trim()) return // an emptied key is not saved; delete instead
-    await window.api.attributes.update(a.id, { key: a.key, value: a.value })
-  }
-  const remove = async (id: string): Promise<void> => {
+  const remove = async ({ id, key, value }: PersonAttribute): Promise<void> => {
     await window.api.attributes.remove(id)
-    await load()
+    changed()
+    toastUndo(t('common.deleted', { name: key }), () =>
+      window.api.attributes.create(personId, { key, value }).then(changed)
+    )
   }
 
   return (
-    <div className="space-y-2">
-      <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        <ListPlus className="h-3.5 w-3.5" /> {t('attributes.title')}
-      </h4>
+    <RecordDialog
+      icon={ListPlus}
+      title={t(attribute ? 'attributes.edit' : 'attributes.addTitle')}
+      valid={!!key.trim()}
+      onSave={save}
+      onDelete={attribute && (() => remove(attribute))}
+      onClose={onClose}
+    >
+      <Field label={t('attributes.key')}>
+        <Input autoFocus value={key} onChange={(e) => setKey(e.target.value)} />
+      </Field>
+      <Field label={t('attributes.value')}>
+        <Input value={value} onChange={(e) => setValue(e.target.value)} />
+      </Field>
+    </RecordDialog>
+  )
+}
 
-      {list.length === 0 && <p className="text-xs text-muted-foreground">{t('attributes.none')}</p>}
-      {list.length > 0 && (
-        <div className="space-y-1">
-          {list.map((a) => (
-            <div key={a.id} className="group flex items-center gap-1.5">
-              <Input
-                value={a.key}
-                onChange={(e) => patchRow(a.id, { key: e.target.value })}
-                onBlur={() => void saveRow(list.find((x) => x.id === a.id)!)}
-                className="h-8 w-2/5 text-xs font-medium"
-              />
-              <Input
-                value={a.value ?? ''}
-                onChange={(e) => patchRow(a.id, { value: e.target.value || null })}
-                onBlur={() => void saveRow(list.find((x) => x.id === a.id)!)}
-                className="h-8 flex-1 text-xs"
-              />
-              <button
-                onClick={() => void remove(a.id)}
-                className="rounded-full p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"
-                title={t('common.delete')}
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div className="flex items-center gap-1.5">
-        <Input
-          value={key}
-          onChange={(e) => setKey(e.target.value)}
-          placeholder={t('attributes.key')}
-          className="h-8 w-2/5 text-xs"
-        />
-        <Input
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder={t('attributes.value')}
-          onKeyDown={(e) => e.key === 'Enter' && void add()}
-          className="h-8 flex-1 text-xs"
-        />
-        <Button size="icon" variant="outline" className="h-8 w-8 shrink-0" onClick={() => void add()} title={t('attributes.add')}>
-          <Plus className="h-4 w-4" />
-        </Button>
-      </div>
-    </div>
+/** What is known about somebody without being an event: height, a haplogroup, the
+ *  number of a soldier. */
+export function PersonAttributes({ personId }: { personId: string }): JSX.Element {
+  const { t } = useTranslation()
+  const list = usePersonData<PersonAttribute[]>(() => window.api.attributes.forPerson(personId), [], personId)
+  const [editing, setEditing] = useState<PersonAttribute | 'new' | null>(null)
+  return (
+    <>
+      <SectionCard
+        icon={ListPlus}
+        title={t('attributes.title')}
+        note={!list.length && t('attributes.hint')}
+        aside={
+          <AddButton title={t('attributes.addTitle')} onClick={() => setEditing('new')}>
+            {t('common.add')}
+          </AddButton>
+        }
+        bodyClassName="px-2 pb-2"
+      >
+        {list.length > 0 && (
+          <FactList items={list} onOpen={setEditing}>
+            {(a) => (
+              <span className="flex gap-3">
+                <span className="w-2/5 shrink-0 text-muted-foreground">{a.key}</span>
+                <span className="min-w-0 flex-1 break-words font-medium">{a.value || '—'}</span>
+              </span>
+            )}
+          </FactList>
+        )}
+      </SectionCard>
+      <FadeOut>
+        {editing && (
+          <AttributeDialog
+            personId={personId}
+            attribute={editing === 'new' ? undefined : editing}
+            onClose={() => setEditing(null)}
+          />
+        )}
+      </FadeOut>
+    </>
   )
 }

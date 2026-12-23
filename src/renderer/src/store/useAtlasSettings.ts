@@ -23,8 +23,8 @@ export interface AtlasSettings {
    *  person (bloodline / ancestors / descendants) — same semantics as the
    *  dashboard and the People page. */
   scope: DashboardScope
-  /** Include married-in spouses when a root-based scope is active. */
-  scopeSpouses: boolean
+  /** Also plot the spouses who married into that circle. */
+  spouses: boolean
   set: (patch: Partial<Omit<AtlasSettings, 'set' | 'setKind'>>) => void
   setKind: (kind: AtlasKind, on: boolean) => void
 }
@@ -52,7 +52,7 @@ const DEFAULTS = {
   yearFrom: null,
   yearTo: null,
   scope: 'all' as DashboardScope,
-  scopeSpouses: true
+  spouses: false
 }
 
 function load(): typeof DEFAULTS {
@@ -64,6 +64,8 @@ function load(): typeof DEFAULTS {
       ...DEFAULTS,
       ...saved,
       kinds: { ...DEFAULT_KINDS, ...(saved.kinds ?? {}) },
+      // Up to 2.0.1 "everyone, without spouses" was how the map said bloodline.
+      scope: saved.scope === 'all' && saved.scopeSpouses === false ? 'blood' : (saved.scope ?? DEFAULTS.scope),
       // The Esri satellite basemap was removed (licensing) — migrate any
       // persisted 'satellite' choice back to the default.
       basemap: saved.basemap === 'satellite' ? 'auto' : (saved.basemap ?? DEFAULTS.basemap),

@@ -1,6 +1,6 @@
 import { test, expect, type ElectronApplication, type Page, type Locator } from '@playwright/test'
 import { existsSync, readFileSync } from 'fs'
-import { launchApp } from './helpers'
+import { launchApp, pick, valuesOf } from './helpers'
 
 const designs = [
   { id: 'archive', depth: 5 }, { id: 'deco', depth: 7 }, { id: 'atlas', depth: 5 },
@@ -13,7 +13,6 @@ test.beforeAll(async () => {
   test.setTimeout(90_000)
   ;({ app, window } = await launchApp())
   expect(await app.evaluate(({ app }) => app.getPath('userData'))).toContain('treemonk-e2e-')
-  await app.evaluate(({ BrowserWindow }) => { for (const window of BrowserWindow.getAllWindows()) { window.webContents.setBackgroundThrottling(false); window.hide() } })
   await window.evaluate(async () => {
     localStorage.setItem('tm_fs_arrived_notice', '1')
     localStorage.setItem('treemonk.lang', 'hu')
@@ -99,22 +98,22 @@ function assertPng(path: string, portrait: boolean) {
 for (const [index, design] of designs.entries()) test(`${design.id} lays out 4–8 generations and exports its actual PDF and PNG`, async ({}, info) => {
   test.setTimeout(90_000)
   await window.getByTestId(`template-${design.id}`).click()
-  await expect(window.getByTestId('template-generations')).toHaveValue(String(design.depth))
+  await expect(window.getByTestId('template-generations')).toHaveAttribute('data-value', String(design.depth))
   await window.getByTestId('template-title').fill('Őseink — Unsere Familiengeschichte — Семейная летопись')
   const preview = window.getByTestId('template-preview')
-  const fonts = await window.getByTestId('template-font').locator('option').evaluateAll(options => options.map(option => (option as HTMLOptionElement).value))
+  const fonts = await valuesOf(window, 'template-font')
   const rectangular = ['archive', 'atlas', 'chronicle'].includes(design.id)
   for (const [depthIndex, depth] of [4, 7, 8].entries()) {
-    await window.getByTestId('template-generations').selectOption(String(depth))
-    await window.getByTestId('template-font').selectOption(fonts[(index + depthIndex) % fonts.length])
+    await pick(window, 'template-generations', String(depth))
+    await pick(window, 'template-font', fonts[(index + depthIndex) % fonts.length])
     await expect(preview).toHaveAttribute('data-ready', 'true')
     await expect(preview.locator('[data-slot]')).toHaveCount(2 ** depth - 1)
     await expect(preview.locator(rectangular ? '[data-cell]' : '[data-sector]')).toHaveCount(2 ** depth - (rectangular ? 1 : 2))
     await assertLabelsFit(preview, rectangular)
     if (depth >= 7) await window.screenshot({ path: info.outputPath(`${design.id}-${depth}-preview.png`) })
   }
-  await window.getByTestId('template-generations').selectOption('7')
-  await window.getByTestId('template-paper').selectOption('A1')
+  await pick(window, 'template-generations', '7')
+  await pick(window, 'template-paper', 'A1')
   await expect(preview.locator('[data-slot="127"]')).toContainText('Щербакова-Ёлкина')
   const pdf = info.outputPath(`${design.id}-7-A1.pdf`)
   await saveTo(pdf)
@@ -123,9 +122,9 @@ for (const [index, design] of designs.entries()) test(`${design.id} lays out 4�
   await expect.poll(() => existsSync(pdf), { timeout: 30_000 }).toBe(true)
   await expect(window.getByTestId('template-save')).toBeEnabled()
   expect(readFileSync(pdf).subarray(0, 5).toString()).toBe('%PDF-')
-  await window.getByTestId('template-generations').selectOption('8')
-  await window.getByTestId('template-paper').selectOption('A4')
-  await window.getByTestId('template-dpi').selectOption('150')
+  await pick(window, 'template-generations', '8')
+  await pick(window, 'template-paper', 'A4')
+  await pick(window, 'template-dpi', '150')
   const png = info.outputPath(`${design.id}-8-A4-150dpi.png`)
   await saveTo(png)
   await expect(window.getByTestId(`template-${design.id}`)).toHaveAttribute('aria-pressed', 'true')
@@ -148,13 +147,13 @@ test('Russian headings and Cyrillic relatives export with every selected typefac
   await window.reload()
   await window.getByTestId('nav-templates').click()
   await window.getByTestId('template-cyanotype').click()
-  await window.getByTestId('template-generations').selectOption('7')
-  await window.getByTestId('template-paper').selectOption('A1')
+  await pick(window, 'template-generations', '7')
+  await pick(window, 'template-paper', 'A1')
   await window.getByTestId('template-title').fill('Семейная летопись Щербаковой-Ёлкиной: предки и потомки')
   const preview = window.getByTestId('template-preview')
-  const fonts = await window.getByTestId('template-font').locator('option').evaluateAll(options => options.map(option => (option as HTMLOptionElement).value))
+  const fonts = await valuesOf(window, 'template-font')
   for (const font of fonts) {
-    await window.getByTestId('template-font').selectOption(font)
+    await pick(window, 'template-font', font)
     await expect(preview).toHaveAttribute('data-ready', 'true')
     await assertLabelsFit(preview, false)
     expect((await preview.locator('style').allTextContents()).some(css => css.includes('data:font/')), font).toBe(true)
@@ -170,8 +169,8 @@ test('Russian headings and Cyrillic relatives export with every selected typefac
 test('new circular and rectangular designs dispatch the correct native print orientation', async () => {
   for (const id of ['cyanotype', 'atlas']) {
     await window.getByTestId(`template-${id}`).click()
-    await window.getByTestId('template-generations').selectOption('7')
-    await window.getByTestId('template-paper').selectOption('A1')
+    await pick(window, 'template-generations', '7')
+    await pick(window, 'template-paper', 'A1')
     await app.evaluate(({ app }) => {
       const state = globalThis as typeof globalThis & { retroPrint?: { silent?: boolean; pageSize?: unknown; landscape?: boolean; fonts: boolean; localFiles: boolean } }
       state.retroPrint = undefined
@@ -191,27 +190,21 @@ test('new circular and rectangular designs dispatch the correct native print ori
   }
 })
 
-test('native PDF and PNG save dialogs follow the selected Hungarian and Russian language', async () => {
+test('PDF and PNG are saved through the system window, which names itself in its own language', async () => {
   await app.evaluate(({ dialog }) => {
-    const state = globalThis as typeof globalThis & { retroSaveDialog?: { title?: string; filters?: { name: string; extensions: string[] }[] } }
     dialog.showSaveDialog = async (...args) => {
-      const options = args[args.length - 1] as { title?: string; filters?: { name: string; extensions: string[] }[] }
-      state.retroSaveDialog = { title: options.title, filters: options.filters }
+      ;(globalThis as typeof globalThis & { saveOptions?: unknown }).saveOptions = args[args.length - 1]
       return { canceled: true, filePath: '' }
     }
   })
-  for (const language of ['hu', 'ru'] as const) {
-    await window.evaluate(language => window.api.app.setLanguage(language), language)
-    for (const format of ['PDF', 'PNG'] as const) {
-      await app.evaluate(() => { (globalThis as typeof globalThis & { retroSaveDialog?: unknown }).retroSaveDialog = undefined })
-      const button = window.getByTestId(format === 'PDF' ? 'template-save' : 'template-save-png')
-      await button.click()
-      const expected = language === 'hu' ? `Családfa mentése ${format}-be` : `Сохранить родословную в ${format}`
-      await expect.poll(() => app.evaluate(() => (globalThis as typeof globalThis & { retroSaveDialog?: { title?: string } }).retroSaveDialog?.title)).toBe(expected)
-      await expect(button).toBeEnabled()
-      const options = await app.evaluate(() => (globalThis as typeof globalThis & { retroSaveDialog?: { filters?: { name: string; extensions: string[] }[] } }).retroSaveDialog)
-      expect(options?.filters?.[0].name).toContain(format)
-      expect(options?.filters?.[0].extensions).toEqual([format.toLowerCase()])
-    }
+  for (const format of ['PDF', 'PNG'] as const) {
+    await app.evaluate(() => { (globalThis as typeof globalThis & { saveOptions?: unknown }).saveOptions = undefined })
+    const button = window.getByTestId(format === 'PDF' ? 'template-save' : 'template-save-png')
+    await button.click()
+    await expect.poll(() => app.evaluate(() => (globalThis as typeof globalThis & { saveOptions?: unknown }).saveOptions)).toMatchObject({
+      filters: [{ name: format, extensions: [format.toLowerCase()] }]
+    })
+    expect(await app.evaluate(() => (globalThis as typeof globalThis & { saveOptions?: { title?: string } }).saveOptions?.title)).toBeUndefined()
+    await expect(button).toBeEnabled()
   }
 })

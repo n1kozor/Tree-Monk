@@ -1,6 +1,6 @@
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test'
 import { writeFileSync } from 'fs'
-import { launchApp } from './helpers'
+import { launchApp, pick } from './helpers'
 
 let app: ElectronApplication
 let window: Page
@@ -16,14 +16,6 @@ const known = [
 test.beforeAll(async () => {
   ;({ app, window } = await launchApp())
   expect(await app.evaluate(({ app }) => app.getPath('userData'))).toContain('treemonk-e2e-')
-  await app.evaluate(({ BrowserWindow }) => {
-    for (const window of BrowserWindow.getAllWindows()) {
-      // The window remains hidden, but its startup transition must receive
-      // animation frames before Playwright can click stable controls.
-      window.webContents.setBackgroundThrottling(false)
-      window.hide()
-    }
-  })
   await window.evaluate(async numbers => {
     localStorage.setItem('tm_fs_arrived_notice', '1')
     localStorage.setItem('treemonk.lang', 'hu')
@@ -43,10 +35,9 @@ test.beforeAll(async () => {
     await window.api.settings.setDefaultRoot(ids[1])
   }, known.filter(n => n <= 31))
   await window.reload()
-  await app.evaluate(({ BrowserWindow }) => { for (const window of BrowserWindow.getAllWindows()) window.hide() })
   await window.getByTestId('nav-templates').click()
   await window.getByTestId('template-oak').click()
-  await window.getByTestId('template-generations').selectOption('5')
+  await pick(window, 'template-generations', '5')
   await expect(window.getByTestId('template-preview')).toHaveAttribute('data-ready', 'true')
   await window.getByTestId('template-title').fill('Őseink a tölgyfán')
 })

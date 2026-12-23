@@ -1,6 +1,6 @@
 import { test, expect, type ElectronApplication, type Page, type TestInfo } from '@playwright/test'
 import { writeFileSync } from 'fs'
-import { launchApp } from './helpers'
+import { launchApp, pick } from './helpers'
 
 let app: ElectronApplication
 let window: Page
@@ -12,9 +12,6 @@ test.beforeAll(async () => {
   test.setTimeout(90_000)
   ;({ app, window } = await launchApp())
   expect(await app.evaluate(({ app }) => app.getPath('userData'))).toContain('treemonk-e2e-')
-  await app.evaluate(({ BrowserWindow }) => {
-    for (const win of BrowserWindow.getAllWindows()) { win.webContents.setBackgroundThrottling(false); win.hide() }
-  })
   fixture = await window.evaluate(async () => {
     localStorage.setItem('tm_fs_arrived_notice', '1')
     localStorage.setItem('treemonk.lang', 'hu')
@@ -145,8 +142,9 @@ test('known relationships preview without writes, retain selections, and persist
   await capture(info, 'wizard-created-board.png')
   const viewport = window.locator('.react-flow__viewport')
   const previousTransform = await viewport.getAttribute('style')
-  await window.locator('.react-flow__controls-zoomin').click()
-  await window.locator('.react-flow__controls-zoomin').click()
+  const zoomIn = window.getByRole('button', { name: 'Nagyítás', exact: true }).filter({ visible: true })
+  await zoomIn.click()
+  await zoomIn.click()
   await expect.poll(() => viewport.getAttribute('style')).not.toBe(previousTransform)
   await capture(info, 'wizard-created-board-detail.png')
 })
@@ -202,9 +200,12 @@ test('a narrow wizard requires a family choice and keeps both review controls on
   await expect(window.getByTestId('board-wizard-no-results')).toBeVisible()
   await window.getByTestId('board-wizard-search').fill('Tobbcsalados')
   await expect(window.getByTestId(`board-wizard-person-${fixture.ambiguous}`)).toBeVisible()
-  await window.getByTestId('board-wizard-family').selectOption(fixture.otherFamily)
+  await pick(window, 'board-wizard-family', fixture.otherFamily)
   await preview()
-  const bounds = await dialog().evaluate(element => ({ rect: element.getBoundingClientRect().toJSON(), width: innerWidth, height: innerHeight, scrollWidth: element.scrollWidth, clientWidth: element.clientWidth }))
+  const bounds = await dialog().evaluate(element => {
+    const box = element.closest('[role=dialog]')!
+    return { rect: box.getBoundingClientRect().toJSON(), width: innerWidth, height: innerHeight, scrollWidth: box.scrollWidth, clientWidth: box.clientWidth }
+  })
   expect(bounds.rect.left).toBeGreaterThanOrEqual(0)
   expect(bounds.rect.top).toBeGreaterThanOrEqual(0)
   expect(bounds.rect.right).toBeLessThanOrEqual(bounds.width)

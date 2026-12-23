@@ -1,8 +1,8 @@
 import type { EventRecord, Family, Person } from '@shared/types'
 import { monthNumber } from '@shared/months'
-import { ageAt, dateSortKey, expandCompactDate } from './dates'
+import { ageAt, dateSortKey, expandCompactDate } from '@shared/dates'
+import { isBirthChild } from './parentLinks'
 import { buildBirthParents } from './pedigreeCollapse'
-import type { Bucket } from './dashboard'
 
 /** Couple types as the Families page groups them ('none' and 'other' together). */
 export type FamilyKind = 'married' | 'partner' | 'other'
@@ -82,7 +82,8 @@ export function familyKind(f: Family): FamilyKind {
   return f.relationship === 'partner' ? 'partner' : 'other'
 }
 
-function childYear(p: Person): number | null {
+/** The birth year — or the christening's, where the register kept only that. */
+export function birthYearOf(p: Person): number | null {
   return yearNum(p.birthDate) ?? yearNum(p.christeningDate)
 }
 
@@ -112,13 +113,9 @@ function buildRow(
   // Timing (first child, estimated start, open end) follows the couple's own
   // children only: an adopted or step-child — often born years before this
   // union — would date the marriage wrong.
-  const birthOfBoth = (id: string): boolean => {
-    const rel = f.childRelations?.[id]
-    return !rel || (!rel.father && !rel.mother)
-  }
   const childYears = children
-    .filter((c) => birthOfBoth(c.id))
-    .map(childYear)
+    .filter((c) => isBirthChild(f, c.id))
+    .map(birthYearOf)
     .filter((y): y is number => y != null)
   const firstChildYear = childYears.length ? Math.min(...childYears) : null
   const lastChildYear = childYears.length ? Math.max(...childYears) : null
@@ -214,29 +211,36 @@ export function timelineEnd(row: FamilyRow, now: number = new Date().getFullYear
 
 /* ------------------------------------------------------------ statistics */
 
+/** One column of a chart, and the families it counts. */
+export interface Bucket {
+  label: string
+  ids: string[]
+}
+
 export interface FamilyRecord {
   row: FamilyRow
   value: number
 }
 
+/** What is known about a set of families; the lists hold family ids. */
 export interface FamilyStats {
-  total: number
-  withChildren: number
+  withChildren: string[]
   avgChildren: number | null
   avgDuration: number | null
   avgAgeHusband: number | null
   avgAgeWife: number | null
-  divorced: number
-  kinds: Record<FamilyKind, number>
+  divorced: string[]
+  /** One of the two married more than once. */
+  remarriage: string[]
+  kinds: Record<FamilyKind, string[]>
   /** Weddings per decade (label = first year of the decade), oldest first. */
   decades: Bucket[]
-  /** Weddings per month, index 0 = January; `datedMonths` = their total. */
-  months: number[]
-  datedMonths: number
+  /** Weddings per month, index 0 = January. */
+  months: string[][]
   /** Families by number of children: "0", "1", … "10+". */
   childrenHistogram: Bucket[]
   /** [wife older, husband older by 0–4, 5–9, 10–14, 15+ years]. */
-  ageGaps: number[]
+  ageGaps: string[][]
   records: {
     largest: FamilyRecord | null
     longest: FamilyRecord | null
@@ -244,13 +248,12 @@ export interface FamilyStats {
     youngestGroom: FamilyRecord | null
     ageGap: FamilyRecord | null
   }
-  /** Distinct spouses in these rows who married more than once. */
-  remarriedPeople: number
 }
 
-/** Plausible wedding ages only — a 3-year-old "bride" is a data error that
- *  would drag every average; the records list still shows the extremes. */
-const plausibleAge = (a: number | null): a is number => a != null && a >= 10 && a <= 100
+/** A bride of three, a marriage of two centuries: typing errors, which the data
+ *  check lists. Averages and records leave them out. */
+export const isWeddingAge = (age: number | null): age is number => age != null && age >= 12 && age <= 90
+export const isMarriageLength = (years: number | null): years is number => years != null && years >= 0 && years <= 90
 
 function mean(values: number[]): number | null {
   return values.length ? values.reduce((s, v) => s + v, 0) / values.length : null
@@ -270,79 +273,71 @@ function pickRecord(
   return best
 }
 
-export function computeFamilyStats(rows: FamilyRow[], unionsPerPerson?: ReadonlyMap<string, number>): FamilyStats {
-  const kinds: Record<FamilyKind, number> = { married: 0, partner: 0, other: 0 }
-  const decadeCounts = new Map<number, number>()
-  const months = new Array<number>(12).fill(0)
-  const histogram = new Array<number>(11).fill(0)
-  const ageGaps = [0, 0, 0, 0, 0]
-  let withChildren = 0
-  let divorced = 0
+/** Children per family that has any: the childless ones would say more about
+ *  gaps in the research than about how large families were. */
+export const childrenPerFamily = (rows: readonly FamilyRow[]): number | null =>
+  mean(rows.map((r) => r.children.length).filter((n) => n > 0))
+
+const lists = (n: number): string[][] => Array.from({ length: n }, () => [])
+
+export function computeFamilyStats(rows: FamilyRow[]): FamilyStats {
+  const those = (test: (r: FamilyRow) => boolean): string[] => rows.filter(test).map((r) => r.family.id)
+  const kinds: Record<FamilyKind, string[]> = { married: [], partner: [], other: [] }
+  const decades = new Map<number, string[]>()
+  const months = lists(12)
+  const byChildren = lists(11)
+  const ageGaps = lists(5)
 
   for (const r of rows) {
-    kinds[r.kind]++
-    if (r.children.length) withChildren++
-    if (r.divorced) divorced++
-    histogram[Math.min(10, r.children.length)]++
+    const { id } = r.family
+    kinds[r.kind].push(id)
+    byChildren[Math.min(10, r.children.length)].push(id)
     if (r.marriageYear != null) {
-      const d = Math.floor(r.marriageYear / 10) * 10
-      decadeCounts.set(d, (decadeCounts.get(d) ?? 0) + 1)
+      const decade = Math.floor(r.marriageYear / 10) * 10
+      decades.set(decade, [...(decades.get(decade) ?? []), id])
     }
     const m = monthOf(r.marriageDate)
-    if (m) months[m - 1]++
+    if (m) months[m - 1].push(id)
     if (r.ageGap != null) {
       const g = r.ageGap
-      ageGaps[g < 0 ? 0 : g < 5 ? 1 : g < 10 ? 2 : g < 15 ? 3 : 4]++
+      ageGaps[g < 0 ? 0 : g < 5 ? 1 : g < 10 ? 2 : g < 15 ? 3 : 4].push(id)
     }
   }
-
-  const lastBucket = histogram.reduce((last, n, i) => (n > 0 ? i : last), 0)
-  const childrenHistogram: Bucket[] = histogram
-    .slice(0, Math.max(lastBucket, 1) + 1)
-    .map((count, i) => ({ label: i === 10 ? '10+' : String(i), count }))
-
-  const remarried = new Set<string>()
-  if (unionsPerPerson) {
-    for (const r of rows) {
-      for (const p of [r.husband, r.wife]) if (p && (unionsPerPerson.get(p.id) ?? 0) > 1) remarried.add(p.id)
-    }
-  }
+  const mostChildren = byChildren.reduce((last, ids, i) => (ids.length ? i : last), 1)
 
   return {
-    total: rows.length,
-    withChildren,
-    avgChildren: rows.length ? rows.reduce((s, r) => s + r.children.length, 0) / rows.length : null,
+    withChildren: those((r) => r.children.length > 0),
+    avgChildren: childrenPerFamily(rows),
     // Only marriages that have ended — a running one would pull the mean down.
-    avgDuration: mean(
-      rows.filter((r) => !r.ongoing).map((r) => r.durationYears).filter((d): d is number => d != null && d >= 0)
-    ),
-    avgAgeHusband: mean(rows.map((r) => r.husbandAge).filter(plausibleAge)),
-    avgAgeWife: mean(rows.map((r) => r.wifeAge).filter(plausibleAge)),
-    divorced,
+    avgDuration: mean(rows.filter((r) => !r.ongoing).map((r) => r.durationYears).filter(isMarriageLength)),
+    avgAgeHusband: mean(rows.map((r) => r.husbandAge).filter(isWeddingAge)),
+    avgAgeWife: mean(rows.map((r) => r.wifeAge).filter(isWeddingAge)),
+    divorced: those((r) => r.divorced),
+    remarriage: those((r) => r.remarriage),
     kinds,
-    decades: continuousDecades(decadeCounts),
+    decades: continuousDecades(decades),
     months,
-    datedMonths: months.reduce((s, n) => s + n, 0),
-    childrenHistogram,
+    childrenHistogram: byChildren
+      .slice(0, mostChildren + 1)
+      .map((ids, i) => ({ label: i === 10 ? '10+' : String(i), ids })),
     ageGaps,
     records: {
       largest: pickRecord(rows, (r) => (r.children.length ? r.children.length : null), (a, b) => a > b),
-      longest: pickRecord(rows, (r) => r.durationYears, (a, b) => a > b),
-      youngestBride: pickRecord(rows, (r) => r.wifeAge, (a, b) => a < b),
-      youngestGroom: pickRecord(rows, (r) => r.husbandAge, (a, b) => a < b),
+      longest: pickRecord(rows, (r) => (isMarriageLength(r.durationYears) ? r.durationYears : null), (a, b) => a > b),
+      youngestBride: pickRecord(rows, (r) => (isWeddingAge(r.wifeAge) ? r.wifeAge : null), (a, b) => a < b),
+      youngestGroom: pickRecord(rows, (r) => (isWeddingAge(r.husbandAge) ? r.husbandAge : null), (a, b) => a < b),
       ageGap: pickRecord(rows, (r) => (r.ageGap == null ? null : Math.abs(r.ageGap)), (a, b) => a > b)
-    },
-    remarriedPeople: remarried.size
+    }
   }
 }
 
-/** Every decade from the first to the last wedding, empty ones as 0 — a time
- *  axis that skipped quiet decades would make the columns read wrong. */
-function continuousDecades(counts: Map<number, number>): Bucket[] {
-  if (!counts.size) return []
-  const keys = [...counts.keys()]
+/** Every decade from the first to the last wedding, also those without one — a
+ *  time axis that skipped quiet decades would make the columns read wrong. */
+function continuousDecades(known: ReadonlyMap<number, string[]>): Bucket[] {
+  if (!known.size) return []
+  const years = [...known.keys()]
   const out: Bucket[] = []
-  for (let d = Math.min(...keys); d <= Math.max(...keys); d += 10) out.push({ label: String(d), count: counts.get(d) ?? 0 })
+  for (let d = Math.min(...years); d <= Math.max(...years); d += 10) out.push({ label: String(d), ids: known.get(d) ?? [] })
   return out
 }
 

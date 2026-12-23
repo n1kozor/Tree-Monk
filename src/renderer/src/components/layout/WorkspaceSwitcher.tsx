@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { clearStartChoice } from '@/lib/fsMode'
 import { norm } from '@/lib/nameMatch'
-import { Check, ChevronDown, Pencil, Plus, Search, Trash2, TreePine } from 'lucide-react'
+import { Check, Pencil, Plus, Search, Trash2, TreePine } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,15 +13,17 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { NameDialog } from '@/components/common/NameDialog'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { PickerButton } from '@/components/layout/PickerButton'
+import { cn } from '@/lib/utils'
 import type { Workspace } from '@shared/types'
 
 /** From this many trees on, the menu gets a filter box. */
 const SEARCH_FROM = 9
 
 /**
- * The prominent "mandant" picker in the top bar: shows the active family tree
- * and lets the user switch, create, rename or delete trees. Switching/creating
- * relaunches the app (handled in main) so every cache opens the new database.
+ * The first picker in the top bar: shows the active family tree and lets the
+ * user switch, create, rename or delete trees. Switching/creating relaunches
+ * the app (handled in main) so every cache opens the new database.
  * The tree list scrolls inside the menu; the actions below it always stay in
  * view, however many trees there are.
  */
@@ -84,28 +86,25 @@ export function WorkspaceSwitcher(): JSX.Element | null {
     <>
       <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger asChild>
-          <button className="glass-subtle flex max-w-[11rem] items-center gap-2 rounded-xl px-3 py-1.5 text-left transition-colors hover:bg-accent xl:max-w-[15rem]">
-            <span
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-white"
-              style={{ backgroundColor: active.color }}
-            >
-              <TreePine className="h-3.5 w-3.5" />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-[10px] uppercase leading-none tracking-wide text-muted-foreground">
-                {t('workspace.label')}
+          <PickerButton
+            caption={t('workspace.label')}
+            className="max-w-[11rem] xl:max-w-[15rem]"
+            lead={
+              <span
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-white"
+                style={{ backgroundColor: active.color }}
+              >
+                <TreePine className="h-4 w-4" />
               </span>
-              <span className="block truncate text-sm font-semibold leading-tight">
-                {active.name}
-              </span>
-            </span>
-            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
-          </button>
+            }
+          >
+            {active.name}
+          </PickerButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="start"
           collisionPadding={8}
-          className="flex max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[15rem] flex-col"
+          className="flex max-h-[var(--radix-dropdown-menu-content-available-height)] w-80 flex-col"
         >
           <DropdownMenuLabel>{t('workspace.switch')}</DropdownMenuLabel>
           {list.length >= SEARCH_FROM && (
@@ -129,7 +128,7 @@ export function WorkspaceSwitcher(): JSX.Element | null {
                 }}
                 placeholder={t('common.search')}
                 data-testid="workspace-search"
-                className="h-8 w-full rounded-lg border border-border/50 bg-background/70 pl-8 pr-2 text-sm outline-none focus:border-primary"
+                className="h-9 w-full rounded-lg bg-foreground/[0.05] pl-8 pr-2 text-sm outline-none placeholder:text-muted-foreground"
               />
             </div>
           )}
@@ -148,12 +147,10 @@ export function WorkspaceSwitcher(): JSX.Element | null {
                 <span className="min-w-0 flex-1 truncate">{w.name}</span>
                 {w.kind && (
                   <span
-                    className={
-                      'shrink-0 rounded-full border px-1.5 py-px text-[9px] font-semibold uppercase tracking-wide ' +
-                      (w.kind === 'fs'
-                        ? 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400'
-                        : 'border-border text-muted-foreground')
-                    }
+                    className={cn(
+                      'shrink-0 text-xs',
+                      w.kind === 'fs' ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground'
+                    )}
                   >
                     {w.kind === 'fs' ? 'FamilySearch' : t('workspace.kindManual')}
                   </span>
@@ -162,7 +159,7 @@ export function WorkspaceSwitcher(): JSX.Element | null {
               </DropdownMenuItem>
             ))}
             {shown.length === 0 && (
-              <p className="px-2 py-3 text-center text-xs text-muted-foreground">—</p>
+              <p className="px-2 py-4 text-center text-[13px] text-muted-foreground">{t('search.empty')}</p>
             )}
           </div>
           <DropdownMenuSeparator />

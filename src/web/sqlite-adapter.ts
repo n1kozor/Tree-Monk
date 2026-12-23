@@ -1,9 +1,10 @@
 import type { Database as SqlJsDatabase, BindParams, SqlValue } from 'sql.js'
 
-/** better-sqlite3's `.run()` return shape (only `changes` is used by the app). */
+/** better-sqlite3's `.run()` return shape. */
 export interface RunResult {
   changes: number
-  lastInsertRowid: number
+  /** Asked of the database only when read, so read it before the next insert. */
+  readonly lastInsertRowid: number
 }
 
 type Row = Record<string, SqlValue>
@@ -15,6 +16,7 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 /**
  * Maps better-sqlite3-style call arguments to sql.js bind params.
  *  - a single plain object  → named binding (the app writes `@name` in SQL)
+ *  - a single array         → positional binding of what is in it
  *  - anything else          → positional `?` binding
  */
 function toBind(args: unknown[]): BindParams | undefined {
@@ -24,7 +26,7 @@ function toBind(args: unknown[]): BindParams | undefined {
     for (const [k, v] of Object.entries(args[0])) out['@' + k] = v as SqlValue
     return out
   }
-  return args as SqlValue[]
+  return (args.length === 1 && Array.isArray(args[0]) ? args[0] : args) as SqlValue[]
 }
 
 /** A prepared statement exposing the subset of better-sqlite3 the app uses. */
@@ -59,12 +61,18 @@ class WasmStatement {
   }
 
   run(...args: unknown[]): RunResult {
-    const s = this.db.prepare(this.sql)
+    const { db } = this
+    const s = db.prepare(this.sql)
     try {
       const bind = toBind(args)
       if (bind) s.bind(bind)
       s.step()
-      return { changes: this.db.getRowsModified(), lastInsertRowid: 0 }
+      return {
+        changes: db.getRowsModified(),
+        get lastInsertRowid() {
+          return Number(db.exec('SELECT last_insert_rowid()')[0].values[0][0])
+        }
+      }
     } finally {
       s.free()
     }

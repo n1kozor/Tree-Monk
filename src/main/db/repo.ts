@@ -113,6 +113,80 @@ function mapPerson(r: PersonRow): Person {
   }
 }
 
+type Parent = 'people' | 'documents'
+
+function rowsWhere(
+  db: Database.Database,
+  table: string,
+  condition: string,
+  params: Record<string, string>
+): SnapshotRow[] {
+  const rows = db.prepare(`SELECT * FROM ${table} WHERE ${condition}`).all(params) as SnapshotRow['row'][]
+  return rows.map((row) => ({ table, row }))
+}
+
+/**
+ * Every column that points to people or documents. Asked of the database itself, so
+ * that a table added later is not forgotten: undo once lost names, jobs, godparents
+ * and to-dos that way.
+ */
+export function columnsPointingTo(
+  db: Database.Database,
+  parent: Parent
+): { table: string; column: string; cascades: boolean }[] {
+  const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]
+  return tables.flatMap(({ name }) => {
+    const keys = db.prepare(`PRAGMA foreign_key_list("${name}")`).all() as {
+      table: string
+      from: string
+      on_delete: string
+    }[]
+    return keys
+      .filter((key) => key.table === parent)
+      .map((key) => ({ table: name, column: key.from, cascades: key.on_delete === 'CASCADE' }))
+  })
+}
+
+/** The tables whose rows go when a person or a document goes, each with the condition
+ *  that finds those of @id. */
+function tablesAbout(db: Database.Database, parent: Parent): Map<string, string> {
+  const found = new Map<string, string>()
+  const add = (table: string, condition: string): void => {
+    const known = found.get(table)
+    found.set(table, known ? `${known} OR ${condition}` : condition)
+  }
+  for (const { table, column, cascades } of columnsPointingTo(db, parent))
+    // Recordings come back only together with their sound.
+    if (cascades && table !== 'voice_notes') add(table, `${column} = @id`)
+  // Whose witness it is, a person's or a family's, no foreign key can say.
+  if (parent === 'people') add('witnesses', "(owner_type = 'person' AND owner_id = @id)")
+  return found
+}
+
+const rowsAbout = (db: Database.Database, parent: Parent, id: string): SnapshotRow[] =>
+  [...tablesAbout(db, parent)].flatMap(([table, condition]) => rowsWhere(db, table, condition, { id }))
+
+function putRowsBack(db: Database.Database, parent: Parent, rows: readonly SnapshotRow[]): void {
+  const known = new Set([parent, 'families', ...tablesAbout(db, parent).keys()])
+  insertRows(db, rows.filter(({ table }) => known.has(table)))
+}
+
+/** Puts rows back where they were, those that are there again already excepted. */
+export function insertRows(db: Database.Database, rows: readonly SnapshotRow[]): void {
+  for (const { table, row } of rows) {
+    const columns = (db.prepare(`PRAGMA table_info("${table}")`).all() as { name: string }[])
+      .map((column) => column.name)
+      .filter((name) => name in row)
+    try {
+      db.prepare(
+        `INSERT OR IGNORE INTO ${table} (${columns.join(', ')}) VALUES (${columns.map((c) => `@${c}`).join(', ')})`
+      ).run(Object.fromEntries(columns.map((c) => [c, row[c]])))
+    } catch {
+      // It points to somebody or something that was deleted since: the rest still returns.
+    }
+  }
+}
+
 export const People = {
   list(): Person[] {
     return getDb()
@@ -393,48 +467,13 @@ export const People = {
     const db = getDb()
     const person = this.get(id)
     if (!person) return null
-    const ids = (rows: unknown[]): string[] => rows.map((r) => (r as { id: string }).id)
+    const familiesOf = (side: 'husband_id' | 'wife_id'): string[] =>
+      (db.prepare(`SELECT id FROM families WHERE ${side} = ?`).all(id) as { id: string }[]).map((f) => f.id)
     const snapshot: PersonSnapshot = {
       person,
-      husbandOf: ids(db.prepare('SELECT id FROM families WHERE husband_id = ?').all(id)),
-      wifeOf: ids(db.prepare('SELECT id FROM families WHERE wife_id = ?').all(id)),
-      childOf: (db
-        .prepare(
-          'SELECT family_id, ordinal, relation, father_relation, mother_relation FROM family_children WHERE child_id = ?'
-        )
-        .all(id) as {
-        family_id: string
-        ordinal: number
-        relation: string | null
-        father_relation: string | null
-        mother_relation: string | null
-      }[]).map((r) => ({
-        familyId: r.family_id,
-        ordinal: r.ordinal,
-        relation: r.relation,
-        fatherRelation: r.father_relation,
-        motherRelation: r.mother_relation
-      })),
-      documentIds: ids(db.prepare('SELECT document_id AS id FROM person_documents WHERE person_id = ?').all(id)),
-      citations: db
-        .prepare("SELECT * FROM citations WHERE owner_type='person' AND owner_id = ?")
-        .all(id)
-        .map((x) => {
-          const r = x as Record<string, unknown>
-          return {
-            id: r.id as string,
-            sourceId: (r.source_id as string) ?? null,
-            ownerType: 'person' as const,
-            ownerId: id,
-            eventTag: (r.event_tag as string) ?? null,
-            page: (r.page as string) ?? null,
-            quality: (r.quality as string) ?? null,
-            note: (r.note as string) ?? null
-          }
-        }),
-      noteIds: (db.prepare("SELECT note_id FROM note_links WHERE owner_type='person' AND owner_id = ?").all(id) as {
-        note_id: string
-      }[]).map((r) => r.note_id),
+      husbandOf: familiesOf('husband_id'),
+      wifeOf: familiesOf('wife_id'),
+      rows: rowsAbout(db, 'people', id),
       // The rows cascade with the person; the platform layer sets the audio
       // aside (not deletes it) so an undo can bring the recordings back.
       voiceNotes: VoiceNotes.forSnapshot(id)
@@ -447,18 +486,21 @@ export const People = {
     // cascades their child links. Any family that is now completely empty — no
     // husband, no wife, no children — is an orphan "ghost" couple that would
     // otherwise linger on the tree, so remove it (and remember it for undo).
-    const emptiedFamilies: Family[] = []
-    for (const fid of [...new Set([...snapshot.husbandOf, ...snapshot.wifeOf])]) {
-      const f = db.prepare('SELECT * FROM families WHERE id = ?').get(fid) as FamilyRow | undefined
-      if (!f) continue
-      const hasChild = db.prepare('SELECT 1 FROM family_children WHERE family_id = ? LIMIT 1').get(fid)
-      if (!f.husband_id && !f.wife_id && !hasChild) {
-        emptiedFamilies.push(mapFamily(db, f))
-        db.prepare('DELETE FROM families WHERE id = ?').run(fid)
-        db.prepare("DELETE FROM witnesses WHERE owner_type = 'family' AND owner_id = ?").run(fid)
-      }
+    for (const fid of new Set([...snapshot.husbandOf, ...snapshot.wifeOf])) {
+      const [family] = rowsWhere(
+        db,
+        'families',
+        `id = @fid AND husband_id IS NULL AND wife_id IS NULL
+          AND NOT EXISTS (SELECT 1 FROM family_children WHERE family_id = @fid)`,
+        { fid }
+      )
+      if (!family) continue
+      const witnesses = rowsWhere(db, 'witnesses', "owner_type = 'family' AND owner_id = @fid", { fid })
+      // Before everything else: other rows point to it.
+      snapshot.rows.unshift(family, ...witnesses)
+      db.prepare('DELETE FROM families WHERE id = ?').run(fid)
+      db.prepare("DELETE FROM witnesses WHERE owner_type = 'family' AND owner_id = ?").run(fid)
     }
-    snapshot.emptiedFamilies = emptiedFamilies
     return snapshot
   },
   /** Re-creates a person and all their relationships from a snapshot. */
@@ -469,25 +511,11 @@ export const People = {
     // out the call name, patronymic, prefix/suffix, FamilySearch ID, the event
     // notes and the private/stillborn/verified flags, so undo blanked them.
     this.create(p, p.id)
-    // Recreate any families that were removed because they became empty, before
-    // re-attaching this person to them below.
-    for (const f of snap.emptiedFamilies ?? [])
-      db.prepare(
-        'INSERT OR IGNORE INTO families (id, gedcom_id, husband_id, wife_id, marriage_date, marriage_place, marriage_order, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-      ).run(f.id, f.gedcomId, null, null, f.marriageDate, f.marriagePlace, f.marriageOrder, f.notes)
+    putRowsBack(db, 'people', snap.rows)
     for (const fid of snap.husbandOf)
       db.prepare('UPDATE families SET husband_id = ? WHERE id = ?').run(p.id, fid)
     for (const fid of snap.wifeOf)
       db.prepare('UPDATE families SET wife_id = ? WHERE id = ?').run(p.id, fid)
-    for (const c of snap.childOf)
-      db.prepare(
-        `INSERT OR IGNORE INTO family_children (family_id, child_id, ordinal, relation, father_relation, mother_relation)
-         VALUES (?, ?, ?, ?, ?, ?)`
-      ).run(c.familyId, p.id, c.ordinal, c.relation ?? null, c.fatherRelation ?? null, c.motherRelation ?? null)
-    for (const did of snap.documentIds)
-      db.prepare('INSERT OR IGNORE INTO person_documents (person_id, document_id) VALUES (?, ?)').run(p.id, did)
-    for (const cit of snap.citations) Citations.create(cit, cit.id)
-    for (const nid of snap.noteIds) Notes.link(nid, 'person', p.id)
     // Only the notes whose audio the platform layer could put back.
     for (const v of snap.voiceNotes ?? []) VoiceNotes.restore({ ...v, personId: p.id })
   },
@@ -783,36 +811,17 @@ export const Documents = {
       .prepare('UPDATE documents SET file_path=@file_path, mime_type=@mime_type, kind=@kind WHERE id=@id')
       .run({ id, file_path: filePath, mime_type: mimeType, kind })
   },
-  /** Deletes a document row (keeping the media file) and returns a snapshot. */
+  /** Deletes a document (keeping the media file) and returns a snapshot. */
   remove(id: string): DocumentSnapshot | null {
-    const doc = this.get(id)
-    if (!doc) return null
-    // Preserve the per-person fact tags so an undo restores them too.
-    const eventTags: Record<string, string | null> = {}
-    const tagRows = getDb()
-      .prepare('SELECT person_id, event_tag FROM person_documents WHERE document_id = ?')
-      .all(id) as { person_id: string; event_tag: string | null }[]
-    for (const r of tagRows) eventTags[r.person_id] = r.event_tag
-    getDb().prepare('DELETE FROM documents WHERE id = ?').run(id)
-    return { document: doc, eventTags }
+    const db = getDb()
+    const document = this.get(id)
+    if (!document) return null
+    const rows = [...rowsWhere(db, 'documents', 'id = @id', { id }), ...rowsAbout(db, 'documents', id)]
+    db.prepare('DELETE FROM documents WHERE id = ?').run(id)
+    return { document, rows }
   },
-  restore(snap: DocumentSnapshot): void {
-    const d = snap.document
-    this.create(
-      {
-        title: d.title,
-        kind: d.kind,
-        filePath: d.filePath,
-        mimeType: d.mimeType,
-        date: d.date,
-        description: d.description,
-        personIds: d.personIds
-      },
-      d.id
-    )
-    for (const [pid, tag] of Object.entries(snap.eventTags ?? {})) {
-      if (tag) this.attach(d.id, pid, tag)
-    }
+  restore({ rows }: DocumentSnapshot): void {
+    putRowsBack(getDb(), 'documents', rows)
   },
   attach(documentId: string, personId: string, eventTag?: string | null): void {
     if (eventTag === undefined) {
@@ -1049,13 +1058,6 @@ export const Board = {
         data: JSON.stringify(node.data ?? {})
       })
   },
-  saveNodes(nodes: BoardNode[]): void {
-    const db = getDb()
-    const tx = db.transaction((items: BoardNode[]) => {
-      for (const n of items) this.saveNode(n)
-    })
-    tx(nodes)
-  },
   removeNode(id: string): void {
     const db = getDb()
     db.prepare('DELETE FROM board_nodes WHERE id = ?').run(id)
@@ -1122,8 +1124,6 @@ import type {
   BoardMeta,
   Citation,
   CitationDetail,
-  CustomFamous,
-  CustomFamousInput,
   DocumentSnapshot,
   EventInput,
   EventRecord,
@@ -1135,6 +1135,7 @@ import type {
   ResearchLog,
   ResearchLogInput,
   ResearchResult,
+  SnapshotRow,
   Source,
   Todo,
   TodoInput,
@@ -1404,11 +1405,14 @@ export const Citations = {
     return { ...c, id }
   },
   /** Attach an EXISTING source to another person (a second citation for the same
-   *  source). Idempotent: no-op if that person already cites this source. */
+   *  source). Idempotent: no-op if that person already cites this source for the
+   *  same fact. */
   attachSource(sourceId: string, personId: string, eventTag: string | null): void {
     const dup = getDb()
-      .prepare("SELECT 1 FROM citations WHERE owner_type = 'person' AND owner_id = ? AND source_id = ? LIMIT 1")
-      .get(personId, sourceId)
+      .prepare(
+        "SELECT 1 FROM citations WHERE owner_type = 'person' AND owner_id = ? AND source_id = ? AND event_tag IS ? LIMIT 1"
+      )
+      .get(personId, sourceId, eventTag ?? null)
     if (dup) return
     this.create({ sourceId, ownerType: 'person', ownerId: personId, eventTag, page: null, quality: null, note: null })
   },
@@ -1418,6 +1422,14 @@ export const Citations = {
       getDb()
         .prepare("SELECT DISTINCT owner_id FROM citations WHERE owner_type = 'person' AND source_id = ?")
         .all(sourceId) as { owner_id: string }[]
+    ).map((r) => r.owner_id)
+  },
+  /** Everyone with at least one source behind them. */
+  citedPeople(): string[] {
+    return (
+      getDb().prepare("SELECT DISTINCT owner_id FROM citations WHERE owner_type = 'person'").all() as {
+        owner_id: string
+      }[]
     ).map((r) => r.owner_id)
   },
   /** Remove a person's citation(s) for a given source (detach without deleting
@@ -2163,84 +2175,6 @@ export const Events = {
   }
 }
 
-// ---------- Famous-relatives verdicts ----------
-
-export const FamousVerdicts = {
-  /** person id → 'confirmed' | 'rejected'. */
-  all(): Record<string, 'confirmed' | 'rejected'> {
-    const rows = getDb().prepare('SELECT person_id, verdict FROM famous_verdicts').all() as {
-      person_id: string
-      verdict: string
-    }[]
-    const out: Record<string, 'confirmed' | 'rejected'> = {}
-    for (const r of rows) {
-      if (r.verdict === 'confirmed' || r.verdict === 'rejected') out[r.person_id] = r.verdict
-    }
-    return out
-  },
-  /** Set (or clear, when verdict is null) a person's famous-match verdict. */
-  set(personId: string, verdict: 'confirmed' | 'rejected' | null, famous?: string): void {
-    const db = getDb()
-    if (!verdict) {
-      db.prepare('DELETE FROM famous_verdicts WHERE person_id = ?').run(personId)
-      return
-    }
-    db.prepare(
-      `INSERT INTO famous_verdicts (person_id, verdict, famous) VALUES (?, ?, ?)
-       ON CONFLICT(person_id) DO UPDATE SET verdict = excluded.verdict, famous = excluded.famous`
-    ).run(personId, verdict, famous ?? null)
-  }
-}
-
-// ---------- Custom famous people ----------
-
-interface CustomFamousRow {
-  id: string
-  name: string
-  birth_year: number | null
-  death_year: number | null
-  occupation: string | null
-  url: string | null
-}
-export const FamousCustom = {
-  all(): CustomFamous[] {
-    return getDb()
-      .prepare('SELECT * FROM famous_custom ORDER BY name')
-      .all()
-      .map((r) => {
-        const x = r as CustomFamousRow
-        return {
-          id: x.id,
-          name: x.name,
-          birthYear: x.birth_year,
-          deathYear: x.death_year,
-          occupation: x.occupation,
-          url: x.url
-        }
-      })
-  },
-  create(input: CustomFamousInput): CustomFamous {
-    const id = uuid()
-    getDb()
-      .prepare(
-        `INSERT INTO famous_custom (id, name, birth_year, death_year, occupation, url)
-         VALUES (@id, @name, @birth_year, @death_year, @occupation, @url)`
-      )
-      .run({
-        id,
-        name: input.name ?? '',
-        birth_year: input.birthYear ?? null,
-        death_year: input.deathYear ?? null,
-        occupation: input.occupation ?? null,
-        url: input.url ?? null
-      })
-    return { id, ...input, name: input.name ?? '' }
-  },
-  remove(id: string): void {
-    getDb().prepare('DELETE FROM famous_custom WHERE id = ?').run(id)
-  }
-}
-
 // ---------- Dismissed data-issue anomalies ----------
 
 export const DismissedIssues = {
@@ -2327,12 +2261,13 @@ export const ResearchLogs = {
     getDb()
       .prepare(
         `UPDATE research_logs SET
-           date=@date, title=@title, repository=@repository, source_desc=@source_desc,
+           person_id=@person_id, date=@date, title=@title, repository=@repository, source_desc=@source_desc,
            date_range=@date_range, result=@result, detail=@detail
          WHERE id=@id`
       )
       .run({
         id,
+        person_id: input.personId !== undefined ? input.personId : existing.person_id,
         date: input.date ?? existing.date,
         title: input.title ?? existing.title,
         repository: input.repository ?? existing.repository,
@@ -2415,14 +2350,6 @@ export const Todos = {
       }[]
     ).map((r) => r.person_id)
     return mapTodo(row, pids)
-  },
-  forPerson(personId: string): Todo[] {
-    const ids = (
-      getDb().prepare('SELECT todo_id FROM todo_people WHERE person_id = ?').all(personId) as {
-        todo_id: string
-      }[]
-    ).map((r) => r.todo_id)
-    return this.all().filter((t) => ids.includes(t.id))
   },
   create(input: TodoInput, id = uuid()): Todo {
     const ts = now()

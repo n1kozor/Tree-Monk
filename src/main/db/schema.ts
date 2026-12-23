@@ -285,7 +285,8 @@ CREATE TABLE IF NOT EXISTS fs_snapshots (
   updated_at      TEXT NOT NULL
 );
 
--- Famous-relatives verdicts: the user's manual confirm/reject of a famous match.
+-- Famous relatives: the feature is gone; its two tables stay for the trees that have
+-- them filled (merging two people, undo and backups still carry them along).
 CREATE TABLE IF NOT EXISTS famous_verdicts (
   person_id       TEXT PRIMARY KEY REFERENCES people(id) ON DELETE CASCADE,
   verdict         TEXT NOT NULL,            -- 'confirmed' | 'rejected'
@@ -303,8 +304,7 @@ CREATE TABLE IF NOT EXISTS dismissed_merges (
 );
 
 -- Data-cleanup unifications ("r.k.", "Róm. kat." → "Római katolikus"). One row
--- per batch with every field it rewrote, so the whole batch undoes in one step
--- (also in the browser build, which has no audit log).
+-- per batch with every field it rewrote, so the whole batch undoes in one step.
 CREATE TABLE IF NOT EXISTS value_merges (
   id              TEXT PRIMARY KEY,
   created_at      TEXT NOT NULL,

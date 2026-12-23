@@ -1,68 +1,65 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle2, Sprout, UserRound } from 'lucide-react'
-import { formatName, cn } from '@/lib/utils'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Sprout } from 'lucide-react'
 import { DateInput } from '@/components/common/DateInput'
+import { PersonAvatar } from '@/components/common/PersonAvatar'
 import { PlaceInput } from '@/components/common/PlaceInput'
+import { NameFields, SexField } from '@/components/person/PersonFields'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog'
+import { Field } from '@/components/ui/label'
+import { StepBar } from '@/components/ui/step-bar'
+import { useDatePlaceholder } from '@/hooks/useDateFormat'
+import { fullName, lifeYears } from '@/lib/utils'
 import { useAppStore } from '@/store/useAppStore'
+import { normalizeDate } from '@shared/dates'
 import type { Person, Sex } from '@shared/types'
 
-/**
- * The empty-tree onboarding wizard: creates the very first person (usually
- * yourself or a known ancestor), makes them the tree's starting person and
- * points the user at the next steps (parents / spouse / children).
- */
+/** Starts an empty tree: its first person, usually oneself, whom it is then built around. */
 export function FirstPersonWizard({
   open,
   onOpenChange
 }: {
   open: boolean
-  onOpenChange: (v: boolean) => void
+  onOpenChange: (open: boolean) => void
 }): JSX.Element {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md" data-testid="first-person-wizard">
+        <Steps onClose={() => onOpenChange(false)} />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function Steps({ onClose }: { onClose: () => void }): JSX.Element {
   const { t } = useTranslation()
+  const datePlaceholder = useDatePlaceholder()
   const [step, setStep] = useState<1 | 2 | 3>(1)
-  const [givenName, setGivenName] = useState('')
+  const [given, setGiven] = useState('')
   const [surname, setSurname] = useState('')
   const [sex, setSex] = useState<Sex>('U')
   const [birthDate, setBirthDate] = useState('')
   const [birthPlace, setBirthPlace] = useState('')
   const [created, setCreated] = useState<Person | null>(null)
   const [busy, setBusy] = useState(false)
-
-  const close = (v: boolean): void => {
-    onOpenChange(v)
-    if (!v) {
-      setStep(1)
-      setGivenName('')
-      setSurname('')
-      setSex('U')
-      setBirthDate('')
-      setBirthPlace('')
-      setCreated(null)
-    }
-  }
-
-  const nameOk = givenName.trim().length > 0 || surname.trim().length > 0
+  const nameless = !given.trim() && !surname.trim()
 
   const create = async (): Promise<void> => {
-    if (busy || !nameOk) return
     setBusy(true)
     try {
       const person = await window.api.people.create({
-        givenName: givenName.trim(),
+        givenName: given.trim(),
         surname: surname.trim(),
         sex,
-        birthDate: birthDate.trim() || null,
+        birthDate: normalizeDate(birthDate) || null,
         birthPlace: birthPlace.trim() || null
       })
-      const store = useAppStore.getState()
-      await store.refreshAll()
+      const { refreshAll, setDefaultRoot, focusPersonTree } = useAppStore.getState()
+      await refreshAll()
       // The very first person IS the tree's starting person ("me").
-      await store.setDefaultRoot(person.id)
-      store.focusPersonTree(person.id)
+      await setDefaultRoot(person.id)
+      focusPersonTree(person.id)
       setCreated(person)
       setStep(3)
     } finally {
@@ -70,131 +67,83 @@ export function FirstPersonWizard({
     }
   }
 
-  const sexBtn = (v: Sex, label: string): JSX.Element => (
-    <button
-      type="button"
-      onClick={() => setSex(v)}
-      className={cn(
-        'flex-1 rounded-xl border px-3 py-2 text-sm font-medium transition-colors',
-        sex === v
-          ? 'border-primary/40 bg-primary/15 text-primary'
-          : 'border-border bg-secondary/40 text-muted-foreground hover:text-foreground'
-      )}
-    >
-      {label}
-    </button>
-  )
-
+  const about = { 1: 'firstPerson.step1Desc', 2: 'firstPerson.step2Desc', 3: 'firstPerson.doneBody' }[step]
   return (
-    <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="max-w-md overflow-hidden bg-card" data-testid="first-person-wizard">
-        <DialogHeader className="min-w-0">
-          <DialogTitle className="flex items-center gap-2">
-            <Sprout className="h-5 w-5 text-primary" />
-            {t('firstPerson.cta')}
-          </DialogTitle>
-        </DialogHeader>
+    <>
+      <DialogHeader icon={Sprout} title={t(step === 3 ? 'firstPerson.doneTitle' : 'firstPerson.cta')} note={t(about)} />
 
-        {/* Step dots */}
-        <div className="flex items-center gap-1.5">
-          {[1, 2, 3].map((s) => (
-            <span
-              key={s}
-              className={cn('h-1.5 rounded-full transition-all', s === step ? 'w-6 bg-primary' : 'w-3 bg-secondary')}
-            />
-          ))}
-        </div>
+      <StepBar step={step} of={3} />
 
-        {step === 1 && (
-          <div className="min-w-0 space-y-3">
-            <p className="text-sm text-muted-foreground">{t('firstPerson.step1Desc')}</p>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">{t('person.surname')}</label>
-                <Input
-                  autoFocus
-                  value={surname}
-                  onChange={(e) => setSurname(e.target.value)}
-                  data-testid="first-person-surname"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">{t('person.givenName')}</label>
-                <Input value={givenName} onChange={(e) => setGivenName(e.target.value)} />
-              </div>
-            </div>
-            <div className="flex gap-2">
-              {sexBtn('M', t('sex.male'))}
-              {sexBtn('F', t('sex.female'))}
-              {sexBtn('U', t('sex.unknown'))}
-            </div>
-            <div className="flex justify-end gap-2 pt-1">
-              <Button variant="ghost" onClick={() => close(false)}>
-                {t('firstPerson.cancel')}
-              </Button>
-              <Button disabled={!nameOk} onClick={() => setStep(2)} data-testid="first-person-next">
-                {t('firstPerson.next')}
-              </Button>
+      {step === 1 && (
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!nameless) setStep(2)
+          }}
+        >
+          <NameFields autoFocus given={given} surname={surname} onGiven={setGiven} onSurname={setSurname} />
+          <SexField value={sex} onChange={setSex} />
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              {t('firstPerson.cancel')}
+            </Button>
+            <Button type="submit" disabled={nameless} data-testid="first-person-next">
+              {t('firstPerson.next')}
+            </Button>
+          </DialogFooter>
+        </form>
+      )}
+
+      {step === 2 && (
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void create()
+          }}
+        >
+          <Field label={t('firstPerson.birthDate')}>
+            <DateInput autoFocus value={birthDate} placeholder={datePlaceholder} onValueChange={setBirthDate} />
+          </Field>
+          <Field label={t('firstPerson.birthPlace')}>
+            <PlaceInput value={birthPlace} onChange={setBirthPlace} />
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => setStep(1)}>
+              {t('firstPerson.back')}
+            </Button>
+            <Button type="submit" busy={busy} data-testid="first-person-create">
+              {t('firstPerson.create')}
+            </Button>
+          </DialogFooter>
+        </form>
+      )}
+
+      {created && (
+        <>
+          <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-3">
+            <PersonAvatar personId={created.id} name={fullName(created)} sex={created.sex} className="h-10 w-10" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold">{fullName(created)}</p>
+              <p className="text-xs text-muted-foreground">{lifeYears(created)}</p>
             </div>
           </div>
-        )}
-
-        {step === 2 && (
-          <div className="min-w-0 space-y-3">
-            <p className="text-sm text-muted-foreground">{t('firstPerson.step2Desc')}</p>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                {t('firstPerson.birthDate')}
-              </label>
-              <DateInput value={birthDate} onValueChange={setBirthDate} />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                {t('firstPerson.birthPlace')}
-              </label>
-              <PlaceInput value={birthPlace} onChange={setBirthPlace} />
-            </div>
-            <div className="flex justify-between gap-2 pt-1">
-              <Button variant="ghost" onClick={() => setStep(1)}>
-                {t('firstPerson.back')}
-              </Button>
-              <Button disabled={busy} onClick={() => void create()} data-testid="first-person-create">
-                {busy ? '…' : t('firstPerson.create')}
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {step === 3 && created && (
-          <div className="min-w-0 space-y-3">
-            <p className="flex items-center gap-2 text-sm font-medium text-emerald-600 dark:text-emerald-400">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              {t('firstPerson.doneTitle')}
-            </p>
-            <div className="flex items-center gap-2.5 rounded-xl border border-border bg-secondary/40 p-3">
-              <UserRound className="h-5 w-5 shrink-0 text-primary" />
-              <p className="min-w-0 truncate text-sm font-semibold">
-                {formatName(created.givenName, created.surname, created.patronymic)}
-              </p>
-            </div>
-            <p className="text-xs text-muted-foreground">{t('firstPerson.doneBody')}</p>
-            <div className="flex justify-end gap-2 pt-1">
-              <Button variant="ghost" onClick={() => close(false)}>
-                {t('firstPerson.finish')}
-              </Button>
-              <Button
-                onClick={() => {
-                  useAppStore.getState().openProfile(created.id)
-                  close(false)
-                }}
-                data-testid="first-person-profile"
-              >
-                {t('firstPerson.openProfile')}
-              </Button>
-            </div>
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                onClose()
+                useAppStore.getState().openProfile(created.id)
+              }}
+              data-testid="first-person-profile"
+            >
+              {t('firstPerson.openProfile')}
+            </Button>
+            <Button onClick={onClose}>{t('firstPerson.finish')}</Button>
+          </DialogFooter>
+        </>
+      )}
+    </>
   )
 }

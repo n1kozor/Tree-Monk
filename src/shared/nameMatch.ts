@@ -81,9 +81,8 @@ for (const group of SYNONYM_GROUPS) {
   for (const name of group) CANON.set(norm(name), key)
 }
 
-/** Maps a token to its synonym-group key (or its normalized self). Exported so
- *  the famous-relatives matcher can equate cross-language given names (Ferenc =
- *  Franz, György = George) that FamilySearch stores anglicized. */
+/** Maps a token to its synonym-group key (Ferenc = Franz, György = George), or to its
+ *  normalized self. */
 export function canon(token: string): string {
   const n = norm(token)
   return CANON.get(n) ?? n
@@ -131,19 +130,6 @@ function meaningfulTokens(s: string): string[] {
 }
 
 /**
- * Whether `query` matches `fullName` linguistically — every query word must map
- * to some word in the name. "Kovács János" matches "Joannes Kovats".
- */
-export function matchesName(query: string, fullName: string): boolean {
-  if (!query.trim()) return true
-  const qs = meaningfulTokens(query)
-  if (!qs.length) return false
-  const ts = meaningfulTokens(fullName)
-  if (!ts.length) return false
-  return qs.every((q) => ts.some((t) => tokenMatch(q, t)))
-}
-
-/**
  * Strict name equivalence for DUPLICATE detection — deliberately tighter than the
  * fuzzy search matcher above. A given name matches ONLY when it shares a canonical
  * form (a synonym group, or an accent-folded exact match); there is NO
@@ -175,7 +161,10 @@ export function sameNameForDup(
   )
 }
 
-/** Relevance score for ranking matches (higher = better). 0 = no match. */
+/**
+ * How well `query` fits a name, 0 when it does not: every word of it must stand for one
+ * of the name's. "Kovács János" finds "Joannes Kovats".
+ */
 export function nameScore(query: string, fullName: string): number {
   if (!query.trim()) return 1
   const qs = meaningfulTokens(query)

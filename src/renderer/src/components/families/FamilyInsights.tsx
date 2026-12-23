@@ -1,25 +1,30 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Baby,
   BarChart3,
+  CalendarDays,
   CalendarHeart,
   CalendarRange,
   Dna,
-  Heart,
-  HeartCrack,
   HeartHandshake,
   Hourglass,
   Route,
   Trophy,
-  Users,
-  type LucideIcon
+  Users
 } from 'lucide-react'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import type { Person } from '@shared/types'
+import { BarList, type BarRow } from '@/components/charts/BarList'
+import { ColumnChart, type ChartColumn } from '@/components/charts/ColumnChart'
+import { AvatarStack } from '@/components/common/AvatarStack'
+import { PeopleListDialog, type ListOf } from '@/components/common/PeopleListDialog'
+import { RecordTile } from '@/components/common/RecordTile'
+import { NoData } from '@/components/dashboard/NoData'
+import { PageBody } from '@/components/layout/Page'
 import { Button } from '@/components/ui/button'
-import { BarList, Columns, Kpi, Panel } from '@/components/dashboard/DashboardView'
-import { useAppStore } from '@/store/useAppStore'
-import { fullName } from '@/lib/utils'
+import { SectionCard } from '@/components/ui/card'
+import { StatCard } from '@/components/ui/stat-card'
+import { useMonthNames } from '@/hooks/useMonthNames'
 import {
   ANCESTRY_MAX_GEN,
   computeFamilyStats,
@@ -27,208 +32,272 @@ import {
   type FamilyRow,
   type SharedAncestry
 } from '@/lib/familyStats'
-import { CoupleAvatars, coupleName } from './parts'
+import { formatNumber, fullName } from '@/lib/utils'
+import { useAppStore } from '@/store/useAppStore'
+import { coupleName } from './parts'
 
+const CHART = 'hsl(var(--chart))'
+/** As many couples as fit a page; the list behind the number has them all. */
+const COUPLES = 60
+
+type Column = Omit<ChartColumn, 'values'> & { ids: readonly string[] }
+
+/** The families on this page in numbers. A click shows which ones were counted. */
 export function FamilyInsights({
   rows,
   ancestry,
-  unions,
   onSelect,
   onShowRelated
 }: {
   rows: FamilyRow[]
   ancestry: Map<string, SharedAncestry>
-  unions: ReadonlyMap<string, number>
   onSelect: (id: string) => void
   onShowRelated: () => void
 }): JSX.Element {
   const { t, i18n } = useTranslation()
-  const peopleById = useAppStore((s) => s.peopleById)
-  const openKinship = useAppStore((s) => s.openKinship)
-  const stats = useMemo(() => computeFamilyStats(rows, unions), [rows, unions])
-  const unknown = t('families.unknownSpouse')
-
-  const nf1 = useMemo(
-    () => new Intl.NumberFormat(i18n.language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
-    [i18n.language]
-  )
-  const one = (v: number | null): string => (v == null ? '—' : nf1.format(v))
-  const pct = (part: number, whole: number): string =>
-    whole ? new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 0 }).format(part / whole) : '—'
-
-  const monthNames = useMemo(() => {
-    const f = new Intl.DateTimeFormat(i18n.language, { month: 'short' })
-    return Array.from({ length: 12 }, (_, i) => f.format(new Date(2000, i, 1)))
-  }, [i18n.language])
-
+  const months = useMonthNames()
+  const stats = useMemo(() => computeFamilyStats(rows), [rows])
   const related = useMemo(() => rows.filter((r) => ancestry.has(r.family.id)), [rows, ancestry])
+  const [list, setList] = useState<ListOf | null>(null)
 
-  const records: { key: string; icon: LucideIcon; label: string; rec: FamilyRecord | null; value: (v: number) => string }[] = [
-    { key: 'largest', icon: Users, label: t('families.stats.recLargest'), rec: stats.records.largest, value: (v) => t('families.childrenN', { count: v }) },
-    { key: 'longest', icon: Hourglass, label: t('families.stats.recLongest'), rec: stats.records.longest, value: (v) => t('families.years', { count: v }) },
-    { key: 'bride', icon: Heart, label: t('families.stats.recYoungestBride'), rec: stats.records.youngestBride, value: (v) => t('families.aged', { count: v }) },
-    { key: 'groom', icon: Heart, label: t('families.stats.recYoungestGroom'), rec: stats.records.youngestGroom, value: (v) => t('families.aged', { count: v }) },
-    { key: 'gap', icon: CalendarRange, label: t('families.stats.recAgeGap'), rec: stats.records.ageGap, value: (v) => t('families.years', { count: v }) }
-  ]
+  const open = (title: string, ids: readonly string[]): void => setList({ title, ids, of: 'families' })
+  const one = (n: number | null): string => (n == null ? '—' : formatNumber(n, 1))
+  const share = (ids: readonly string[]): string =>
+    (ids.length / rows.length).toLocaleString(i18n.language, { style: 'percent' })
 
-  const kinds = [
-    { label: t('relationship.married'), count: stats.kinds.married },
-    { label: t('relationship.partner'), count: stats.kinds.partner },
-    { label: t('families.kind.other'), count: stats.kinds.other }
+  const chart = (title: string, columns: readonly Column[], options: { color?: string; time?: boolean } = {}): JSX.Element =>
+    columns.some((c) => c.ids.length) ? (
+      <ColumnChart
+        label={title}
+        time={options.time}
+        series={[{ label: t('dashboard.kpiFamilies'), color: options.color ?? CHART }]}
+        columns={columns.map(({ ids, ...column }) => ({ ...column, values: [ids.length] }))}
+        onOpen={(i) => open(`${title}: ${columns[i].title}`, columns[i].ids)}
+      />
+    ) : (
+      <NoData />
+    )
+
+  const kinds: (BarRow & { ids: string[] })[] = [
+    { key: 'married', label: t('relationship.married'), ids: stats.kinds.married },
+    { key: 'partner', label: t('relationship.partner'), ids: stats.kinds.partner },
+    { key: 'other', label: t('families.kind.other'), ids: stats.kinds.other },
+    { key: 'remarriage', label: t('families.trait.remarriage'), ids: stats.remarriage },
+    { key: 'divorced', label: t('families.trait.divorced'), ids: stats.divorced }
   ]
-    .filter((b) => b.count > 0)
-    .sort((a, b) => b.count - a.count)
+    .filter((k) => k.ids.length)
+    .map((k) => ({ ...k, value: k.ids.length, of: rows.length }))
+
+  const years = (count: number): string => t('families.years', { count })
+  const aged = (count: number): string => t('families.aged', { count })
+  const records: { label: string; record: FamilyRecord | null; value: (n: number) => string }[] = [
+    { label: t('families.stats.recLargest'), record: stats.records.largest, value: (count) => t('families.childrenN', { count }) },
+    { label: t('families.stats.recLongest'), record: stats.records.longest, value: years },
+    { label: t('families.stats.recYoungestBride'), record: stats.records.youngestBride, value: aged },
+    { label: t('families.stats.recYoungestGroom'), record: stats.records.youngestGroom, value: aged },
+    { label: t('families.stats.recAgeGap'), record: stats.records.ageGap, value: years }
+  ]
 
   return (
-    <ScrollArea className="h-full">
-      <div className="space-y-4 p-4">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
-          <Kpi icon={HeartHandshake} label={t('dashboard.kpiFamilies')} value={stats.total} accent="#0d9488" />
-          <Kpi
-            icon={Baby}
-            label={t('families.stats.withChildren')}
-            value={stats.withChildren}
-            sub={pct(stats.withChildren, stats.total)}
-            accent="#ec4899"
-          />
-          <Kpi icon={Users} label={t('dashboard.avgChildren')} value={one(stats.avgChildren)} accent="#6366f1" />
-          <Kpi
-            icon={Hourglass}
-            label={t('families.stats.avgDuration')}
-            value={stats.avgDuration == null ? '—' : t('families.years', { count: Math.round(stats.avgDuration) })}
-            accent="#f59e0b"
-          />
-          <Kpi
-            icon={CalendarHeart}
-            label={t('families.stats.avgAges')}
-            value={`${one(stats.avgAgeHusband)} / ${one(stats.avgAgeWife)}`}
-            sub={t('families.stats.avgAgesSub')}
-            accent="#8b5cf6"
-          />
-          <Kpi
-            icon={Dna}
-            label={t('families.stats.related')}
-            value={related.length}
-            sub={t('families.stats.relatedSub', { count: ANCESTRY_MAX_GEN })}
-            accent="#e11d48"
-            onClick={related.length ? onShowRelated : undefined}
-          />
-        </div>
-
-        <div className="grid gap-4 xl:grid-cols-2">
-          <Panel icon={BarChart3} title={t('families.stats.decades')} className="xl:col-span-2">
-            <Columns buckets={stats.decades} />
-          </Panel>
-          <Panel icon={CalendarHeart} title={t('families.stats.months')} desc={t('families.stats.monthsHint')}>
-            {stats.datedMonths ? (
-              <Columns buckets={stats.months.map((count, i) => ({ label: monthNames[i], count }))} color="#ec4899" />
-            ) : (
-              <p className="py-6 text-center text-sm text-muted-foreground">{t('families.stats.noMonths')}</p>
-            )}
-          </Panel>
-          <Panel icon={Baby} title={t('families.stats.childrenDist')}>
-            <Columns buckets={stats.childrenHistogram} color="#6366f1" />
-          </Panel>
-          <Panel icon={CalendarRange} title={t('families.stats.ageGap')} desc={t('families.stats.ageGapDesc')}>
-            <Columns
-              buckets={['wifeOlder', '0–4', '5–9', '10–14', '15+'].map((label, i) => ({
-                label: label === 'wifeOlder' ? t('families.stats.gapWifeOlder') : label,
-                count: stats.ageGaps[i]
-              }))}
-              color="#8b5cf6"
-            />
-          </Panel>
-          <Panel icon={HeartHandshake} title={t('families.stats.kinds')}>
-            <BarList buckets={kinds} unit="" />
-            <div className="mt-3 grid gap-2 border-t border-border/60 pt-3 text-sm sm:grid-cols-2">
-              <span className="inline-flex items-center gap-2 text-muted-foreground">
-                <HeartCrack className="h-4 w-4 text-rose-500" />
-                {t('families.stats.divorces')}: <b className="text-foreground tabular-nums">{stats.divorced}</b>
-              </span>
-              <span className="inline-flex items-center gap-2 text-muted-foreground">
-                <Users className="h-4 w-4 text-primary" />
-                {t('families.stats.remarried', { count: stats.remarriedPeople })}
-              </span>
-            </div>
-          </Panel>
-          <Panel icon={Trophy} title={t('families.stats.records')}>
-            <div className="space-y-1">
-              {records.map(({ key, icon: Icon, label, rec, value }) => (
-                <button
-                  key={key}
-                  disabled={!rec}
-                  onClick={() => rec && onSelect(rec.row.family.id)}
-                  className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors enabled:hover:bg-accent disabled:opacity-50"
-                >
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-primary/10">
-                    <Icon className="h-3.5 w-3.5 text-primary" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[11px] text-muted-foreground">{label}</span>
-                    <span className="block truncate text-sm font-medium">
-                      {rec ? coupleName(rec.row, unknown) : '—'}
-                    </span>
-                  </span>
-                  {rec && (
-                    <span className="shrink-0 text-sm font-semibold tabular-nums text-primary">{value(rec.value)}</span>
-                  )}
-                </button>
-              ))}
-            </div>
-          </Panel>
-          <Panel
-            icon={Dna}
-            title={t('families.stats.relatedList')}
-            desc={t('families.stats.relatedDesc', { count: ANCESTRY_MAX_GEN })}
-            className="xl:col-span-2"
-          >
-            {related.length === 0 ? (
-              <p className="py-4 text-center text-sm text-muted-foreground">
-                {t('families.stats.relatedNone', { count: ANCESTRY_MAX_GEN })}
-              </p>
-            ) : (
-              <div className="grid gap-1 lg:grid-cols-2">
-                {related.slice(0, 60).map((r) => {
-                  const a = ancestry.get(r.family.id)!
-                  const names = a.ancestorIds
-                    .map((id) => peopleById.get(id))
-                    .filter((p): p is NonNullable<typeof p> => !!p)
-                    .map((p) => fullName(p))
-                    .join(' & ')
-                  return (
-                    <div key={r.family.id} className="flex items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-accent/60">
-                      <button
-                        onClick={() => onSelect(r.family.id)}
-                        className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                      >
-                        <CoupleAvatars row={r} size="h-8 w-8" />
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-medium">{coupleName(r, unknown)}</span>
-                          <span className="block truncate text-[11px] text-muted-foreground">
-                            {t('families.commonAncestor', { names })} ·{' '}
-                            {t('families.generationsUp', { genA: a.genA, genB: a.genB })}
-                          </span>
-                        </span>
-                      </button>
-                      {r.husband && r.wife && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 shrink-0"
-                          title={t('families.detail.openKinship')}
-                          onClick={() => openKinship(r.wife!.id, r.husband!.id)}
-                        >
-                          <Route className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </Panel>
-        </div>
+    <PageBody className="space-y-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 2xl:grid-cols-6">
+        <StatCard
+          icon={HeartHandshake}
+          tone="family"
+          label={t('dashboard.kpiFamilies')}
+          value={formatNumber(rows.length)}
+          onClick={() => open(t('dashboard.kpiFamilies'), rows.map((r) => r.family.id))}
+        />
+        <StatCard
+          icon={Baby}
+          label={t('families.stats.withChildren')}
+          value={formatNumber(stats.withChildren.length)}
+          note={share(stats.withChildren)}
+          onClick={() => open(t('families.stats.withChildren'), stats.withChildren)}
+        />
+        <StatCard
+          icon={Users}
+          label={t('dashboard.avgChildren')}
+          value={one(stats.avgChildren)}
+          note={t('families.stats.avgChildrenSub')}
+        />
+        <StatCard
+          icon={Hourglass}
+          tone="time"
+          label={t('families.stats.avgDuration')}
+          value={stats.avgDuration == null ? '—' : years(Math.round(stats.avgDuration))}
+        />
+        <StatCard
+          icon={CalendarHeart}
+          tone="time"
+          label={t('families.stats.avgAges')}
+          value={`${one(stats.avgAgeHusband)} / ${one(stats.avgAgeWife)}`}
+          note={t('families.stats.avgAgesSub')}
+        />
+        <StatCard
+          icon={Dna}
+          tone="line"
+          label={t('families.stats.related')}
+          value={formatNumber(related.length)}
+          note={t('families.stats.relatedSub', { count: ANCESTRY_MAX_GEN })}
+          onClick={related.length ? onShowRelated : undefined}
+        />
       </div>
-    </ScrollArea>
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <SectionCard icon={BarChart3} title={t('families.stats.decades')} className="xl:col-span-2">
+          {chart(
+            t('families.stats.decades'),
+            stats.decades.map((d) => ({
+              key: d.label,
+              label: d.label,
+              title: `${d.label}–${Number(d.label) + 9}`,
+              ids: d.ids
+            })),
+            { time: true }
+          )}
+        </SectionCard>
+        <SectionCard
+          icon={CalendarDays}
+          tone="time"
+          title={t('families.stats.months')}
+          note={t('families.stats.monthsHint')}
+        >
+          {chart(
+            t('families.stats.months'),
+            stats.months.map((ids, i) => ({ key: i, label: months.short[i], title: months.long[i], ids })),
+            { color: 'hsl(var(--chart-women))' }
+          )}
+        </SectionCard>
+        <SectionCard icon={Baby} title={t('families.stats.childrenDist')}>
+          {chart(
+            t('families.stats.childrenDist'),
+            stats.childrenHistogram.map(({ label, ids }) => ({ key: label, label, title: label, ids }))
+          )}
+        </SectionCard>
+        <SectionCard
+          icon={CalendarRange}
+          tone="time"
+          title={t('families.stats.ageGap')}
+          note={t('families.stats.ageGapDesc')}
+        >
+          {chart(
+            t('families.stats.ageGap'),
+            [t('families.stats.gapWifeOlder'), '0–4', '5–9', '10–14', '15+'].map((label, i) => ({
+              key: i,
+              label,
+              title: label,
+              ids: stats.ageGaps[i]
+            }))
+          )}
+        </SectionCard>
+        <SectionCard icon={HeartHandshake} tone="family" title={t('families.stats.kinds')}>
+          <BarList rows={kinds} onOpen={(row) => open(row.label, kinds.find((k) => k.key === row.key)!.ids)} />
+        </SectionCard>
+      </div>
+
+      <SectionCard
+        icon={Trophy}
+        tone="time"
+        title={t('families.stats.records')}
+        bodyClassName="grid gap-x-3 gap-y-1 px-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5"
+      >
+        {records.map(
+          ({ label, record, value }) =>
+            record && (
+              <RecordTile
+                key={label}
+                label={label}
+                value={value(record.value)}
+                people={spouses(record.row)}
+                onClick={() => onSelect(record.row.family.id)}
+              />
+            )
+        )}
+      </SectionCard>
+
+      <SectionCard
+        icon={Dna}
+        tone="line"
+        title={t('families.stats.relatedList')}
+        note={t('families.stats.relatedDesc', { count: ANCESTRY_MAX_GEN })}
+        bodyClassName="px-3"
+      >
+        {related.length ? (
+          <div className="grid gap-x-3 gap-y-1 lg:grid-cols-2">
+            {related.slice(0, COUPLES).map((row) => (
+              <RelatedCouple key={row.family.id} row={row} ancestry={ancestry.get(row.family.id)!} onSelect={onSelect} />
+            ))}
+          </div>
+        ) : (
+          <p className="py-4 text-center text-[13px] text-muted-foreground">
+            {t('families.stats.relatedNone', { count: ANCESTRY_MAX_GEN })}
+          </p>
+        )}
+      </SectionCard>
+
+      <PeopleListDialog
+        list={list}
+        onClose={() => setList(null)}
+        onOpen={(_, family) => {
+          setList(null)
+          onSelect(family!)
+        }}
+      />
+    </PageBody>
+  )
+}
+
+const spouses = (row: FamilyRow): Person[] => [row.husband, row.wife].filter((p): p is Person => !!p)
+
+/** Two spouses who descend from the same people, and from whom. */
+function RelatedCouple({
+  row,
+  ancestry,
+  onSelect
+}: {
+  row: FamilyRow
+  ancestry: SharedAncestry
+  onSelect: (id: string) => void
+}): JSX.Element {
+  const { t } = useTranslation()
+  const byId = useAppStore((s) => s.peopleById)
+  const openKinship = useAppStore((s) => s.openKinship)
+  const { husband, wife } = row
+  const names = ancestry.ancestorIds
+    .flatMap((id) => byId.get(id) ?? [])
+    .map(fullName)
+    .join(' & ')
+  return (
+    <div className="flex items-center gap-2 rounded-xl pr-2 transition-colors hover:bg-accent">
+      <button
+        type="button"
+        onClick={() => onSelect(row.family.id)}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <AvatarStack people={spouses(row)} size="h-8 w-8" />
+        <span className="min-w-0">
+          <span className="block truncate text-[13px] font-medium leading-5">
+            {coupleName(row, t('families.unknownSpouse'))}
+          </span>
+          <span className="block truncate text-xs leading-4 text-muted-foreground">
+            {t('families.commonAncestor', { names })} ·{' '}
+            {t('families.generationsUp', { genA: ancestry.genA, genB: ancestry.genB })}
+          </span>
+        </span>
+      </button>
+      {husband && wife && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8 shrink-0"
+          title={t('families.detail.openKinship')}
+          aria-label={t('families.detail.openKinship')}
+          onClick={() => openKinship(wife.id, husband.id)}
+        >
+          <Route className="h-4 w-4" />
+        </Button>
+      )}
+    </div>
   )
 }

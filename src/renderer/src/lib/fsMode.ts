@@ -36,6 +36,20 @@ export function setFsMode(on: boolean): void {
   window.dispatchEvent(new Event('fs-mode-changed'))
 }
 
+async function openTree(): Promise<{ id: string; kind?: 'fs' | 'manual' }> {
+  const [list, active] = await Promise.all([window.api.workspaces.list(), window.api.workspaces.active()])
+  return list.find((w) => w.id === active.id) ?? active
+}
+
+/**
+ * After signing out. A tree that did not come from FamilySearch is a local one
+ * again — otherwise it would ask for a new sign-in at every start.
+ */
+export async function leaveFsMode(): Promise<void> {
+  const tree = await openTree().catch(() => null)
+  if (tree?.kind !== 'fs') setFsMode(false)
+}
+
 /**
  * Binds the mode to the open family tree (once per app run; the app relaunches
  * on every tree switch). Without a workspace API (web app, demo) the single
@@ -44,10 +58,9 @@ export function setFsMode(on: boolean): void {
 export function fsModeReady(): Promise<void> {
   binding ??= (async () => {
     try {
-      const [list, active] = await Promise.all([window.api.workspaces.list(), window.api.workspaces.active()])
-      const ws = list.find((w) => w.id === active.id) ?? active
-      workspaceId = ws.id
-      treeKind = ws.kind
+      const tree = await openTree()
+      workspaceId = tree.id
+      treeKind = tree.kind
     } catch {
       workspaceId = null
     } finally {
@@ -69,19 +82,10 @@ export function markStartChoiceSeen(): void {
 export function clearStartChoice(): void {
   localStorage.removeItem('tm_start_choice')
 }
-export function reimportNoticeSeen(): boolean {
-  return localStorage.getItem('tm_fs_reimport_notice') === '1'
-}
-export function markReimportNoticeSeen(): void {
-  localStorage.setItem('tm_fs_reimport_notice', '1')
-}
 
 /**
  * The 1.8.17 "FamilySearch has arrived — create a NEW family tree to use it"
- * notice. Deliberately a SEPARATE flag from the old reimport notice: that one
- * was already marked seen for many users (and for everyone the app defaulted to
- * Manual), which would have silently swallowed this message for exactly the
- * people it is meant for.
+ * notice.
  */
 export function fsArrivedNoticeSeen(): boolean {
   return localStorage.getItem('tm_fs_arrived_notice') === '1'

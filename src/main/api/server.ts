@@ -1,6 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import { existsSync, readFileSync } from 'node:fs'
-import { extname } from 'node:path'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -27,6 +26,7 @@ import { trashVoiceFiles } from '../voice'
 import { buildPedigree } from '../db/pedigree'
 import { buildAtlasPoints } from '../db/atlasData'
 import { exportGedcom } from '../gedcom/export'
+import { mimeTypeOf } from '@shared/fileTypes'
 import type { ApiServerConfig, ApiServerStatus, Citation, EventRecord, FamilyInput, PersonInput } from '@shared/types'
 import { DOCS_HTML } from './docs'
 import { anyPluginEnabled, pluginScopesForToken } from '../plugins'
@@ -530,13 +530,7 @@ const routes: Route[] = [
         throw new ApiError(409, 'File not downloaded locally yet — open it in the app first')
       const filePath = resolveMediaPath(doc.filePath)
       if (!existsSync(filePath)) throw new ApiError(410, 'File missing on disk')
-      const mime =
-        doc.mimeType ||
-        { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.pdf': 'application/pdf' }[
-          extname(filePath).toLowerCase()
-        ] ||
-        'application/octet-stream'
-      return { __raw: { mime, body: readFileSync(filePath) } }
+      return { __raw: { mime: doc.mimeType || mimeTypeOf(filePath), body: readFileSync(filePath) } }
     }
   },
   // ---- Research & profile extras (sources, occupations, aliases, …) ----
@@ -703,8 +697,13 @@ const routes: Route[] = [
     method: 'GET',
     pattern: /^\/api\/v1\/export\/gedcom$/,
     handler: () => {
-      const file = join(tmpdir(), `treemonk-api-${Date.now()}.ged`)
-      return { gedcom: exportGedcom(file) }
+      // The export writes a file, with the pictures next to it. Only its text is wanted here.
+      const dir = mkdtempSync(join(tmpdir(), 'treemonk-api-'))
+      try {
+        return { gedcom: exportGedcom(join(dir, 'tree.ged')).text }
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
     }
   }
 ]

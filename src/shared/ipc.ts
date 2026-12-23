@@ -38,11 +38,8 @@ import type {
   GedcomInspectResult,
   FsRemoval,
   GeoResult,
-  HistEvent,
   InstalledPlugin,
-  MapMarker,
   MediaDownloadProgress,
-  NoteRecord,
   Occupation,
   OccupationInput,
   KinshipFlag,
@@ -63,7 +60,6 @@ import type {
   TodoInput,
   SanityIssue,
   Source,
-  NameGroup,
   ReleaseEntry,
   UpdateInfo,
   TreeExportPayload,
@@ -122,7 +118,6 @@ export const Channels = {
   board: {
     get: 'board:get',
     saveNode: 'board:saveNode',
-    saveNodes: 'board:saveNodes',
     removeNode: 'board:removeNode',
     saveEdge: 'board:saveEdge',
     removeEdge: 'board:removeEdge'
@@ -140,10 +135,10 @@ export const Channels = {
     addCitation: 'research:addCitation',
     attachSourceToPerson: 'research:attachSourceToPerson',
     peopleForSource: 'research:peopleForSource',
+    citedPeople: 'research:citedPeople',
     detachSourceFromPerson: 'research:detachSourceFromPerson',
     updateCitation: 'research:updateCitation',
     deleteCitation: 'research:deleteCitation',
-    notesForPerson: 'research:notesForPerson',
     logsForPerson: 'research:logsForPerson',
     allLogs: 'research:allLogs',
     createLog: 'research:createLog',
@@ -152,7 +147,6 @@ export const Channels = {
   },
   todos: {
     all: 'todos:all',
-    forPerson: 'todos:forPerson',
     create: 'todos:create',
     update: 'todos:update',
     remove: 'todos:remove'
@@ -224,9 +218,6 @@ export const Channels = {
     kinship: 'tree:kinship',
     exportImage: 'tree:exportImage'
   },
-  map: {
-    markers: 'map:markers'
-  },
   atlas: {
     points: 'atlas:points'
   },
@@ -243,9 +234,6 @@ export const Channels = {
     remove: 'plugins:remove',
     setEnabled: 'plugins:setEnabled',
     panel: 'plugins:panel'
-  },
-  wiki: {
-    eventsNear: 'wiki:eventsNear'
   },
   media: {
     downloadRemote: 'media:downloadRemote',
@@ -271,8 +259,6 @@ export const Channels = {
     restore: 'backup:restore'
   },
   gedcom: {
-    import: 'gedcom:import',
-    importContent: 'gedcom:importContent',
     inspect: 'gedcom:inspect',
     inspectSamples: 'gedcom:inspectSamples',
     importInspected: 'gedcom:importInspected',
@@ -369,13 +355,6 @@ export const Channels = {
     merge: 'duplicates:merge',
     dismiss: 'duplicates:dismiss'
   },
-  names: {
-    surnameVariants: 'names:surnameVariants',
-    normalizeSurname: 'names:normalizeSurname',
-    givenNameVariants: 'names:givenNameVariants',
-    normalizeGivenName: 'names:normalizeGivenName',
-    dismissGroup: 'names:dismissGroup'
-  },
   values: {
     list: 'values:list',
     suggestions: 'values:suggestions',
@@ -389,10 +368,6 @@ export const Channels = {
   supportInvite: {
     status: 'supportInvite:status',
     markSeen: 'supportInvite:markSeen'
-  },
-  fsAnnounce: {
-    status: 'fsAnnounce:status',
-    markSeen: 'fsAnnounce:markSeen'
   }
 } as const
 
@@ -462,7 +437,6 @@ export interface TreeMonkApi {
   board: {
     get(boardId?: string): Promise<BoardState>
     saveNode(node: BoardNode): Promise<void>
-    saveNodes(nodes: BoardNode[]): Promise<void>
     removeNode(id: string): Promise<void>
     saveEdge(edge: BoardEdge): Promise<void>
     removeEdge(id: string): Promise<void>
@@ -484,13 +458,14 @@ export interface TreeMonkApi {
     attachSourceToPerson(sourceId: string, personId: string, eventTag: string | null): Promise<void>
     /** Person ids that cite a given source ("who is this source attached to"). */
     peopleForSource(sourceId: string): Promise<string[]>
+    /** Ids of everyone who cites at least one source. */
+    citedPeople(): Promise<string[]>
     /** Remove a person's citation(s) for a source (source kept for others). */
     detachSourceFromPerson(sourceId: string, personId: string): Promise<void>
     /** Edit a citation and its underlying source (e.g. give a FS source a date). */
     updateCitation(citationId: string, edit: CitationEdit): Promise<void>
     /** Remove a citation (the source row is kept — it may be shared). */
     deleteCitation(citationId: string): Promise<void>
-    notesForPerson(personId: string): Promise<NoteRecord[]>
     logsForPerson(personId: string): Promise<ResearchLog[]>
     allLogs(): Promise<ResearchLog[]>
     createLog(input: ResearchLogInput): Promise<ResearchLog>
@@ -499,7 +474,6 @@ export interface TreeMonkApi {
   }
   todos: {
     all(): Promise<Todo[]>
-    forPerson(personId: string): Promise<Todo[]>
     create(input: TodoInput): Promise<Todo>
     update(id: string, input: TodoInput): Promise<Todo | null>
     remove(id: string): Promise<void>
@@ -595,9 +569,6 @@ export interface TreeMonkApi {
     /** Saves a print-ready family tree (vector SVG or single/tiled PDF). */
     exportImage(payload: TreeExportPayload): Promise<TreeExportResult | null>
   }
-  map: {
-    markers(): Promise<MapMarker[]>
-  }
   atlas: {
     /** Every geocoded life event (vitals, marriages, residences, other facts). */
     points(): Promise<AtlasPoint[]>
@@ -622,10 +593,6 @@ export interface TreeMonkApi {
     setEnabled(id: string, enabled: boolean): Promise<InstalledPlugin[]>
     /** Boot info for one menu entry's sandboxed panel. */
     panel(pluginId: string, menuId: string): Promise<PluginPanelInfo | null>
-  }
-  wiki: {
-    /** Historical events near a place + era (Wikidata, Hungarian labels). */
-    eventsNear(lat: number, lon: number, fromYear: number, toYear: number, lang?: string): Promise<HistEvent[]>
   }
   media: {
     /** Download every remote-URL photo into local storage (background). */
@@ -657,8 +624,6 @@ export interface TreeMonkApi {
     restore(): Promise<boolean>
   }
   gedcom: {
-    import(): Promise<GedcomImportResult | null>
-    importContent(text: string): Promise<GedcomImportResult>
     /** Two-step import, step 1: pick a file and sniff its character set — a
      *  legacy (ANSEL / code-page) file gets a preview to confirm. Null =
      *  cancelled, or a .zip with no GEDCOM inside. */
@@ -871,18 +836,6 @@ export interface TreeMonkApi {
     /** Mark a pair as "not a duplicate" so it stops being suggested. */
     dismiss(aId: string, bId: string): Promise<void>
   }
-  names: {
-    /** Surname spelling/accent variant groups that could be unified. */
-    surnameVariants(): Promise<NameGroup[]>
-    /** Rewrite the given surname variants to `canonical`; returns people changed. */
-    normalizeSurname(variants: string[], canonical: string): Promise<number>
-    /** Given-name spelling/accent variant groups that could be unified. */
-    givenNameVariants(): Promise<NameGroup[]>
-    /** Rewrite the given first-name variants to `canonical`; returns people changed. */
-    normalizeGivenName(variants: string[], canonical: string): Promise<number>
-    /** Hide a variant group ("this spelling set is fine") — restorable. */
-    dismissGroup(kind: 'surname' | 'given', key: string): Promise<void>
-  }
   /** Data cleanup: unify the spellings of a free-text field across the tree. */
   values: {
     /** Every distinct value of a kind with its usage count, most used first. */
@@ -906,12 +859,6 @@ export interface TreeMonkApi {
     /** True once the one-time support invitation has been seen (never again). */
     status(): Promise<boolean>
     /** Record that the support invitation was seen — never shown again. */
-    markSeen(): Promise<void>
-  }
-  fsAnnounce: {
-    /** True once the one-time FamilySearch-API notice has been seen. */
-    status(): Promise<boolean>
-    /** Record that the FamilySearch-API notice was seen — never shown again. */
     markSeen(): Promise<void>
   }
 }

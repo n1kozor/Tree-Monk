@@ -1,6 +1,7 @@
 import { Documents, People } from '../main/db/repo'
 import { readMediaFile, writeMediaFile } from './storage'
-import type { DocumentKind, DocumentRecord } from '@shared/types'
+import { documentKindOf, endingForMimeType, fileEnding, mimeTypeOf } from '@shared/fileTypes'
+import type { DocumentRecord } from '@shared/types'
 
 /**
  * Browser media layer for the LOCAL web build. Files live in the browser's own
@@ -10,31 +11,9 @@ import type { DocumentKind, DocumentRecord } from '@shared/types'
  * for remote (GEDCOM/FamilySearch) media.
  */
 
-const MIME: Record<string, string> = {
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.png': 'image/png',
-  '.gif': 'image/gif',
-  '.webp': 'image/webp',
-  '.bmp': 'image/bmp',
-  '.tif': 'image/tiff',
-  '.tiff': 'image/tiff',
-  '.svg': 'image/svg+xml',
-  '.pdf': 'application/pdf',
-  '.txt': 'text/plain',
-  '.md': 'text/markdown',
-  '.mp3': 'audio/mpeg',
-  '.mp4': 'video/mp4'
-}
-const IMAGE_EXTS = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.tif', '.tiff', '.svg']
-
 const registry = new Map<string, string>()
 ;(window as unknown as { __tmMediaUrls?: Map<string, string> }).__tmMediaUrls = registry
 
-const extOf = (name: string): string => {
-  const i = name.lastIndexOf('.')
-  return i >= 0 ? name.slice(i).toLowerCase() : ''
-}
 const opfsName = (filePath: string): string | null =>
   filePath.startsWith('opfs:media/') ? filePath.slice('opfs:media/'.length) : null
 
@@ -44,8 +23,7 @@ async function urlForDoc(doc: DocumentRecord): Promise<string | null> {
   if (!name) return null
   const bytes = await readMediaFile(name)
   if (!bytes) return null
-  const type = doc.mimeType ?? MIME[extOf(name)] ?? 'application/octet-stream'
-  return URL.createObjectURL(new Blob([bytes.slice()], { type }))
+  return URL.createObjectURL(new Blob([bytes.slice()], { type: doc.mimeType ?? mimeTypeOf(name) }))
 }
 
 /** (Re)build the registry for every document. Call at boot and after imports. */
@@ -62,24 +40,19 @@ async function registerDoc(doc: DocumentRecord): Promise<void> {
   if (url) registry.set(doc.id, url)
 }
 
-function kindFromExt(ext: string): DocumentKind {
-  return IMAGE_EXTS.includes(ext) ? 'photo' : 'other'
-}
-
 /** Store picked/dropped files and create documents attached to `personId`. */
 export async function importFilesWeb(files: File[], personId?: string): Promise<DocumentRecord[]> {
   const out: DocumentRecord[] = []
   for (const file of files) {
-    const ext = extOf(file.name) || '.bin'
     const id = crypto.randomUUID()
-    const name = `${id}${ext}`
+    const name = `${id}${fileEnding(file.name) || '.bin'}`
     await writeMediaFile(name, new Uint8Array(await file.arrayBuffer()))
     const doc = Documents.create(
       {
         title: file.name.replace(/\.[^.]+$/, ''),
-        kind: kindFromExt(ext),
+        kind: documentKindOf(file.name),
         filePath: `opfs:media/${name}`,
-        mimeType: file.type || MIME[ext] || 'application/octet-stream',
+        mimeType: file.type || mimeTypeOf(file.name),
         personIds: personId ? [personId] : []
       },
       id
@@ -90,65 +63,33 @@ export async function importFilesWeb(files: File[], personId?: string): Promise<
   return out
 }
 
-/** Native file picker → importFilesWeb. Resolves [] when cancelled. */
-export function pickAndImportFiles(personId?: string, accept?: string): Promise<DocumentRecord[]> {
+/** The system's file picker; nothing when it is closed without a choice. */
+function pickFiles(accept?: string, multiple = false): Promise<File[]> {
   return new Promise((resolve) => {
     const input = document.createElement('input')
     input.type = 'file'
-    input.multiple = true
+    input.multiple = multiple
     if (accept) input.accept = accept
-    input.onchange = async () => {
-      resolve(await importFilesWeb(Array.from(input.files ?? []), personId).catch(() => []))
-    }
+    input.onchange = () => resolve(Array.from(input.files ?? []))
     input.oncancel = () => resolve([])
     input.click()
   })
 }
 
-/** Single-file picker returning the file's text (GEDCOM/CSV import). */
-export function pickTextFile(accept: string): Promise<string | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = accept
-    input.onchange = async () => {
-      const f = input.files?.[0]
-      resolve(f ? await f.text() : null)
-    }
-    input.oncancel = () => resolve(null)
-    input.click()
-  })
+/** Files of any kind, stored as documents of `personId`. */
+export async function pickAndImportFiles(personId?: string): Promise<DocumentRecord[]> {
+  return importFilesWeb(await pickFiles(undefined, true), personId)
 }
 
-/** Single-file picker returning the file's name and raw bytes (GEDCOM import —
- *  the bytes are decoded by their own character set, not forced to UTF-8). */
-export function pickNamedBinaryFile(accept: string): Promise<{ name: string; bytes: Uint8Array } | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = accept
-    input.onchange = async () => {
-      const f = input.files?.[0]
-      resolve(f ? { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) } : null)
-    }
-    input.oncancel = () => resolve(null)
-    input.click()
-  })
+export async function pickTextFile(accept: string): Promise<string | null> {
+  const [file] = await pickFiles(accept)
+  return file ? file.text() : null
 }
 
-/** Single-file picker returning raw bytes (backup restore). */
-export function pickBinaryFile(accept: string): Promise<Uint8Array | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = accept
-    input.onchange = async () => {
-      const f = input.files?.[0]
-      resolve(f ? new Uint8Array(await f.arrayBuffer()) : null)
-    }
-    input.oncancel = () => resolve(null)
-    input.click()
-  })
+/** The name and the raw bytes: a GEDCOM file is decoded by its own character set. */
+export async function pickBinaryFile(accept: string): Promise<{ name: string; bytes: Uint8Array } | null> {
+  const [file] = await pickFiles(accept)
+  return file ? { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) } : null
 }
 
 /** Save a clipboard/board data-URL image as a stored document. */
@@ -156,15 +97,14 @@ export async function importDataUrlWeb(dataUrl: string, personId?: string): Prom
   const m = /^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i.exec(dataUrl)
   if (!m) return null
   const mime = m[1].toLowerCase()
-  const ext = mime === 'image/png' ? '.png' : mime === 'image/gif' ? '.gif' : mime === 'image/webp' ? '.webp' : '.jpg'
   const bin = atob(m[2])
   const bytes = new Uint8Array(bin.length)
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
   const id = crypto.randomUUID()
-  const name = `${id}${ext}`
+  const name = `${id}${endingForMimeType(mime) ?? '.png'}`
   await writeMediaFile(name, bytes)
   const doc = Documents.create(
-    { title: 'Evidence', kind: 'photo', filePath: `opfs:media/${name}`, mimeType: mime, personIds: personId ? [personId] : [] },
+    { kind: 'photo', filePath: `opfs:media/${name}`, mimeType: mime, personIds: personId ? [personId] : [] },
     id
   )
   await registerDoc(doc)
@@ -209,9 +149,8 @@ export async function documentDataUrlWeb(documentId: string): Promise<string | n
 
 /** Avatar picker: import one image and set it as the person's profile photo. */
 export async function setPersonAvatarWeb(personId: string): Promise<ReturnType<typeof People.update> | null> {
-  const docs = await pickAndImportFiles(personId, 'image/*')
-  if (!docs.length) return null
-  return People.update(personId, { profilePhotoId: docs[0].id, profilePhotoCrop: null })
+  const [doc] = await importFilesWeb(await pickFiles('image/*'), personId)
+  return doc ? People.update(personId, { profilePhotoId: doc.id, profilePhotoCrop: null }) : null
 }
 
 /** Trigger a browser download of raw bytes/text. */

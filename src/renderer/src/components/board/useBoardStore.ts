@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { create } from 'zustand'
 import dagre from '@dagrejs/dagre'
 import {
@@ -13,6 +14,7 @@ import {
 import type { BoardEdge, BoardMeta, BoardNode, BoardNodeKind, EdgeCertainty } from '@shared/types'
 import type { InvestigationPlan } from '@/lib/boardWizard'
 import { useAppStore } from '@/store/useAppStore'
+import { useSettings } from '@/store/useSettings'
 
 const BOARD_KEY = 'treemonk.currentBoard'
 let activeBoardId = localStorage.getItem(BOARD_KEY) || 'main'
@@ -41,6 +43,15 @@ export interface BoardNodeData extends Record<string, unknown> {
 }
 
 export type BoardMode = 'flat' | 'corkboard'
+
+type Point = { x: number; y: number }
+
+/** Cards and threads that were taken off a board. */
+interface Taken {
+  boardId: string
+  nodes: Node<BoardNodeData>[]
+  edges: Edge[]
+}
 
 const MODE_KEY = 'treemonk.boardMode'
 
@@ -76,35 +87,30 @@ interface BoardStore {
   renameBoard: (id: string, name: string) => Promise<void>
   removeBoard: (id: string) => Promise<void>
   duplicateBoard: (id: string, name: string) => Promise<void>
-  magicOrganize: () => void
+  /** Lays the cards out by their threads; done when they have all arrived. */
+  organize: () => Promise<void>
 
   onNodesChange: (changes: NodeChange[]) => void
   onEdgesChange: (changes: EdgeChange[]) => void
   onConnect: (conn: Connection) => void
   updateNodeData: (id: string, patch: Partial<BoardNodeData>) => void
   persistNode: (id: string) => void
+  /** Both of these. */
+  saveNodeData: (id: string, patch: Partial<BoardNodeData>) => void
   setResearchActionDone: (id: string, done: boolean) => Promise<void>
 
-  setEdgeColor: (id: string, color: string | null) => void
-  setEdgeCertainty: (id: string, certainty: EdgeCertainty) => void
-  setEdgeLabel: (id: string, label: string | null) => void
-  removeEdge: (id: string) => void
-  /** Remove every thread (edge) on the current board, keeping the nodes. */
-  clearThreads: () => void
-  /** Wipe the current board completely — every node and every thread. */
-  clearBoard: () => void
+  changeEdge: (id: string, change: { label?: string; certainty?: EdgeCertainty; color?: string | null }) => void
 
-  addNote: (position: { x: number; y: number }) => void
-  addPerson: (position: { x: number; y: number }, person?: { id: string; label: string }) => void
-  addMystery: (position: { x: number; y: number }) => void
-  addZone: (position: { x: number; y: number }) => void
-  addLink: (position: { x: number; y: number }) => void
-  /** Drop a paper-style map snippet pinned to a geocoded place. */
-  addMap: (position: { x: number; y: number }, place: { label: string; lat: number; lng: number }) => void
-  addDocuments: (position: { x: number; y: number }) => Promise<void>
-  addDroppedFiles: (paths: string[], position: { x: number; y: number }) => Promise<void>
-  addPastedImage: (dataUrl: string, position: { x: number; y: number }) => Promise<void>
-  removeNode: (id: string) => void
+  /** Puts something new on the board. Without `data` one goes on to write on it. */
+  add: (kind: BoardNodeKind, position: Point, data?: Partial<BoardNodeData>) => void
+  /** Asks for files and pins them. */
+  addDocuments: (position: Point) => Promise<void>
+  addDroppedFiles: (paths: string[], position: Point) => Promise<void>
+  addPastedImage: (dataUrl: string, position: Point) => Promise<void>
+  /** Takes cards and threads off; the threads of a card go with it. */
+  remove: (ids: string[]) => Taken
+  /** Undoes that. */
+  putBack: (taken: Taken) => void
   /** Wizard: drop a whole investigation cluster (zone + mystery + clues + threads). */
   assembleInvestigation: (plan: InvestigationPlan, center: { x: number; y: number }) => Promise<string[]>
 }
@@ -117,11 +123,20 @@ const Z_ZONE = 0
 const Z_NODE = 2
 const Z_EDGE = 1
 
+/** The size of a new zone. */
+const ZONE = { width: 360, height: 240 }
+
+/** Room for a new card. How large it gets is only known once it is there. */
+export const CARD = { width: 240, height: 160 }
+
+/** Earlier versions wrote this on new cards, in English whatever the language. */
+const OLD_LABELS = new Set(['New person', 'Unknown', 'Investigation Zone'])
+
 function toRfNode(n: BoardNode): Node<BoardNodeData> {
   const data: BoardNodeData = {
     kind: n.kind,
     refId: n.refId,
-    label: n.label,
+    label: n.label && OLD_LABELS.has(n.label) ? null : n.label,
     content: n.content,
     color: (n.data?.color as string) ?? undefined,
     width: (n.data?.width as number) ?? (n.width ?? undefined),
@@ -142,7 +157,7 @@ function toRfNode(n: BoardNode): Node<BoardNodeData> {
     data,
     zIndex: n.kind === 'zone' ? Z_ZONE : Z_NODE
   }
-  if (n.kind === 'zone') node.style = { width: data.width ?? 360, height: data.height ?? 240 }
+  if (n.kind === 'zone') node.style = { width: data.width ?? ZONE.width, height: data.height ?? ZONE.height }
   return node
 }
 
@@ -216,7 +231,6 @@ function toRfEdge(e: BoardEdge): Edge {
     label: e.label ?? undefined,
     type: 'smoothstep',
     zIndex: Z_EDGE,
-    style: e.data?.color ? { stroke: e.data.color as string } : undefined,
     data: {
       certainty: (e.data?.certainty as EdgeCertainty) ?? 'verified',
       color: (e.data?.color as string) ?? undefined
@@ -230,7 +244,7 @@ function toBoardEdge(e: Edge, boardId = activeBoardId): BoardEdge {
     boardId,
     source: e.source,
     target: e.target,
-    label: typeof e.label === 'string' ? e.label : null,
+    label: typeof e.label === 'string' && e.label ? e.label : null,
     data: {
       certainty: (e.data?.certainty as EdgeCertainty) ?? 'verified',
       sourceHandle: e.sourceHandle ?? null,
@@ -296,19 +310,43 @@ function nodeRect(node: Node<BoardNodeData>): Rect {
 function intersects(a: Rect, b: Rect, gap = 0): boolean {
   return a.x < b.x + b.w + gap && a.x + a.w + gap > b.x && a.y < b.y + b.h + gap && a.y + a.h + gap > b.y
 }
-function freeInvestigationRect(center: { x: number; y: number }, width: number, height: number, occupied: Rect[]): Rect {
-  const start = { x: center.x - width / 2, y: center.y - height / 2, w: width, h: height }
-  if (!occupied.some(rect => intersects(start, rect, 80))) return start
-  for (let ring = 1; ring <= 8; ring++) {
-    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]]) {
-      const candidate = { ...start, x: start.x + dx * ring * (width + 96), y: start.y + dy * ring * (height + 96) }
-      if (!occupied.some(rect => intersects(candidate, rect, 80))) return candidate
-    }
+/** A place for something this large, as near to the point as the rest leaves room. */
+function freeRect(center: Point, w: number, h: number, occupied: Rect[]): Rect {
+  const wanted = { x: center.x - w / 2, y: center.y - h / 2, w, h }
+  const isFree = (r: Rect): boolean => !occupied.some((o) => intersects(r, o, 80))
+  if (isFree(wanted)) return wanted
+  const distance = (r: Rect): number => Math.hypot(r.x - wanted.x, r.y - wanted.y)
+  const beside = occupied.flatMap((o) => [
+    { ...wanted, x: o.x + o.w + 96 },
+    { ...wanted, x: o.x - w - 96 },
+    { ...wanted, y: o.y + o.h + 96 },
+    { ...wanted, y: o.y - h - 96 }
+  ])
+  const [nearest] = beside.filter(isFree).sort((a, b) => distance(a) - distance(b))
+  return nearest ?? { ...wanted, x: Math.max(...occupied.map((o) => o.x + o.w)) + 96 }
+}
+/**
+ * Where a new card goes in what is seen of the board: the place nearest to the middle where
+ * it covers no other. It looks in columns, so that cards added one by one line up.
+ */
+export function freePlace(view: Rect): Point {
+  const { width: w, height: h } = CARD
+  const cards = useBoardStore.getState().nodes.filter((n) => n.type !== 'zone').map(nodeRect)
+  const middle = { x: view.x + (view.w - w) / 2, y: view.y + (view.h - h) / 2 }
+  const steps = (room: number, step: number): number[] => {
+    const n = Math.max(0, Math.floor(room / 2 / step))
+    return Array.from({ length: 2 * n + 1 }, (_, i) => (i - n) * step)
   }
-  return { ...start, x: Math.max(start.x, ...occupied.map(rect => rect.x + rect.w)) + 96 }
+  const free = steps(view.w - w, w + 32)
+    .flatMap((x) => steps(view.h - h, 48).map((y) => ({ x, y })))
+    .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))
+    .map(({ x, y }) => ({ x: middle.x + x, y: middle.y + y }))
+    .find((place) => !cards.some((card) => intersects({ ...place, w, h }, card, 16)))
+  // No room: on top of the others, but not exactly on the last one.
+  return free ?? { x: middle.x + (Math.random() - 0.5) * 120, y: middle.y + (Math.random() - 0.5) * 120 }
 }
 function zoneRect(z: Node<BoardNodeData>): Rect {
-  return { x: z.position.x, y: z.position.y, w: z.data.width ?? 360, h: z.data.height ?? 240 }
+  return { x: z.position.x, y: z.position.y, w: z.data.width ?? ZONE.width, h: z.data.height ?? ZONE.height }
 }
 function centerInside(n: Node<BoardNodeData>, r: Rect): boolean {
   const w = (n.measured?.width as number) ?? n.data.width ?? 200
@@ -316,6 +354,13 @@ function centerInside(n: Node<BoardNodeData>, r: Rect): boolean {
   const cx = n.position.x + w / 2
   const cy = n.position.y + h / 2
   return cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h
+}
+
+/** Pins imported files to the board, one a little below the other. */
+function pin(docs: Parameters<typeof fileNode>[0][], { x, y }: Point): void {
+  const nodes = docs.map((d, i) => fileNode(d, { x: x + i * 40, y: y + i * 40 }))
+  useBoardStore.setState((s) => ({ nodes: [...s.nodes, ...nodes] }))
+  for (const node of nodes) void window.api.board.saveNode(toBoardNode(node))
 }
 
 export const useBoardStore = create<BoardStore>((set, get) => ({
@@ -412,50 +457,67 @@ export const useBoardStore = create<BoardStore>((set, get) => ({
     await get().switchBoard(board.id)
   },
 
-  /** "Magic Organize" — dagre hierarchical layout, animated into place. Zones stay put. */
-  magicOrganize: () => {
-    // Leave zones AND anything already filed inside a zone untouched.
-    const nodes = get().nodes.filter((n) => n.data.kind !== 'zone' && !n.data.parentZoneId)
-    if (!nodes.length) return
-    const dim = (n: Node<BoardNodeData>): { w: number; h: number } => ({
-      w: (n.measured?.width as number) ?? n.data.width ?? 220,
-      h: (n.measured?.height as number) ?? 110
-    })
-    const g = new dagre.graphlib.Graph()
-    g.setGraph({ rankdir: 'TB', nodesep: 70, ranksep: 110, marginx: 40, marginy: 40 })
-    g.setDefaultEdgeLabel(() => ({}))
-    for (const n of nodes) {
-      const { w, h } = dim(n)
-      g.setNode(n.id, { width: w, height: h })
-    }
-    for (const e of get().edges) if (g.hasNode(e.source) && g.hasNode(e.target)) g.setEdge(e.source, e.target)
-    dagre.layout(g)
-
-    const targets = new Map(
-      nodes.map((n) => {
-        const p = g.node(n.id)
-        const { w, h } = dim(n)
-        return [n.id, { x: p.x - w / 2, y: p.y - h / 2 }]
-      })
+  organize: () => {
+    // Zones stay where they are, and so does all that lies in one.
+    const cards = new Map(
+      get()
+        .nodes.filter((n) => n.data.kind !== 'zone' && !n.data.parentZoneId)
+        .map((n) => [n.id, nodeRect(n)])
     )
-    const starts = new Map(get().nodes.map((n) => [n.id, { ...n.position }]))
-    const t0 = performance.now()
-    const dur = 680
-    const tick = (): void => {
-      const t = Math.min(1, (performance.now() - t0) / dur)
-      const e = 1 - Math.pow(1 - t, 3)
-      set({
-        nodes: get().nodes.map((n) => {
-          const s = starts.get(n.id)
-          const tg = targets.get(n.id)
-          if (!s || !tg) return n
-          return { ...n, position: { x: s.x + (tg.x - s.x) * e, y: s.y + (tg.y - s.y) * e } }
-        })
-      })
-      if (t < 1) requestAnimationFrame(tick)
-      else nodes.forEach((n) => get().persistNode(n.id))
+    if (!cards.size) return Promise.resolve()
+    const graph = new dagre.graphlib.Graph()
+    graph.setGraph({ rankdir: 'TB', nodesep: 70, ranksep: 110 })
+    graph.setDefaultEdgeLabel(() => ({}))
+    for (const [id, { w, h }] of cards) graph.setNode(id, { width: w, height: h })
+    const tied = new Set<string>()
+    for (const { source, target } of get().edges) {
+      if (!cards.has(source) || !cards.has(target)) continue
+      graph.setEdge(source, target)
+      tied.add(source).add(target)
     }
-    requestAnimationFrame(tick)
+    // What no thread ties would stand in one long row; unseen threads hang it up in columns.
+    const loose = [...cards.keys()].filter((id) => !tied.has(id))
+    const columns = Math.ceil(Math.sqrt(loose.length))
+    loose.slice(columns).forEach((id, i) => graph.setEdge(loose[i], id))
+    dagre.layout(graph)
+
+    // About where they were, but not over a zone.
+    const all = [...cards.values()]
+    const middle = {
+      x: (Math.min(...all.map((r) => r.x)) + Math.max(...all.map((r) => r.x + r.w))) / 2,
+      y: (Math.min(...all.map((r) => r.y)) + Math.max(...all.map((r) => r.y + r.h))) / 2
+    }
+    const zones = get().nodes.filter((n) => n.data.kind === 'zone')
+    const { width = 0, height = 0 } = graph.graph()
+    const place = freeRect(middle, width, height, zones.map(zoneRect))
+
+    const began = performance.now()
+    const duration = useSettings.getState().animations ? 680 : 1
+    return new Promise((arrived) => {
+      const move = (): void => {
+        const time = Math.min(1, (performance.now() - began) / duration)
+        const part = 1 - (1 - time) ** 3
+        const between = (from: number, to: number): number => from + (to - from) * part
+        set({
+          nodes: get().nodes.map((n) => {
+            const card = cards.get(n.id)
+            if (!card) return n
+            const { x, y } = graph.node(n.id)
+            return {
+              ...n,
+              position: {
+                x: between(card.x, place.x + x - card.w / 2),
+                y: between(card.y, place.y + y - card.h / 2)
+              }
+            }
+          })
+        })
+        if (time < 1) return void requestAnimationFrame(move)
+        for (const id of cards.keys()) get().persistNode(id)
+        arrived()
+      }
+      requestAnimationFrame(move)
+    })
   },
 
   onNodesChange: (changes) => {
@@ -499,14 +561,10 @@ export const useBoardStore = create<BoardStore>((set, get) => ({
           get().persistNode(node.id)
         }
       }
-      if (c.type === 'remove') window.api.board.removeNode(c.id)
     }
   },
 
-  onEdgesChange: (changes) => {
-    set({ edges: applyEdgeChanges(changes, get().edges) })
-    for (const c of changes) if (c.type === 'remove') window.api.board.removeEdge(c.id)
-  },
+  onEdgesChange: (changes) => set({ edges: applyEdgeChanges(changes, get().edges) }),
 
   onConnect: (conn) => {
     const id = newId('edge')
@@ -533,6 +591,11 @@ export const useBoardStore = create<BoardStore>((set, get) => ({
     if (node) window.api.board.saveNode(toBoardNode(node))
   },
 
+  saveNodeData: (id, patch) => {
+    get().updateNodeData(id, patch)
+    get().persistNode(id)
+  },
+
   setResearchActionDone: async (id, done) => {
     const boardId = get().currentBoardId
     const node = get().nodes.find(item => item.id === id)
@@ -546,181 +609,54 @@ export const useBoardStore = create<BoardStore>((set, get) => ({
     }
   },
 
-  setEdgeColor: (id, color) => {
-    const edges = get().edges.map((e) =>
-      e.id === id
-        ? {
-            ...e,
-            style: color ? { ...e.style, stroke: color } : { ...e.style, stroke: undefined },
-            data: { ...e.data, color: color ?? undefined }
-          }
-        : e
-    )
+  changeEdge: (id, { label, ...data }) => {
+    const change = (e: Edge): Edge => ({ ...e, label: label ?? e.label, data: { ...e.data, ...data } })
+    const edges = get().edges.map((e) => (e.id === id ? change(e) : e))
     set({ edges })
     const edge = edges.find((e) => e.id === id)
     if (edge) window.api.board.saveEdge(toBoardEdge(edge))
   },
 
-  setEdgeCertainty: (id, certainty) => {
-    const edges = get().edges.map((e) => (e.id === id ? { ...e, data: { ...e.data, certainty } } : e))
-    set({ edges })
-    const edge = edges.find((e) => e.id === id)
-    if (edge) window.api.board.saveEdge(toBoardEdge(edge))
-  },
-
-  setEdgeLabel: (id, label) => {
-    const edges = get().edges.map((e) => (e.id === id ? { ...e, label: label ?? undefined } : e))
-    set({ edges })
-    const edge = edges.find((e) => e.id === id)
-    if (edge) window.api.board.saveEdge(toBoardEdge(edge))
-  },
-
-  removeEdge: (id) => {
-    set({ edges: get().edges.filter((e) => e.id !== id) })
-    window.api.board.removeEdge(id)
-  },
-
-  clearThreads: () => {
-    const ids = get().edges.map((e) => e.id)
-    set({ edges: [] })
-    for (const id of ids) window.api.board.removeEdge(id)
-  },
-
-  clearBoard: () => {
-    const nodeIds = get().nodes.map((n) => n.id)
-    const edgeIds = get().edges.map((e) => e.id)
-    set({ nodes: [], edges: [], spotlightId: null })
-    // removeNode also drops the node's edges in the DB; clear any that were
-    // left unconnected (shouldn't happen, but keeps the table spotless).
-    for (const id of nodeIds) window.api.board.removeNode(id)
-    for (const id of edgeIds) window.api.board.removeEdge(id)
-  },
-
-  addNote: (position) => {
+  add: (kind, position, data) => {
+    const zone = kind === 'zone'
     const node: Node<BoardNodeData> = {
-      id: newId('note'),
-      type: 'note',
+      id: newId(kind),
+      type: kind,
       position,
-      zIndex: Z_NODE,
-      data: { kind: 'note', refId: null, label: null, content: '' }
+      zIndex: zone ? Z_ZONE : Z_NODE,
+      style: zone ? ZONE : undefined,
+      data: { kind, refId: null, label: null, content: null, ...(zone && ZONE), ...data }
     }
-    set({ nodes: [...get().nodes, node] })
+    set({ nodes: [...get().nodes, node], editingNodeId: data ? null : node.id })
     window.api.board.saveNode(toBoardNode(node))
   },
 
-  addPerson: (position, person) => {
-    const node: Node<BoardNodeData> = {
-      id: newId('person'),
-      type: 'person',
-      position,
-      zIndex: Z_NODE,
-      data: {
-        kind: 'person',
-        refId: person?.id ?? null,
-        label: person?.label ?? 'New person',
-        content: null
-      }
-    }
-    set({ nodes: [...get().nodes, node] })
-    window.api.board.saveNode(toBoardNode(node))
-  },
+  addDocuments: async (position) => pin(await window.api.documents.import(), position),
 
-  addMystery: (position) => {
-    const node: Node<BoardNodeData> = {
-      id: newId('myst'),
-      type: 'mystery',
-      position,
-      zIndex: Z_NODE,
-      data: { kind: 'mystery', refId: null, label: 'Unknown', content: null }
-    }
-    set({ nodes: [...get().nodes, node] })
-    window.api.board.saveNode(toBoardNode(node))
-  },
-
-  addLink: (position) => {
-    // label = title, content = the URL.
-    const node: Node<BoardNodeData> = {
-      id: newId('link'),
-      type: 'link',
-      position,
-      zIndex: Z_NODE,
-      data: { kind: 'link', refId: null, label: '', content: '' }
-    }
-    set({ nodes: [...get().nodes, node] })
-    window.api.board.saveNode(toBoardNode(node))
-  },
-
-  addMap: (position, place) => {
-    // label = place name, content = "lat,lng" (parsed by MapNode).
-    const node: Node<BoardNodeData> = {
-      id: newId('map'),
-      type: 'map',
-      position,
-      zIndex: Z_NODE,
-      data: {
-        kind: 'map',
-        refId: null,
-        label: place.label,
-        content: `${place.lat},${place.lng}`,
-        width: 260,
-        height: 200
-      }
-    }
-    set({ nodes: [...get().nodes, node] })
-    window.api.board.saveNode(toBoardNode(node))
-  },
-
-  addZone: (position) => {
-    const node: Node<BoardNodeData> = {
-      id: newId('zone'),
-      type: 'zone',
-      position,
-      zIndex: Z_ZONE,
-      style: { width: 360, height: 240 },
-      data: { kind: 'zone', refId: null, label: 'Investigation Zone', content: null, color: '#6366f1', width: 360, height: 240 }
-    }
-    // Prepend so it renders beneath existing nodes.
-    set({ nodes: [node, ...get().nodes] })
-    window.api.board.saveNode(toBoardNode(node))
-  },
-
-  addDocuments: async (position) => {
-    const docs = await window.api.documents.import()
-    if (!docs.length) return
-    const newNodes = docs.map((d, i) => {
-      const node = fileNode(d, { x: position.x + i * 40, y: position.y + i * 40 })
-      window.api.board.saveNode(toBoardNode(node))
-      return node
-    })
-    set({ nodes: [...get().nodes, ...newNodes] })
-  },
-
-  addDroppedFiles: async (paths, position) => {
-    if (!paths.length) return
-    const docs = await window.api.documents.importPaths(paths)
-    if (!docs.length) return
-    const newNodes = docs.map((d, i) => {
-      const node = fileNode(d, { x: position.x + i * 36, y: position.y + i * 36 })
-      window.api.board.saveNode(toBoardNode(node))
-      return node
-    })
-    set({ nodes: [...get().nodes, ...newNodes] })
-  },
+  addDroppedFiles: async (paths, position) => pin(await window.api.documents.importPaths(paths), position),
 
   addPastedImage: async (dataUrl, position) => {
     const doc = await window.api.documents.importDataUrl(dataUrl)
-    if (!doc) return
-    const node = fileNode(doc, position)
-    set({ nodes: [...get().nodes, node] })
-    window.api.board.saveNode(toBoardNode(node))
+    if (doc) pin([doc], position)
   },
 
-  removeNode: (id) => {
-    set({
-      nodes: get().nodes.filter((n) => n.id !== id),
-      edges: get().edges.filter((e) => e.source !== id && e.target !== id)
-    })
-    window.api.board.removeNode(id)
+  remove: (ids) => {
+    const { nodes, edges, currentBoardId: boardId } = get()
+    const gone = new Set(ids)
+    const cut = (e: Edge): boolean => gone.has(e.id) || gone.has(e.source) || gone.has(e.target)
+    const taken = { boardId, nodes: nodes.filter((n) => gone.has(n.id)), edges: edges.filter(cut) }
+    set({ nodes: nodes.filter((n) => !gone.has(n.id)), edges: edges.filter((e) => !cut(e)), spotlightId: null })
+    for (const n of taken.nodes) window.api.board.removeNode(n.id)
+    for (const e of taken.edges) window.api.board.removeEdge(e.id)
+    return taken
+  },
+
+  putBack: ({ boardId, nodes, edges }) => {
+    if (get().currentBoardId === boardId) {
+      set((s) => ({ nodes: [...s.nodes, ...nodes], edges: [...s.edges, ...edges] }))
+    }
+    for (const n of nodes) window.api.board.saveNode(toBoardNode(n, boardId))
+    for (const e of edges) window.api.board.saveEdge(toBoardEdge(e, boardId))
   },
 
   assembleInvestigation: async (plan, center) => {
@@ -765,7 +701,7 @@ export const useBoardStore = create<BoardStore>((set, get) => ({
       ...get().nodes.map(nodeRect),
       ...[...pendingInvestigations.values()].filter(batch => batch.boardId === boardId).map(batch => batch.rect)
     ]
-    const rect = freeInvestigationRect(center, width, height, occupied)
+    const rect = freeRect(center, width, height, occupied)
     for (const node of created) node.position = { x: node.position.x + rect.x, y: node.position.y + rect.y }
     const zone: Node<BoardNodeData> = {
       id: zoneId, type: 'zone', position: { x: rect.x, y: rect.y }, zIndex: Z_ZONE,
@@ -812,3 +748,9 @@ export const useBoardStore = create<BoardStore>((set, get) => ({
     }
   }
 }))
+
+/** What a board is called. The very first one is made before anybody could name it. */
+export function useBoardName(): (board?: BoardMeta) => string {
+  const { t } = useTranslation()
+  return (board) => (!board || board.name === 'Board 1' ? `${t('boards.defaultName')} 1` : board.name)
+}

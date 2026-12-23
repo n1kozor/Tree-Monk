@@ -1,81 +1,132 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronsDown, ChevronsUp, Globe, Network, type LucideIcon } from 'lucide-react'
-import { useAppStore } from '@/store/useAppStore'
+import { ChevronsDown, ChevronsUp, Globe, Network } from 'lucide-react'
+import { Check } from '@/components/ui/check'
+import { Segmented } from '@/components/ui/segmented'
+import { Select } from '@/components/ui/select'
+import { SwitchRow } from '@/components/ui/switch'
 import { scopePeople, type DashboardScope } from '@/lib/dashboardScope'
 import { cn } from '@/lib/utils'
+import { useAppStore } from '@/store/useAppStore'
 
-const SCOPES: { id: DashboardScope; icon: LucideIcon }[] = [
-  { id: 'all', icon: Globe },
-  { id: 'blood', icon: Network },
-  { id: 'ancestors', icon: ChevronsUp },
-  { id: 'descendants', icon: ChevronsDown }
+const SCOPES: readonly { id: DashboardScope; icon: JSX.Element }[] = [
+  { id: 'all', icon: <Globe className="h-3.5 w-3.5" /> },
+  { id: 'blood', icon: <Network className="h-3.5 w-3.5" /> },
+  { id: 'ancestors', icon: <ChevronsUp className="h-3.5 w-3.5" /> },
+  { id: 'descendants', icon: <ChevronsDown className="h-3.5 w-3.5" /> }
 ]
 
+/** The person every scope is measured from: the tree's root, else the starting person. */
+export const useScopeRootId = (): string | undefined =>
+  useAppStore((s) => s.treeRootId ?? s.defaultRootId ?? undefined)
+
 /**
- * Resolve a scope to the people it covers, around the tree's starting person.
+ * Resolve a scope to the people it covers, around the tree's starting person or
+ * around `rootId`.
  *
- * The same four circles the dashboard offers — kept in one place so a filter
- * means exactly the same thing wherever it appears, and an export can never
- * quietly disagree with what the overview showed.
+ * `spouses` has no default on purpose: whether the married-in count is a choice
+ * the page must show, and a silent "yes" once made the bloodline a third too big.
  */
-export function useScopedPeople(scope: DashboardScope, includeSpouses = true): ReturnType<typeof scopePeople> {
+export function useScopedPeople(
+  scope: DashboardScope,
+  spouses: boolean,
+  rootId?: string
+): ReturnType<typeof scopePeople> {
   const people = useAppStore((s) => s.people)
   const families = useAppStore((s) => s.families)
-  const defaultRootId = useAppStore((s) => s.defaultRootId)
-  const treeRootId = useAppStore((s) => s.treeRootId)
-  const rootId = treeRootId ?? defaultRootId ?? undefined
+  const treeRootId = useScopeRootId()
+  const from = rootId ?? treeRootId
   return useMemo(
-    () => scopePeople(people, families, { scope, rootId, includeSpouses }),
-    [people, families, scope, rootId, includeSpouses]
+    () => scopePeople(people, families, { scope, rootId: from, includeSpouses: spouses }),
+    [people, families, scope, from, spouses]
   )
 }
 
 /**
- * Compact segmented control for the four scopes.
+ * The four circles around the starting person, and whether the spouses who
+ * married into them count too.
  *
- * Every scope but "all" needs a starting person to measure from, so without one
- * the control disables itself rather than silently returning the whole tree
- * under a filtered-looking label.
+ * Every page that filters by scope uses THIS control, so a circle means the same
+ * people everywhere. Without a starting person only "all" can be chosen — better
+ * than returning the whole tree under a filtered-looking label. The spouse choice
+ * shows only where it changes something: "all" already has everyone in it.
  */
 export function ScopePicker({
   value,
   onChange,
+  spouses,
+  onSpousesChange,
+  hasRoot,
   disabled,
+  narrow = false,
   className
 }: {
   value: DashboardScope
   onChange: (s: DashboardScope) => void
+  spouses: boolean
+  onSpousesChange: (v: boolean) => void
+  /** For pages with their own starting person; defaults to the tree's. */
+  hasRoot?: boolean
   disabled?: boolean
+  /** In a side panel: a list and a switch, one under the other. */
+  narrow?: boolean
   className?: string
 }): JSX.Element {
   const { t } = useTranslation()
-  const defaultRootId = useAppStore((s) => s.defaultRootId)
-  const treeRootId = useAppStore((s) => s.treeRootId)
-  const hasRoot = !!(treeRootId ?? defaultRootId)
+  const treeRoot = useScopeRootId()
+  const rooted = hasRoot ?? !!treeRoot
+  const asksSpouses = value !== 'all' && rooted
+
+  if (narrow)
+    return (
+      <div className={cn('space-y-3', className)}>
+        <Select
+          className="w-full"
+          label={t('gedcom.exportScope')}
+          value={value}
+          onChange={onChange}
+          disabled={disabled || !rooted}
+          options={SCOPES.map(({ id }) => ({ value: id, label: t(`dashboard.scope.${id}`) }))}
+          data-testid="scope"
+        />
+        {!rooted && <p className="text-xs leading-4 text-muted-foreground">{t('dashboard.scopeNeedsRoot')}</p>}
+        {asksSpouses && (
+          <SwitchRow
+            label={t('dashboard.includeSpouses')}
+            checked={spouses}
+            disabled={disabled}
+            onChange={onSpousesChange}
+            data-testid="scope-spouses"
+          />
+        )}
+      </div>
+    )
 
   return (
-    <div className={cn('inline-flex gap-1 rounded-xl bg-secondary/40 p-1', className)}>
-      {SCOPES.map(({ id, icon: Icon }) => {
-        const off = disabled || (id !== 'all' && !hasRoot)
-        return (
-          <button
-            key={id}
-            onClick={() => onChange(id)}
-            disabled={off}
-            title={id !== 'all' && !hasRoot ? t('dashboard.scopeNeedsRoot') : undefined}
-            className={cn(
-              'flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40',
-              value === id
-                ? 'bg-background/80 text-primary shadow-[inset_0_1px_0_hsl(var(--glass-highlight)/0.4)] ring-1 ring-primary/20'
-                : 'text-muted-foreground hover:text-foreground'
-            )}
-          >
-            <Icon className="h-3.5 w-3.5" />
-            {t(`dashboard.scope.${id}`)}
-          </button>
-        )
-      })}
+    <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-1.5', className)}>
+      <Segmented
+        value={value}
+        onChange={onChange}
+        options={SCOPES.map(({ id, icon }) => ({
+          value: id,
+          label: t(`dashboard.scope.${id}`),
+          icon,
+          disabled: disabled || (id !== 'all' && !rooted),
+          title: id !== 'all' && !rooted ? t('dashboard.scopeNeedsRoot') : undefined,
+          testId: `scope-${id}`
+        }))}
+      />
+      {asksSpouses && (
+        <span title={t('dashboard.includeSpousesHint')}>
+          <Check
+            label={t('dashboard.includeSpouses')}
+            checked={spouses}
+            disabled={disabled}
+            onChange={onSpousesChange}
+            data-testid="scope-spouses"
+          />
+        </span>
+      )}
     </div>
   )
 }

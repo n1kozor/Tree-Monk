@@ -1,12 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog'
+import { PencilLine } from 'lucide-react'
+import { Dialog, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
@@ -37,10 +32,9 @@ export function NameDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
+        <DialogHeader icon={PencilLine} title={title} />
         <form
+          className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault()
             const v = value.trim()
@@ -55,7 +49,6 @@ export function NameDialog({
             value={value}
             placeholder={placeholder}
             onChange={(e) => setValue(e.target.value)}
-            className="mb-4"
           />
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>

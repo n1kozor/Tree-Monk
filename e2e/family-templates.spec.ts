@@ -1,6 +1,6 @@
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test'
 import { existsSync, readFileSync } from 'fs'
-import { launchApp } from './helpers'
+import { launchApp, pick, valuesOf } from './helpers'
 
 let app: ElectronApplication
 let window: Page
@@ -45,14 +45,14 @@ async function saveTo(path: string) {
 
 test('all approved templates save printable PDFs with the current font embedded', async ({}, info) => {
   await prepare('botanical')
-  await expect(window.getByTestId('template-generations')).toHaveValue('7')
-  await expect(window.getByTestId('template-paper')).toHaveValue('A1')
+  await expect(window.getByTestId('template-generations')).toHaveAttribute('data-value', '7')
+  await expect(window.getByTestId('template-paper')).toHaveAttribute('data-value', 'A1')
   await prepare('oak')
   await window.getByTestId('template-title').fill('Őseink & család <2026>')
   for (const id of ['oak', 'botanical', 'fan']) {
     await window.getByTestId(`template-${id}`).click()
-    if (id !== 'oak') await window.getByTestId('template-generations').selectOption('4')
-    await window.getByTestId('template-paper').selectOption('A3')
+    if (id !== 'oak') await pick(window, 'template-generations', '4')
+    await pick(window, 'template-paper', 'A3')
     const preview = window.getByTestId('template-preview')
     await expect(preview).toHaveAttribute('data-ready', 'true')
     await expect.poll(async () => preview.evaluate(el => {
@@ -75,16 +75,16 @@ test('all approved templates save printable PDFs with the current font embedded'
 test('seven generations preserve all 127 names on true arcs with loaded fonts', async ({}, info) => {
   test.setTimeout(120_000)
   await prepare('botanical')
-  await window.getByTestId('template-generations').selectOption('7')
-  await expect(window.getByTestId('template-paper')).toHaveValue('A1')
+  await pick(window, 'template-generations', '7')
+  await expect(window.getByTestId('template-paper')).toHaveAttribute('data-value', 'A1')
   const preview = window.getByTestId('template-preview')
-  const fonts = await window.getByTestId('template-font').locator('option').evaluateAll(options => options.map(o => (o as HTMLOptionElement).value))
+  const fonts = await valuesOf(window, 'template-font')
   expect(fonts.length).toBeGreaterThanOrEqual(4)
   for (const template of ['botanical', 'fan']) {
     await window.getByTestId(`template-${template}`).click()
-    await window.getByTestId('template-generations').selectOption('7')
+    await pick(window, 'template-generations', '7')
     for (const font of fonts) {
-      await window.getByTestId('template-font').selectOption(font)
+      await pick(window, 'template-font', font)
       await expect(preview).toHaveAttribute('data-ready', 'true')
       await expect(preview.locator('[data-slot]')).toHaveCount(127)
       await expect(preview.locator('[data-slot="127"]')).toContainText('Ilona-127')
@@ -119,25 +119,25 @@ test('seven generations preserve all 127 names on true arcs with loaded fonts', 
     await expect(window.getByTestId('template-save')).toBeEnabled()
   }
   await window.getByTestId('template-fan').click()
-  await window.getByTestId('template-generations').selectOption('7')
+  await pick(window, 'template-generations', '7')
   await expect(preview.locator('[data-slot]')).toHaveCount(127)
   expect(await preview.locator('[data-slot="127"] textPath').count()).toBeGreaterThan(0)
-  await window.getByTestId('template-generations').selectOption('8')
+  await pick(window, 'template-generations', '8')
   await expect(preview.locator('[data-sector]')).toHaveCount(254)
   await window.getByRole('checkbox', { name: 'Ismeretlen ősök megjelölése' }).check()
   await expect(preview.locator('[data-slot]')).toHaveCount(255)
   await window.getByRole('checkbox', { name: 'Ismeretlen ősök megjelölése' }).uncheck()
   await expect(preview.locator('[data-slot]')).toHaveCount(127)
-  await window.getByTestId('template-generations').selectOption('4')
+  await pick(window, 'template-generations', '4')
   await expect(preview.locator('[data-slot]')).toHaveCount(15)
   await expect(preview.locator('[data-slot="127"]')).toHaveCount(0)
 })
 
 test('PNG export writes the requested resolution and survives cancellation', async ({}, info) => {
   await prepare('botanical')
-  await window.getByTestId('template-generations').selectOption('7')
-  await window.getByTestId('template-paper').selectOption('A4')
-  await window.getByTestId('template-dpi').selectOption('150')
+  await pick(window, 'template-generations', '7')
+  await pick(window, 'template-paper', 'A4')
+  await pick(window, 'template-dpi', '150')
   const file = info.outputPath('botanical-A4-150dpi.png')
   await saveTo(file)
   await window.getByTestId('template-save-png').click()
@@ -173,8 +173,8 @@ test('PNG export writes the requested resolution and survives cancellation', asy
 
 test('print uses embedded artwork, fonts and a non-silent native print dialog', async () => {
   await prepare('fan')
-  await window.getByTestId('template-generations').selectOption('7')
-  await window.getByTestId('template-paper').selectOption('A4')
+  await pick(window, 'template-generations', '7')
+  await pick(window, 'template-paper', 'A4')
   // Capture the native print request without sending test pages to a printer.
   await app.evaluate(({ app }) => {
     const state = globalThis as typeof globalThis & { templatePrint?: { silent?: boolean; pageSize?: unknown; landscape?: boolean; html: string } }
@@ -202,13 +202,13 @@ test('print uses embedded artwork, fonts and a non-silent native print dialog', 
 
 test('unknown slots, navigation, cancellation and small-window export controls remain usable', async () => {
   await prepare('fan')
-  await window.getByTestId('template-generations').selectOption('7')
-  await window.getByTestId('template-paper').selectOption('A4')
+  await pick(window, 'template-generations', '7')
+  await pick(window, 'template-paper', 'A4')
   await window.getByTestId('nav-people').click()
   await window.getByTestId('nav-templates').click()
   await expect(window.getByTestId('template-fan')).toHaveAttribute('aria-pressed', 'true')
-  await expect(window.getByTestId('template-paper')).toHaveValue('A4')
-  await expect(window.getByTestId('template-generations')).toHaveValue('7')
+  await expect(window.getByTestId('template-paper')).toHaveAttribute('data-value', 'A4')
+  await expect(window.getByTestId('template-generations')).toHaveAttribute('data-value', '7')
   await choosePerson('NoParents')
   await expect(window.getByTestId('template-preview').locator('[data-slot]')).toHaveCount(1)
   await expect(window.getByTestId('template-preview')).toContainText('NoParents')

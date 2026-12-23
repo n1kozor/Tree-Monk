@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { norm, matchesName, nameScore, canon, sameNameForDup } from '@/lib/nameMatch'
+import { norm, nameScore, canon, sameNameForDup } from '@/lib/nameMatch'
 
 describe('norm', () => {
   it('lowercases and strips diacritics and punctuation', () => {
@@ -27,11 +27,11 @@ describe('norm', () => {
 describe('Cyrillic names (GitHub #21)', () => {
   it('never treats unrelated names as identical', () => {
     expect(nameScore('Яков', 'Анна')).toBe(0)
-    expect(matchesName('Яков', 'Анна Петрова')).toBe(false)
+    expect(nameScore('Яков', 'Анна Петрова')).toBe(0)
   })
 
   it('finds a person by full name, prefix and either word order', () => {
-    expect(matchesName('Яков', 'Яков Иванов')).toBe(true)
+    expect(nameScore('Яков', 'Яков Иванов')).toBeGreaterThan(0)
     expect(nameScore('Иванов Як', 'Яков Иванов')).toBeGreaterThan(0)
     expect(nameScore('Яков', 'Яков Иванов')).toBeGreaterThan(nameScore('Як', 'Яков Иванов'))
   })
@@ -56,35 +56,40 @@ describe('Cyrillic names (GitHub #21)', () => {
 
 describe('punctuation-only query words', () => {
   it('neither match nor block a name', () => {
-    expect(matchesName('Kovács - János', 'Kovács János')).toBe(true)
+    expect(nameScore('Kovács - János', 'Kovács János')).toBeGreaterThan(0)
     expect(nameScore('-', 'Kovács János')).toBe(0)
-    expect(matchesName('?', 'Kovács János')).toBe(false)
+    expect(nameScore('?', 'Kovács János')).toBe(0)
   })
 })
 
-describe('matchesName', () => {
+describe('nameScore', () => {
   it('matches regardless of accents', () => {
-    expect(matchesName('behan', 'Behán Mária')).toBe(true)
+    expect(nameScore('behan', 'Behán Mária')).toBeGreaterThan(0)
   })
 
   it('matches the same person across languages (synonyms)', () => {
     // "John Smith" in Latin/Hungarian spelling.
-    expect(matchesName('János Kovács', 'Joannes Kovats')).toBe(true)
+    expect(nameScore('János Kovács', 'Joannes Kovats')).toBeGreaterThan(0)
   })
 
   it('tolerates small spelling drift', () => {
-    expect(matchesName('Kovacs', 'Kovats')).toBe(true)
+    expect(nameScore('Kovacs', 'Kovats')).toBeGreaterThan(0)
   })
 
   it('rejects an unrelated name', () => {
-    expect(matchesName('Szabó', 'Behán Mária')).toBe(false)
+    expect(nameScore('Szabó', 'Behán Mária')).toBe(0)
+  })
+
+  it('ranks an exact match above a mere synonym', () => {
+    expect(nameScore('Maria', 'Maria')).toBeGreaterThan(nameScore('Maria', 'Mari'))
+  })
+
+  it('returns 0 when a query word has no counterpart', () => {
+    expect(nameScore('Xqz', 'Behán Mária')).toBe(0)
   })
 })
 
 describe('canon', () => {
-  // The famous-relatives matcher relies on these: FamilySearch stores notable
-  // Hungarians under their anglicized/German given name (Ferenc→Franz, Lajos→
-  // Louis), so a Hungarian given name must map to the SAME canonical key.
   it('maps cross-language variants of a given name to one key', () => {
     expect(canon('Ferenc')).toBe(canon('Franz'))
     expect(canon('Ferenc')).toBe(canon('Francis'))
@@ -100,16 +105,6 @@ describe('canon', () => {
 
   it('falls back to the normalized token when there is no synonym group', () => {
     expect(canon('Kovács')).toBe('kovacs')
-  })
-})
-
-describe('nameScore', () => {
-  it('ranks an exact match above a mere synonym', () => {
-    expect(nameScore('Maria', 'Maria')).toBeGreaterThan(nameScore('Maria', 'Mari'))
-  })
-
-  it('returns 0 when a query word has no counterpart', () => {
-    expect(nameScore('Xqz', 'Behán Mária')).toBe(0)
   })
 })
 

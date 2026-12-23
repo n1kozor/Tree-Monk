@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MotionConfig, AnimatePresence } from 'framer-motion'
-import { Toaster, toast } from 'sonner'
+import { toast } from 'sonner'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { Topbar } from '@/components/layout/Topbar'
 import { TabBar } from '@/components/layout/TabBar'
@@ -24,30 +24,37 @@ import { AuditView } from '@/components/audit/AuditView'
 import { ResearchView } from '@/components/research/ResearchView'
 import { TodosView } from '@/components/todos/TodosView'
 import { CalendarView } from '@/components/calendar/CalendarView'
-import { ChangelogView } from '@/components/changelog/ChangelogView'
 import { ProfileView } from '@/components/profile/ProfileView'
 import { SettingsView } from '@/components/settings/SettingsView'
 import { PluginHost } from '@/components/plugins/PluginHost'
 import { PluginsView } from '@/components/plugins/PluginsView'
 import { PluginDevGuideView } from '@/components/plugins/PluginDevGuideView'
 import { PluginInstallDialog } from '@/components/plugins/PluginInstallDialog'
-import { MediaDownloadProgress } from '@/components/common/MediaDownloadProgress'
+import { BackgroundWork } from '@/components/common/BackgroundWork'
 import { GedcomSummaryDialog } from '@/components/common/GedcomSummaryDialog'
 import { GedcomEncodingDialog } from '@/components/common/GedcomEncodingDialog'
 import { FsScanHost } from '@/components/tree/FsScanDialog'
 import { CommandPalette } from '@/components/CommandPalette'
-import { SupportInviteDialog } from '@/components/common/SupportInviteDialog'
+import { SupportInviteDialog } from '@/components/common/SupportDialog'
 import { StartModeDialog } from '@/components/common/StartModeDialog'
 import { FamilySearchDialog } from '@/components/settings/FamilySearchDialog'
-import { clearStartChoice, fsArrivedNoticeSeen, fsModeReady, markReimportNoticeSeen, markStartChoiceSeen, startChoiceSeen } from '@/lib/fsMode'
+import {
+  clearStartChoice,
+  fsArrivedNoticeSeen,
+  fsModeReady,
+  markStartChoiceSeen,
+  setFsMode,
+  startChoiceSeen
+} from '@/lib/fsMode'
 import { ReimportNoticeDialog } from '@/components/common/ReimportNoticeDialog'
 import { FsSessionDialog } from '@/components/common/FsSessionDialog'
 import { useFsSession } from '@/hooks/useFsSession'
+import { useIssueScans } from '@/hooks/useIssueScans'
 import { FS_SESSION_REQUIRED_EVENT } from '@/lib/fsSession'
-import { isDemo } from '@/lib/demo'
+import { isWeb } from '@/lib/demo'
 import { PersonPanel } from '@/components/person/PersonPanel'
 import { Preloader } from '@/components/common/Preloader'
-import { FsImportPill } from '@/components/common/FsImportPill'
+import { Toaster } from '@/components/ui/toaster'
 
 /** The current sidebar view (a single slot — views are NOT tabs). Tree and board
  *  stay mounted after the first visit so their state survives navigation. */
@@ -87,7 +94,6 @@ function ViewRenderer(): JSX.Element {
       {view === 'todos' && <TodosView />}
       {view === 'audit' && <AuditView />}
       {view === 'calendar' && <CalendarView />}
-      {view === 'changelog' && <ChangelogView />}
       {view === 'settings' && <SettingsView />}
       {view === 'plugin' && <PluginHost />}
       {view === 'plugins' && <PluginsView />}
@@ -131,6 +137,7 @@ function ActiveView(): JSX.Element {
 }
 
 export default function App(): JSX.Element {
+  useIssueScans()
   const refreshAll = useAppStore((s) => s.refreshAll)
   const theme = useTheme((s) => s.theme)
   const animations = useSettings((s) => s.animations)
@@ -152,8 +159,11 @@ export default function App(): JSX.Element {
       clearTimeout(watchdog)
       // Keep the splash up long enough for the growing tree to play out: the
       // tree draws itself in over ~2s, the wordmark, year, edition and tagline
-      // have settled by ~3.2s, then it holds on screen for a beat.
-      const wait = Math.max(0, 5500 - (performance.now() - started))
+      // have settled by ~3.2s, then it holds on screen for a beat. With motion
+      // off it stands there from the start: a short look at it is enough.
+      const still =
+        !useSettings.getState().animations || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const wait = Math.max(0, (still ? 1500 : 5500) - (performance.now() - started))
       setTimeout(() => setReady(true), wait)
     })
     return () => clearTimeout(watchdog)
@@ -167,11 +177,11 @@ export default function App(): JSX.Element {
   }, [])
 
   // Empty database (first launch, after a wipe, or a brand-new tree) → offer
-  // the mode choice (FamilySearch is greyed out / coming soon). An EXISTING
+  // the mode choice, where this build has FamilySearch at all. An EXISTING
   // database (users updating the app) is NEVER touched or nagged: it just keeps
   // working in Manual mode — no dialog, no wipe.
   useEffect(() => {
-    if (!ready || isDemo()) return
+    if (!ready) return
     void (async () => {
       // A profile bootstrapped from NOTHING in this very run (fresh install, or
       // the data folder was wiped/moved) resets the first-launch choices —
@@ -187,17 +197,18 @@ export default function App(): JSX.Element {
       // GEDCOM trees into FS mode (GEDCOM files carry _FSFTID ids), and a live
       // session switched every tree — both raised the expired-session prompt
       // on local trees.
+      if (startChoiceSeen()) return
       const empty = useAppStore.getState().peopleById.size === 0
-      if (empty && !startChoiceSeen()) {
+      if (empty && (await window.api.familysearch.configured().catch(() => false))) {
         setStartOpen(true)
-      } else if (!empty && !startChoiceSeen()) {
-        // Existing users updating from a pre-chooser version (data present but
-        // the choice never made): never nag. The mode is left alone — the
-        // start choice is global, so writing one here would overrule a
-        // FamilySearch tree's own mode after a new tree's chooser was skipped.
-        markStartChoiceSeen()
-        markReimportNoticeSeen()
+        return
       }
+      // Without FamilySearch there is nothing to choose between. And existing
+      // users updating from a pre-chooser version are never nagged; their mode is
+      // left alone — the start choice is global, so writing one here would overrule
+      // a FamilySearch tree's own mode after a new tree's chooser was skipped.
+      markStartChoiceSeen()
+      if (empty) setFsMode(false)
     })()
   }, [ready])
 
@@ -205,23 +216,25 @@ export default function App(): JSX.Element {
   // UNCONDITIONAL: shown exactly once per installation on the next start, no
   // matter which tree is open, which mode it is in, or whether the build has an
   // AppKey. Its earlier data-dependent gating meant an empty tree never saw it.
+  // Only the browser version skips it: FamilySearch does not exist there.
   useEffect(() => {
-    if (!ready || isDemo()) return
+    if (!ready || isWeb()) return
     if (fsArrivedNoticeSeen()) return
     setReimportOpen(true)
   }, [ready])
 
   // Expired FamilySearch session (FS-mode tree, 24h token lapsed): pop the
   // sign-in modal ONCE per app run — afterwards the amber topbar badge keeps
-  // reminding until they sign in.
-  const { status: fsSession, recheck: recheckFsSession } = useFsSession()
+  // reminding until they sign in. Not while a new tree is being set up: that dialog
+  // asks for the sign-in itself.
+  const fsSession = useFsSession()
   const [fsSessionOpen, setFsSessionOpen] = useState(false)
   const fsSessionPrompted = useRef(false)
   useEffect(() => {
-    if (!ready || fsSession !== 'expired' || fsSessionPrompted.current) return
+    if (!ready || fsSession !== 'expired' || fsSessionPrompted.current || startOpen || fsHubOpen) return
     fsSessionPrompted.current = true
     setFsSessionOpen(true)
-  }, [ready, fsSession])
+  }, [ready, fsSession, startOpen, fsHubOpen])
   // A user-initiated FS action (sync, expand, scan…) hit the expired session:
   // always pop the dialog, even if the startup prompt was already shown.
   useEffect(() => {
@@ -230,21 +243,11 @@ export default function App(): JSX.Element {
     return () => window.removeEventListener(FS_SESSION_REQUIRED_EVENT, openIt)
   }, [])
 
-  // The "FamilySearch connection is in development" notice is GONE: the
-  // integration shipped, so announcing it as upcoming would be wrong. The
-  // fsAnnounce IPC + seen-flag stay in place so existing installs (which may
-  // have the flag set) keep working and the support invitation still sequences
-  // correctly below.
-
   // One-time, no-pressure support invitation — shown shortly after launch.
   // Once seen (closed any way), NEVER again (flag stored in the DB).
   useEffect(() => {
     let cancelled = false
     let timer: ReturnType<typeof setTimeout> | undefined
-    if (isDemo()) return
-    // No longer gated on the (removed) FamilySearch announcement having been
-    // seen — that flag is never set on new installs now, which would have
-    // suppressed this invitation forever.
     void window.api.supportInvite
       ?.status()
       .then((seen) => {
@@ -327,8 +330,7 @@ export default function App(): JSX.Element {
   return (
     <MotionConfig reducedMotion={animations ? 'never' : 'always'}>
       <AnimatePresence>{!ready && <Preloader key="preloader" />}</AnimatePresence>
-      <FsImportPill />
-      <div className="flex h-screen w-screen overflow-hidden bg-transparent text-foreground">
+      <div className="flex h-full w-full overflow-hidden bg-transparent text-foreground">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <Topbar />
@@ -338,20 +340,24 @@ export default function App(): JSX.Element {
           </main>
         </div>
         <PersonPanel />
-        <MediaDownloadProgress />
+        <BackgroundWork />
         <GedcomSummaryDialog />
         <GedcomEncodingDialog />
         <FsScanHost />
         <PluginInstallDialog />
         <CommandPalette />
-        <SupportInviteDialog open={supportInviteOpen} onOpenChange={setSupportInviteOpen} />
-          {/* The notice always wins the first slot — the chooser follows once it is
-          dismissed, so a fresh install never gets two stacked modals. */}
-      <StartModeDialog open={startOpen && !reimportOpen} onOpenChange={setStartOpen} onChooseFs={() => setFsHubOpen(true)} />
+        {/* It waits until everything else has been answered. */}
+        <SupportInviteDialog
+          open={supportInviteOpen && ready && !reimportOpen && !startOpen && !fsHubOpen && !fsSessionOpen}
+          onOpenChange={setSupportInviteOpen}
+        />
+        {/* The notice always wins the first slot — the chooser follows once it is
+            dismissed, so a fresh install never gets two stacked modals. */}
+        <StartModeDialog open={startOpen && !reimportOpen} onOpenChange={setStartOpen} onChooseFs={() => setFsHubOpen(true)} />
         <ReimportNoticeDialog open={reimportOpen} onOpenChange={setReimportOpen} />
-        <FsSessionDialog open={fsSessionOpen} onOpenChange={setFsSessionOpen} onSignedIn={() => void recheckFsSession()} />
+        <FsSessionDialog open={fsSessionOpen} onOpenChange={setFsSessionOpen} />
         <FamilySearchDialog open={fsHubOpen} onOpenChange={setFsHubOpen} mandatory />
-        <Toaster theme={theme} position="bottom-right" richColors />
+        <Toaster theme={theme} />
       </div>
     </MotionConfig>
   )

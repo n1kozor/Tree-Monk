@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Family, Person } from '@shared/types'
-import { ancestorIds, buildMonthEvents, parts } from '@/lib/calendar'
+import { buildMonthEvents, parts } from '@/lib/calendar'
 
 function P(id: string, o: Partial<Person> = {}): Person {
   return {
@@ -68,15 +68,6 @@ const fam2 = F('fam2', { husbandId: 'gf', childIds: ['f'] })
 const families = [fam1, fam2]
 const allKinds = { birth: true, death: true, marriage: true }
 
-describe('ancestorIds', () => {
-  it('walks parent families upward (inclusive of root)', () => {
-    expect(ancestorIds('c', families)).toEqual(new Set(['c', 'f', 'm', 'gf']))
-  })
-  it('returns empty set without a root', () => {
-    expect(ancestorIds(undefined, families).size).toBe(0)
-  })
-})
-
 describe('buildMonthEvents', () => {
   it('indexes births/deaths/marriages by day for the given month', () => {
     const r = buildMonthEvents({ month: 5, people, families, peopleById, scopeIds: null, kinds: allKinds })
@@ -84,12 +75,13 @@ describe('buildMonthEvents', () => {
     expect(r.byDay.get(20)?.[0]).toMatchObject({ kind: 'birth', personId: 'f' })
     expect(r.byDay.get(15)?.[0]).toMatchObject({ kind: 'marriage', personId: 'f' })
     expect(r.byDay.get(15)?.[0].partner?.id).toBe('m')
-    expect(r.byDay.get(3)?.[0]).toMatchObject({ kind: 'death', personId: 'f', ageAtDeath: 50 })
+    expect(r.byDay.get(3)?.[0]).toMatchObject({ kind: 'death', personId: 'f', ageAtDeath: 49 }) // died before that year's birthday
   })
 
-  it('counts events whose day is unknown but excludes them from the grid', () => {
+  it('keeps events whose day is unknown apart from the grid', () => {
     const r = buildMonthEvents({ month: 5, people, families, peopleById, scopeIds: null, kinds: allKinds })
-    expect(r.dayUnknown).toBe(1) // grandpa born "1920-05"
+    expect(r.undated.map((e) => e.personId)).toEqual(['gf']) // grandpa, born "1920-05"
+    expect(r.total).toBe(6)
     expect([...r.byDay.values()].flat().some((e) => e.personId === 'gf')).toBe(false)
   })
 
@@ -99,7 +91,7 @@ describe('buildMonthEvents', () => {
   })
 
   it('respects the scope (ancestors only) filter', () => {
-    const scopeIds = ancestorIds('c', families) // excludes "x"
+    const scopeIds = new Set(['c', 'f', 'm', 'gf']) // without "x"
     const r = buildMonthEvents({ month: 5, people, families, peopleById, scopeIds, kinds: allKinds })
     expect([...r.byDay.values()].flat().some((e) => e.personId === 'x')).toBe(false)
     const all = buildMonthEvents({ month: 5, people, families, peopleById, scopeIds: null, kinds: allKinds })

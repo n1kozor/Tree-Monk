@@ -1,28 +1,27 @@
-import * as React from 'react'
-import { cva, type VariantProps } from 'class-variance-authority'
+import type { HTMLAttributes, ReactNode } from 'react'
+import type { LucideIcon } from 'lucide-react'
+import { TONES, type Tone } from '@/components/ui/icon-tile'
 import { cn } from '@/lib/utils'
 
-const badgeVariants = cva(
-  'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors',
-  {
-    variants: {
-      variant: {
-        default: 'border-transparent bg-primary text-primary-foreground',
-        secondary: 'border-transparent bg-secondary text-secondary-foreground',
-        outline: 'text-foreground',
-        accent: 'border-transparent bg-accent text-accent-foreground'
-      }
-    },
-    defaultVariants: { variant: 'default' }
-  }
-)
-
-export interface BadgeProps
-  extends React.HTMLAttributes<HTMLDivElement>,
-    VariantProps<typeof badgeVariants> {}
-
-function Badge({ className, variant, ...props }: BadgeProps): JSX.Element {
-  return <div className={cn(badgeVariants({ variant }), className)} {...props} />
+/** A word or two about what it stands next to. */
+export function Badge({
+  tone = 'quiet',
+  icon: Icon,
+  className,
+  children,
+  ...props
+}: HTMLAttributes<HTMLSpanElement> & { tone?: Tone; icon?: LucideIcon; children: ReactNode }): JSX.Element {
+  return (
+    <span
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium leading-4',
+        TONES[tone],
+        className
+      )}
+      {...props}
+    >
+      {Icon && <Icon className="h-3 w-3 shrink-0" />}
+      {children}
+    </span>
+  )
 }
-
-export { Badge, badgeVariants }

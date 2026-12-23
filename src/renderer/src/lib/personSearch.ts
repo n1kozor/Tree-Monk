@@ -1,4 +1,4 @@
-import { matchesName, nameScore } from './nameMatch'
+import { nameScore } from './nameMatch'
 import { fullName } from './utils'
 import type { Alias, Person } from '@shared/types'
 import { givenWithPatronymic } from '@shared/personName'
@@ -39,15 +39,6 @@ function exactHit(
     ...aliasNames
   ]
   return forms.some((f) => f.trim().toLowerCase().includes(n))
-}
-
-/** Linguistic match against a person's primary name OR any of their aliases. */
-export function personMatches(person: Person, aliasNames: string[], query: string): boolean {
-  if (!query.trim()) return true
-  const exact = exactQuery(query)
-  if (exact !== null) return exactHit(person, aliasNames, exact)
-  if (matchesName(query, fullName(person))) return true
-  return aliasNames.some((n) => matchesName(query, n))
 }
 
 /** Best relevance score across the primary name and aliases (0 = no match). */

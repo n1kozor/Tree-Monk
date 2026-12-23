@@ -1,68 +1,88 @@
 import { useTranslation } from 'react-i18next'
 import { ExternalLink, Heart } from 'lucide-react'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { RevolutQr } from './RevolutQr'
-import { PayPalQr } from './PayPalQr'
+import { Dialog, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog'
+import { PAYPAL_CODE, REVOLUT_CODE } from './supportCodes'
 
-const REVOLUT_URL = 'http://revolut.me/attilaj9nv'
-const PAYPAL_URL = 'https://paypal.me/TreeV1Monk'
+const METHODS = [
+  { name: 'Revolut', page: 'revolut.me/attilaj9nv', code: REVOLUT_CODE },
+  { name: 'PayPal', page: 'paypal.me/TreeV1Monk', code: PAYPAL_CODE }
+]
 
-/**
- * Optional, no-pressure donation prompt. The app stays free forever; this only
- * supports development. Offers Revolut and PayPal — each with a scannable QR
- * (embedded so it works offline) plus a tappable link.
- */
-export function SupportDialog({
-  open,
-  onOpenChange
-}: {
-  open: boolean
-  onOpenChange: (v: boolean) => void
-}): JSX.Element {
+/** The ways to support the work: a code for the phone, a button for this machine. */
+function SupportMethods(): JSX.Element {
   const { t } = useTranslation()
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-3">
+        {METHODS.map(({ name, page, code }) => (
+          <div key={name} className="tm-card flex flex-col items-center gap-3 p-4">
+            {/* Phones read dark on white only, whatever the theme. */}
+            <svg
+              viewBox="0 0 37 37"
+              role="img"
+              aria-label={`${name} QR`}
+              shapeRendering="crispEdges"
+              className="h-32 w-32 rounded-xl bg-white p-2"
+            >
+              <path d={code} />
+            </svg>
+            <Button
+              variant="outline"
+              className="w-full"
+              title={page}
+              onClick={() => void window.api.app.openExternal(`https://${page}`)}
+            >
+              {name}
+              <ExternalLink />
+            </Button>
+          </div>
+        ))}
+      </div>
+      <p className="text-center text-xs text-muted-foreground">{t('support.scan')}</p>
+    </div>
+  )
+}
 
-  const methods = [
-    { name: 'Revolut', label: 'revolut.me/attilaj9nv', url: REVOLUT_URL, Qr: RevolutQr },
-    { name: 'PayPal', label: 'paypal.me/TreeV1Monk', url: PAYPAL_URL, Qr: PayPalQr }
-  ]
+interface OpenProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
 
+/** From the menu, whenever somebody looks for it. */
+export function SupportDialog({ open, onOpenChange }: OpenProps): JSX.Element {
+  const { t } = useTranslation()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Heart className="h-4 w-4 text-primary" />
-            {t('support.title')}
-          </DialogTitle>
-        </DialogHeader>
+        <DialogHeader icon={Heart} tone="family" title={t('support.title')} />
+        <p className="text-sm leading-6">{t('support.intro')}</p>
+        <SupportMethods />
+      </DialogContent>
+    </Dialog>
+  )
+}
 
-        <div className="space-y-3 text-sm">
-          <p className="leading-relaxed text-muted-foreground">{t('support.intro')}</p>
-
-          {methods.map(({ name, label, url, Qr }) => (
-            <div key={name} className="flex items-center gap-3 rounded-xl border border-border/40 p-3">
-              <div className="shrink-0 rounded-lg bg-white p-1.5 ring-1 ring-border">
-                <Qr className="h-24 w-24" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">{name}</p>
-                <p className="mb-2 text-[11px] text-muted-foreground">{t('support.scan')}</p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="w-full gap-1.5"
-                  onClick={() => void window.api.app.openExternal(url)}
-                >
-                  <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{label}</span>
-                </Button>
-              </div>
-            </div>
-          ))}
-
-          <p className="text-center text-[13px] font-medium text-primary">{t('support.thanks')}</p>
-        </div>
+/**
+ * The same as an invitation: once after the first launch and, however it was closed,
+ * never again. Nothing depends on it and nothing is expected.
+ */
+export function SupportInviteDialog({ open, onOpenChange }: OpenProps): JSX.Element {
+  const { t } = useTranslation()
+  const close = (): void => {
+    void window.api.supportInvite?.markSeen?.()
+    onOpenChange(false)
+  }
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && close()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader icon={Heart} tone="family" title={t('supportInvite.title')} />
+        <p className="text-sm leading-6">{t('supportInvite.body')}</p>
+        <SupportMethods />
+        <p className="text-[13px] leading-5 text-muted-foreground">{t('supportInvite.anytime')}</p>
+        <DialogFooter>
+          <Button onClick={close}>{t('supportInvite.ok')}</Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

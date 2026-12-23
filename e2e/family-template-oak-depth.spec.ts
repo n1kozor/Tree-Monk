@@ -1,6 +1,6 @@
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test'
 import { existsSync, readFileSync, writeFileSync } from 'fs'
-import { launchApp } from './helpers'
+import { launchApp, pick } from './helpers'
 
 let app: ElectronApplication
 let window: Page
@@ -9,12 +9,6 @@ test.beforeAll(async () => {
   test.setTimeout(90_000)
   ;({ app, window } = await launchApp())
   expect(await app.evaluate(({ app }) => app.getPath('userData'))).toContain('treemonk-e2e-')
-  await app.evaluate(({ BrowserWindow }) => {
-    for (const window of BrowserWindow.getAllWindows()) {
-      window.webContents.setBackgroundThrottling(false)
-      window.hide()
-    }
-  })
   await window.evaluate(async () => {
     localStorage.setItem('tm_fs_arrived_notice', '1')
     localStorage.setItem('treemonk.lang', 'hu')
@@ -33,7 +27,6 @@ test.beforeAll(async () => {
     await window.api.settings.setDefaultRoot(ids[1])
   })
   await window.reload()
-  await app.evaluate(({ BrowserWindow }) => { for (const window of BrowserWindow.getAllWindows()) window.hide() })
   await window.getByTestId('nav-templates').click()
   await window.getByTestId('template-oak').click()
   await expect(window.getByTestId('template-preview')).toHaveAttribute('data-ready', 'true')
@@ -115,7 +108,7 @@ test('oak keeps its original artwork and uses horizontal nonoverlapping cartouch
   test.setTimeout(90_000)
   const preview = window.getByTestId('template-preview')
   await expect(window.getByTestId('template-generations')).toBeEnabled()
-  await expect(window.getByTestId('template-generations')).toHaveValue('4')
+  await expect(window.getByTestId('template-generations')).toHaveAttribute('data-value', '4')
   await expect(preview.locator('[data-slot]')).toHaveCount(15)
   await expect(preview.locator('svg[role="img"]')).toHaveAttribute('viewBox', '0 0 1536 1024')
   await expect(window.getByTestId('template-show-name')).toBeDisabled()
@@ -124,7 +117,7 @@ test('oak keeps its original artwork and uses horizontal nonoverlapping cartouch
     (window as Window & { originalOakArt?: string | null }).originalOakArt = element.querySelector('image')?.getAttribute('href')
   })
   for (const depth of [5]) {
-    await window.getByTestId('template-generations').selectOption(String(depth))
+    await pick(window, 'template-generations', String(depth))
     await checkDynamicLabels(depth)
     expect(await preview.evaluate(element => element.querySelector('image')?.getAttribute('href') === (window as Window & { originalOakArt?: string | null }).originalOakArt)).toBe(false)
     await expect(preview.locator('[data-footer-title], [data-footer-subtitle]')).toHaveCount(0)
@@ -132,8 +125,8 @@ test('oak keeps its original artwork and uses horizontal nonoverlapping cartouch
     if (depth === 8) await expect(preview.locator('[data-slot="128"]')).toContainText('Friedrich-Wilhelm-128')
     // Export through the application's offscreen renderer: hidden native
     // windows can suspend screenshot composition despite active DOM timers.
-    await window.getByTestId('template-paper').selectOption('A4')
-    await window.getByTestId('template-dpi').selectOption('150')
+    await pick(window, 'template-paper', 'A4')
+    await pick(window, 'template-dpi', '150')
     writeFileSync(info.outputPath(`oak-${depth}-poster.svg`), await preview.innerHTML(), 'utf8')
     const poster = info.outputPath(`oak-${depth}-poster.png`)
     await saveTo(poster)
@@ -141,7 +134,7 @@ test('oak keeps its original artwork and uses horizontal nonoverlapping cartouch
     await expect.poll(() => existsSync(poster), { timeout: 30_000 }).toBe(true)
     await expect(window.getByTestId('template-save-png')).toBeEnabled()
   }
-  await window.getByTestId('template-generations').selectOption('4')
+  await pick(window, 'template-generations', '4')
   await expect(preview).toHaveAttribute('data-ready', 'true')
   await expect(preview.locator('[data-slot]')).toHaveCount(15)
   await expect(preview.locator('svg[role="img"]')).toHaveAttribute('viewBox', '0 0 1536 1024')
@@ -150,8 +143,8 @@ test('oak keeps its original artwork and uses horizontal nonoverlapping cartouch
 
 for (const depth of [5]) test(`oak exports all ${2 ** depth - 1} ancestors at ${depth} generations to PDF and PNG`, async ({}, info) => {
   await window.getByTestId('template-oak').click()
-  await window.getByTestId('template-generations').selectOption(String(depth))
-  await window.getByTestId('template-paper').selectOption('A1')
+  await pick(window, 'template-generations', String(depth))
+  await pick(window, 'template-paper', 'A1')
   await checkDynamicLabels(depth)
   const pdf = info.outputPath(`oak-${depth}-A1.pdf`)
   await saveTo(pdf)
@@ -159,8 +152,8 @@ for (const depth of [5]) test(`oak exports all ${2 ** depth - 1} ancestors at ${
   await expect.poll(() => existsSync(pdf), { timeout: 30_000 }).toBe(true)
   await expect(window.getByTestId('template-save')).toBeEnabled()
   expect(readFileSync(pdf).subarray(0, 5).toString()).toBe('%PDF-')
-  await window.getByTestId('template-paper').selectOption('A4')
-  await window.getByTestId('template-dpi').selectOption('150')
+  await pick(window, 'template-paper', 'A4')
+  await pick(window, 'template-dpi', '150')
   const png = info.outputPath(`oak-${depth}-A4-150dpi.png`)
   await saveTo(png)
   await window.getByTestId('template-save-png').click()

@@ -1,57 +1,46 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ArrowDownUp, BarChart3, GanttChart, HeartHandshake, LayoutGrid, MapPin, Table2, type LucideIcon } from 'lucide-react'
+import { EmptyState } from '@/components/common/EmptyState'
 import {
-  ArrowDownUp,
-  BarChart3,
-  ChevronDown,
-  GanttChart,
-  HeartHandshake,
-  LayoutGrid,
-  MapPin,
-  SlidersHorizontal,
-  Table2,
-  X,
-  type LucideIcon
-} from 'lucide-react'
-import type { EventRecord } from '@shared/types'
-import { Input } from '@/components/ui/input'
-import { Page, PageHeader, PageMeta, PageToolbar, SearchField } from '@/components/layout/Page'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger
-} from '@/components/ui/dropdown-menu'
+  FilterChips,
+  FilterPopover,
+  FilterSection,
+  toggled,
+  YearRange,
+  type FilterChip
+} from '@/components/common/filters'
 import { ScopePicker, useScopedPeople } from '@/components/common/ScopePicker'
+import { SuggestInput } from '@/components/common/SuggestInput'
+import { Page, PageHeader, PageToolbar, SearchField } from '@/components/layout/Page'
+import { Button } from '@/components/ui/button'
+import { Check } from '@/components/ui/check'
+import { Segmented } from '@/components/ui/segmented'
+import { Select } from '@/components/ui/select'
+import { useEscape } from '@/hooks/useEscape'
+import { useFamilyEvents } from '@/hooks/useFamilyEvents'
 import type { DashboardScope } from '@/lib/dashboardScope'
-import { useAppStore } from '@/store/useAppStore'
-import { aliasMap, personScore } from '@/lib/personSearch'
-import { dateSortKey } from '@/lib/dates'
-import { cn, fullName } from '@/lib/utils'
 import {
-  buildFamilyRows,
-  sharedAncestry,
-  unionsPerPerson,
-  type FamilyRow
-} from '@/lib/familyStats'
-import type { FamilySort } from './parts'
+  FAMILY_SORTS,
+  FAMILY_TRAITS,
+  filterFamilies,
+  NO_FAMILY_FILTER,
+  searchFamilies,
+  sortFamilies,
+  type FamilyFilter,
+  type FamilySort
+} from '@/lib/familyFilter'
+import { buildFamilyRows, sharedAncestry } from '@/lib/familyStats'
+import { aliasMap } from '@/lib/personSearch'
+import { formatNumber } from '@/lib/utils'
+import { useAppStore } from '@/store/useAppStore'
 import { FamilyCards } from './FamilyCards'
+import { FamilyDetail } from './FamilyDetail'
+import { FamilyInsights } from './FamilyInsights'
 import { FamilyTable } from './FamilyTable'
 import { FamilyTimeline } from './FamilyTimeline'
-import { FamilyInsights } from './FamilyInsights'
-import { FamilyDetail } from './FamilyDetail'
-import { Segmented } from '@/components/ui/segmented'
 
 type Mode = 'cards' | 'table' | 'timeline' | 'stats'
-type Kind = 'all' | 'married' | 'partner' | 'other'
-type Kids = 'all' | 'with' | 'without'
-const TRAITS = ['related', 'divorced', 'remarriage', 'noDate', 'noPlace', 'oneSpouse'] as const
-type Trait = (typeof TRAITS)[number]
 
 const MODES: { id: Mode; icon: LucideIcon }[] = [
   { id: 'cards', icon: LayoutGrid },
@@ -59,25 +48,20 @@ const MODES: { id: Mode; icon: LucideIcon }[] = [
   { id: 'timeline', icon: GanttChart },
   { id: 'stats', icon: BarChart3 }
 ]
-const SORTS: FamilySort[] = ['marriageAsc', 'marriageDesc', 'children', 'duration', 'name']
 
 const PREFS_KEY = 'treemonk.families'
-function loadPrefs(): { mode: Mode; sort: FamilySort } {
-  try {
-    const p = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null')
-    return {
-      mode: MODES.some((m) => m.id === p?.mode) ? p.mode : 'cards',
-      sort: SORTS.includes(p?.sort) ? p.sort : 'marriageAsc'
-    }
-  } catch {
-    return { mode: 'cards', sort: 'marriageAsc' }
-  }
-}
 
-/** Sortable wedding key: the exact date, else the (estimated) start year. */
-function marriageKey(r: FamilyRow): number | null {
-  if (r.marriageDate) return dateSortKey(r.marriageDate)
-  return r.startYear != null ? r.startYear * 10000 + 9999 : null
+function loadPrefs(): { mode: Mode; sort: FamilySort } {
+  let saved: { mode?: Mode; sort?: FamilySort } | null = null
+  try {
+    saved = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null')
+  } catch {
+    /* unreadable: as if nothing had been saved */
+  }
+  return {
+    mode: MODES.find((m) => m.id === saved?.mode)?.id ?? 'cards',
+    sort: FAMILY_SORTS.find((s) => s === saved?.sort) ?? 'marriageAsc'
+  }
 }
 
 export function FamiliesView(): JSX.Element {
@@ -85,368 +69,213 @@ export function FamiliesView(): JSX.Element {
   const families = useAppStore((s) => s.families)
   const peopleById = useAppStore((s) => s.peopleById)
   const aliases = useAppStore((s) => s.aliases)
+  const events = useFamilyEvents()
 
   const [prefs, setPrefs] = useState(loadPrefs)
-  const setPref = (patch: Partial<typeof prefs>): void =>
-    setPrefs((p) => {
-      const next = { ...p, ...patch }
-      try {
-        localStorage.setItem(PREFS_KEY, JSON.stringify(next))
-      } catch {
-        /* private mode — keep it for this session only */
-      }
-      return next
-    })
   const { mode, sort } = prefs
+  const setPref = (part: Partial<typeof prefs>): void => setPrefs((p) => ({ ...p, ...part }))
+  useEffect(() => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)), [prefs])
 
   const [scope, setScope] = useState<DashboardScope>('all')
-  const scoped = useScopedPeople(scope)
-  const [q, setQ] = useState('')
-  const [kind, setKind] = useState<Kind>('all')
-  const [kids, setKids] = useState<Kids>('all')
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
-  const [place, setPlace] = useState('')
-  const [traits, setTraits] = useState<Set<Trait>>(new Set())
+  const [spouses, setSpouses] = useState(false)
+  const scoped = useScopedPeople(scope, spouses)
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState(NO_FAMILY_FILTER)
+  const change = (part: Partial<FamilyFilter>): void => setFilter((f) => ({ ...f, ...part }))
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
-  // Divorce / separation / wedding events of every family, in one call.
-  const [famEvents, setFamEvents] = useState<Map<string, EventRecord[]>>(new Map())
-  useEffect(() => {
-    let alive = true
-    window.api.events
-      .forAllFamilies()
-      .then((events) => {
-        if (!alive) return
-        const m = new Map<string, EventRecord[]>()
-        for (const e of events) {
-          const arr = m.get(e.ownerId) ?? []
-          arr.push(e)
-          m.set(e.ownerId, arr)
-        }
-        setFamEvents(m)
-      })
-      .catch(() => {
-        /* no events → divorces simply don't show */
-      })
-    return () => {
-      alive = false
-    }
-  }, [families])
-
-  const unions = useMemo(() => unionsPerPerson(families), [families])
-  const allRows = useMemo(() => buildFamilyRows(families, peopleById, famEvents), [families, peopleById, famEvents])
+  const all = useMemo(() => buildFamilyRows(families, peopleById, events), [families, peopleById, events])
   const ancestry = useMemo(
     () =>
       sharedAncestry(
         families,
         new Set(peopleById.keys()),
-        allRows
-          .filter((r) => r.husband && r.wife)
-          .map((r) => ({ familyId: r.family.id, a: r.husband!.id, b: r.wife!.id }))
+        all.flatMap((r) => (r.husband && r.wife ? [{ familyId: r.family.id, a: r.husband.id, b: r.wife.id }] : []))
       ),
-    [families, peopleById, allRows]
+    [families, peopleById, all]
   )
-  const aMap = useMemo(() => aliasMap(aliases), [aliases])
+  const aliasNames = useMemo(() => aliasMap(aliases), [aliases])
+  const found = useMemo(() => {
+    const around = scope === 'all' ? null : new Set(scoped.families.map((f) => f.id))
+    const matching = filterFamilies(around ? all.filter((r) => around.has(r.family.id)) : all, filter, ancestry)
+    return query.trim() ? searchFamilies(matching, query, aliasNames) : sortFamilies(matching, sort, i18n.language)
+  }, [all, scope, scoped, filter, ancestry, query, aliasNames, sort, i18n.language])
 
-  const hasFilters = !!(q.trim() || kind !== 'all' || kids !== 'all' || from || to || place.trim() || traits.size)
-  const clear = (): void => {
-    setQ('')
-    setKind('all')
-    setKids('all')
-    setFrom('')
-    setTo('')
-    setPlace('')
-    setTraits(new Set())
+  useEscape(() => setSelectedId(null), !!selectedId)
+
+  const kinds = {
+    married: t('relationship.married'),
+    partner: t('relationship.partner'),
+    other: t('families.kind.other')
   }
-  const toggleTrait = (k: Trait): void =>
-    setTraits((prev) => {
-      const next = new Set(prev)
-      if (next.has(k)) next.delete(k)
-      else next.add(k)
-      return next
-    })
+  const kids = { with: t('families.kids.with'), without: t('families.kids.without') }
+  const chips: FilterChip[] = [
+    ...(filter.kind ? [{ key: 'kind', label: kinds[filter.kind], onRemove: () => change({ kind: '' }) }] : []),
+    ...(filter.kids ? [{ key: 'kids', label: kids[filter.kids], onRemove: () => change({ kids: '' }) }] : []),
+    ...(filter.from || filter.to
+      ? [
+          {
+            key: 'married',
+            label: `${t('families.detail.wedding')}: ${filter.from || '…'}–${filter.to || '…'}`,
+            onRemove: () => change({ from: '', to: '' })
+          }
+        ]
+      : []),
+    ...(filter.place.trim()
+      ? [{ key: 'place', label: `${t('person.place')}: ${filter.place.trim()}`, onRemove: () => change({ place: '' }) }]
+      : []),
+    ...filter.traits.map((trait) => ({
+      key: trait,
+      label: t(`families.trait.${trait}`),
+      onRemove: () => change({ traits: toggled(filter.traits, trait, false) })
+    }))
+  ]
+  const clear = (): void => setFilter(NO_FAMILY_FILTER)
+  const showAll = (): void => {
+    setQuery('')
+    clear()
+    setScope('all')
+  }
 
-  const rows = useMemo(() => {
-    const inScope = scope === 'all' ? null : new Set(scoped.families.map((f) => f.id))
-    const fromY = parseInt(from, 10)
-    const toY = parseInt(to, 10)
-    const placeN = place.trim().toLowerCase()
-    let list = allRows.filter((r) => {
-      if (inScope && !inScope.has(r.family.id)) return false
-      if (kind !== 'all' && r.kind !== kind) return false
-      if (kids === 'with' && !r.children.length) return false
-      if (kids === 'without' && r.children.length) return false
-      if (!Number.isNaN(fromY) || !Number.isNaN(toY)) {
-        if (r.marriageYear == null) return false
-        if (!Number.isNaN(fromY) && r.marriageYear < fromY) return false
-        if (!Number.isNaN(toY) && r.marriageYear > toY) return false
-      }
-      if (placeN && !(r.marriagePlace ?? '').toLowerCase().includes(placeN)) return false
-      for (const k of traits) {
-        if (k === 'related' && !ancestry.has(r.family.id)) return false
-        if (k === 'divorced' && !r.divorced) return false
-        if (k === 'remarriage' && !r.remarriage) return false
-        if (k === 'noDate' && r.marriageDate) return false
-        if (k === 'noPlace' && r.marriagePlace) return false
-        if (k === 'oneSpouse' && r.husband && r.wife) return false
-      }
-      return true
-    })
-
-    if (q.trim()) {
-      // A search orders by relevance: spouses first, then children, then the
-      // wedding place. Quoted queries stay exact, as on the People page.
-      const placeQ = q.trim().replace(/^["„“”»«]+|["„“”»«]+$/g, '').toLowerCase()
-      const score = (r: FamilyRow): number => {
-        let best = 0
-        for (const p of [r.husband, r.wife]) if (p) best = Math.max(best, personScore(p, aMap.get(p.id) ?? [], q))
-        for (const c of r.children) best = Math.max(best, personScore(c, aMap.get(c.id) ?? [], q) * 0.6)
-        if (placeQ && (r.marriagePlace ?? '').toLowerCase().includes(placeQ)) best = Math.max(best, 30)
-        return best
-      }
-      return list
-        .map((r) => ({ r, s: score(r) }))
-        .filter((x) => x.s > 0)
-        .sort((a, b) => b.s - a.s)
-        .map((x) => x.r)
-    }
-
-    const nameOf = (r: FamilyRow): string =>
-      r.husband ? fullName(r.husband) : r.wife ? fullName(r.wife) : '￿'
-    const byMarriage = (a: FamilyRow, b: FamilyRow, dir: 1 | -1): number => {
-      const ka = marriageKey(a)
-      const kb = marriageKey(b)
-      if (ka == null && kb == null) return nameOf(a).localeCompare(nameOf(b), i18n.language)
-      if (ka == null) return 1
-      if (kb == null) return -1
-      return (ka - kb) * dir
-    }
-    list = [...list].sort((a, b) => {
-      switch (sort) {
-        case 'marriageDesc':
-          return byMarriage(a, b, -1)
-        case 'children':
-          return b.children.length - a.children.length || byMarriage(a, b, 1)
-        case 'duration':
-          return (b.durationYears ?? -1) - (a.durationYears ?? -1) || byMarriage(a, b, 1)
-        case 'name':
-          return nameOf(a).localeCompare(nameOf(b), i18n.language)
-        default:
-          return byMarriage(a, b, 1)
-      }
-    })
-    return list
-  }, [allRows, scope, scoped, kind, kids, from, to, place, traits, ancestry, q, aMap, sort, i18n.language])
-
-  const resetKey = `${mode}|${sort}|${scope}|${q}|${kind}|${kids}|${from}|${to}|${place}|${[...traits].join(',')}`
-  const selectedRow = selectedId ? allRows.find((r) => r.family.id === selectedId) ?? null : null
-
-  // Esc closes the detail panel — unless a person panel is open on top of it.
-  useEffect(() => {
-    if (!selectedId) return
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape' && !useAppStore.getState().selectedPersonId) setSelectedId(null)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [selectedId])
-
-  const empty = families.length === 0
+  const asked = JSON.stringify([scope, spouses, filter, query, sort])
+  const list = { rows: found, ancestry, selectedId, onSelect: setSelectedId, resetKey: asked }
+  const selected = all.find((r) => r.family.id === selectedId)
 
   return (
     <Page data-testid="families-view">
       <PageHeader
         view="families"
-        subtitle={t('families.subtitle')}
-        meta={<PageMeta>{t('families.results', { count: rows.length })}</PageMeta>}
-      />
-      <PageToolbar>
-        <div className="flex flex-wrap items-center gap-3">
-          <SearchField value={q} onChange={setQ} placeholder={t('families.search')} className="max-w-[16rem]" />
-          <ScopePicker value={scope} onChange={setScope} />
+        subtitle={
+          found.length === families.length
+            ? t('stats.nFamilies', { count: families.length })
+            : t('families.foundOf', { found: formatNumber(found.length), count: families.length })
+        }
+        actions={
           <Segmented
-            className="ml-auto"
             value={mode}
             onChange={(id) => setPref({ mode: id })}
             options={MODES.map(({ id, icon: Icon }) => ({
               value: id,
-              icon: <Icon className="h-3.5 w-3.5" />,
-              label: <span className="hidden 2xl:inline">{t(`families.view.${id}`)}</span>,
-              title: t(`families.view.${id}`),
+              icon: <Icon className="h-4 w-4" />,
+              label: t(`families.view.${id}`),
               testId: `families-mode-${id}`
             }))}
           />
-          {mode !== 'stats' && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="h-9 gap-1.5" title={t(`families.sort.${sort}`)}>
-                  <ArrowDownUp className="h-3.5 w-3.5" />
-                  <span className="hidden max-w-[10rem] truncate sm:inline">{t(`families.sort.${sort}`)}</span>
-                  <ChevronDown className="h-3.5 w-3.5 opacity-60" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>{t('people.sortLabel')}</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {SORTS.map((k) => (
-                  <DropdownMenuItem
-                    key={k}
-                    onClick={() => setPref({ sort: k })}
-                    className={cn(sort === k && 'font-semibold text-primary')}
-                  >
-                    {t(`families.sort.${k}`)}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Segmented<Kind>
-            value={kind}
-            onChange={setKind}
-            options={[
-              { value: 'all', label: t('families.kind.all') },
-              { value: 'married', label: t('relationship.married') },
-              { value: 'partner', label: t('relationship.partner') },
-              { value: 'other', label: t('families.kind.other') }
-            ]}
+        }
+      />
+      <PageToolbar>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            placeholder={t('families.search')}
+            className="min-w-44 max-w-xs flex-1"
           />
-          <Segmented<Kids>
-            value={kids}
-            onChange={setKids}
-            options={[
-              { value: 'all', label: t('families.kids.all') },
-              { value: 'with', label: t('families.kids.with') },
-              { value: 'without', label: t('families.kids.without') }
-            ]}
-          />
-          <div className="flex items-center gap-1 rounded-lg border border-border bg-card px-2 py-0.5">
-            <span className="text-xs text-muted-foreground">{t('person.marriage')}</span>
-            <Input
-              type="number"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-              placeholder="—"
-              className="h-7 w-16 border-0 bg-transparent px-1 text-center text-xs shadow-none focus-visible:ring-0"
-            />
-            <span className="text-muted-foreground">–</span>
-            <Input
-              type="number"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-              placeholder="—"
-              className="h-7 w-16 border-0 bg-transparent px-1 text-center text-xs shadow-none focus-visible:ring-0"
-            />
-          </div>
-          <div className="relative">
-            <MapPin className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={place}
-              onChange={(e) => setPlace(e.target.value)}
-              placeholder={t('person.place')}
-              className="h-8 w-44 pl-8 text-xs"
-            />
-          </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="h-8 gap-1.5">
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                {t('families.traitsLabel')}
-                {traits.size > 0 && (
-                  <Badge variant="default" className="h-4 min-w-4 justify-center px-1 text-[10px]">
-                    {traits.size}
-                  </Badge>
-                )}
-                <ChevronDown className="h-3.5 w-3.5 opacity-60" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-72">
-              <DropdownMenuLabel>{t('families.traitsLabel')}</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {TRAITS.map((k) => (
-                <DropdownMenuCheckboxItem
-                  key={k}
-                  checked={traits.has(k)}
-                  onCheckedChange={() => toggleTrait(k)}
-                  onSelect={(e) => e.preventDefault()}
-                >
-                  {t(`families.trait.${k}`)}
-                </DropdownMenuCheckboxItem>
+          <ScopePicker value={scope} onChange={setScope} spouses={spouses} onSpousesChange={setSpouses} />
+          <FilterPopover count={chips.length} onClear={clear}>
+            <FilterSection title={t('relationship.title')}>
+              <Segmented
+                fill
+                size="sm"
+                aria-label={t('relationship.title')}
+                value={filter.kind}
+                onChange={(kind) => change({ kind })}
+                options={[
+                  { value: '', label: t('families.kind.all') },
+                  { value: 'married', label: kinds.married },
+                  { value: 'partner', label: kinds.partner },
+                  { value: 'other', label: kinds.other }
+                ]}
+              />
+            </FilterSection>
+            <FilterSection title={t('person.children')}>
+              <Segmented
+                fill
+                size="sm"
+                aria-label={t('person.children')}
+                value={filter.kids}
+                onChange={(value) => change({ kids: value })}
+                options={[
+                  { value: '', label: t('families.kids.all') },
+                  { value: 'with', label: kids.with },
+                  { value: 'without', label: kids.without }
+                ]}
+              />
+            </FilterSection>
+            <FilterSection title={t('families.detail.wedding')}>
+              <YearRange
+                from={filter.from}
+                to={filter.to}
+                onChange={change}
+                fromLabel={t('families.marriedFrom')}
+                toLabel={t('families.marriedTo')}
+              />
+              <SuggestInput
+                from="place"
+                icon={MapPin}
+                value={filter.place}
+                onValueChange={(place) => change({ place })}
+                placeholder={t('person.place')}
+                aria-label={t('person.place')}
+              />
+            </FilterSection>
+            <FilterSection title={t('families.traitsLabel')}>
+              {FAMILY_TRAITS.map((trait) => (
+                <Check
+                  key={trait}
+                  label={t(`families.trait.${trait}`)}
+                  checked={filter.traits.includes(trait)}
+                  onChange={(on) => change({ traits: toggled(filter.traits, trait, on) })}
+                />
               ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          {hasFilters && (
-            <Button variant="ghost" size="sm" className="h-8 gap-1.5 text-muted-foreground" onClick={clear}>
-              <X className="h-3.5 w-3.5" />
-              {t('people.clear')}
-            </Button>
+            </FilterSection>
+          </FilterPopover>
+          {mode !== 'stats' && (
+            <Select
+              align="end"
+              className="ml-auto"
+              icon={<ArrowDownUp />}
+              label={t('people.sortLabel')}
+              value={sort}
+              onChange={(value) => setPref({ sort: value })}
+              options={FAMILY_SORTS.map((value) => ({ value, label: t(`families.sort.${value}`) }))}
+            />
           )}
         </div>
+        <FilterChips chips={chips} onClear={clear} />
       </PageToolbar>
 
       <div className="relative flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1">
-          {empty ? (
-            <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center text-muted-foreground">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted">
-                <HeartHandshake className="h-7 w-7 opacity-60" />
-              </div>
-              <p className="text-sm font-medium text-foreground">{t('families.empty')}</p>
-              <p className="max-w-md text-xs">{t('families.emptyHint')}</p>
-            </div>
-          ) : rows.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center gap-3 text-muted-foreground">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted">
-                <HeartHandshake className="h-7 w-7 opacity-60" />
-              </div>
-              <p className="text-sm">{t('families.noMatch')}</p>
-              {hasFilters && (
-                <Button variant="outline" size="sm" onClick={clear}>
-                  {t('people.clear')}
-                </Button>
-              )}
-            </div>
+        <div className="flex min-w-0 flex-1 flex-col">
+          {families.length === 0 ? (
+            <EmptyState icon={HeartHandshake} title={t('families.empty')} note={t('families.emptyHint')} />
+          ) : found.length === 0 ? (
+            <EmptyState icon={HeartHandshake} title={t('families.noMatch')}>
+              <Button variant="outline" onClick={showAll}>
+                {t('people.clear')}
+              </Button>
+            </EmptyState>
           ) : mode === 'table' ? (
-            <FamilyTable
-              rows={rows}
-              ancestry={ancestry}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-              sort={sort}
-              onSort={(s) => setPref({ sort: s })}
-              resetKey={resetKey}
-            />
+            <FamilyTable {...list} sort={sort} onSort={(value) => setPref({ sort: value })} />
           ) : mode === 'timeline' ? (
-            <FamilyTimeline rows={rows} selectedId={selectedId} onSelect={setSelectedId} resetKey={resetKey} />
+            <FamilyTimeline {...list} />
           ) : mode === 'stats' ? (
             <FamilyInsights
-              rows={rows}
-              ancestry={ancestry}
-              unions={unions}
-              onSelect={setSelectedId}
+              {...list}
               onShowRelated={() => {
-                setTraits(new Set<Trait>(['related']))
+                change({ traits: ['related'] })
                 setPref({ mode: 'cards' })
               }}
             />
           ) : (
-            <FamilyCards
-              rows={rows}
-              ancestry={ancestry}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-              resetKey={resetKey}
-            />
+            <FamilyCards {...list} />
           )}
         </div>
-        {selectedRow && (
+        {selected && (
           <FamilyDetail
-            key={selectedRow.family.id}
-            row={selectedRow}
-            ancestry={ancestry.get(selectedRow.family.id)}
+            key={selected.family.id}
+            row={selected}
+            ancestry={ancestry.get(selected.family.id)}
             onClose={() => setSelectedId(null)}
           />
         )}

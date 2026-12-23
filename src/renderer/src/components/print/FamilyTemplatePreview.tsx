@@ -1,7 +1,10 @@
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ZoomIn, ZoomOut } from 'lucide-react'
+import { ImageOff, ZoomIn, ZoomOut } from 'lucide-react'
+import { EmptyState } from '@/components/common/EmptyState'
+import { GroupedTool } from '@/components/layout/Canvas'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 
 const MIN_ZOOM = 100
@@ -30,11 +33,9 @@ function constrain(camera: Camera, viewport: Size, ratio: number): Camera {
 }
 
 export function FamilyTemplatePreview({
-  svg, paper, generations, pageWidth, pageHeight, resetKey, ready, error, onRetry
+  svg, pageWidth, pageHeight, resetKey, ready, error, onRetry
 }: {
   svg: string
-  paper: string
-  generations: number
   pageWidth: number
   pageHeight: number
   resetKey: string
@@ -167,18 +168,7 @@ export function FamilyTemplatePreview({
   const scale = camera.zoom / 100
 
   return (
-    <main className="flex min-w-0 flex-1 flex-col bg-muted/30">
-      <div className="space-y-1 border-b border-border px-4 py-2 text-xs text-muted-foreground">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span>{t('templates.preview')} · {paper} · {t('templates.generations', { count: generations })}</span>
-          <div className="flex items-center gap-1">
-            <Button data-testid="template-zoom-out" variant="ghost" size="icon" className="h-7 w-7" aria-label={t('templates.zoomOut')} disabled={!enabled || camera.zoom <= MIN_ZOOM} onClick={() => zoomAt(cameraRef.current.zoom - 25)}><ZoomOut className="h-4 w-4" /></Button>
-            <button data-testid="template-zoom-fit" className="min-w-12 rounded px-1 py-1 text-center tabular-nums hover:bg-accent" title={t('templates.fit')} aria-label={t('templates.fit')} onClick={fit}>{Math.round(camera.zoom)}%</button>
-            <Button data-testid="template-zoom-in" variant="ghost" size="icon" className="h-7 w-7" aria-label={t('templates.zoomIn')} disabled={!enabled || camera.zoom >= MAX_ZOOM} onClick={() => zoomAt(cameraRef.current.zoom + 25)}><ZoomIn className="h-4 w-4" /></Button>
-          </div>
-        </div>
-        <p id={hintId}>{t('templates.navigationHint')}</p>
-      </div>
+    <Card className="flex min-w-0 flex-1 flex-col overflow-hidden">
       <div
         ref={viewportRef}
         data-testid="template-viewport"
@@ -187,7 +177,7 @@ export function FamilyTemplatePreview({
         aria-describedby={hintId}
         tabIndex={0}
         style={{ contain: 'layout paint' }}
-        className={cn('relative min-h-0 flex-1 overflow-hidden overscroll-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary', enabled && 'select-none touch-none', enabled && (dragging ? 'cursor-grabbing' : 'cursor-grab'))}
+        className={cn('relative min-h-0 flex-1 overflow-hidden overscroll-none bg-muted/50 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary', enabled && 'select-none touch-none', enabled && (dragging ? 'cursor-grabbing' : 'cursor-grab'))}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
@@ -212,7 +202,13 @@ export function FamilyTemplatePreview({
           event.stopPropagation()
         }}
       >
-        {error ? <div role="alert" className="space-y-3 p-6 text-center"><p>{t('templates.imageError')}</p><Button variant="outline" onClick={onRetry}>{t('templates.retry')}</Button></div> : (
+        {error ? (
+          <div role="alert" className="flex h-full">
+            <EmptyState icon={ImageOff} title={t('templates.imageError')}>
+              <Button variant="outline" onClick={onRetry}>{t('common.retry')}</Button>
+            </EmptyState>
+          </div>
+        ) : (
           <div
             data-testid="template-preview"
             data-ready={ready}
@@ -225,6 +221,14 @@ export function FamilyTemplatePreview({
           ><Artwork svg={svg} /></div>
         )}
       </div>
-    </main>
+      <footer className="flex h-11 shrink-0 items-center justify-between gap-3 border-t border-border/60 pl-4 pr-2">
+        <p id={hintId} className="truncate text-xs text-muted-foreground">{t('templates.navigationHint')}</p>
+        <div className="flex shrink-0 items-center gap-0.5">
+          <GroupedTool data-testid="template-zoom-out" icon={<ZoomOut />} title={t('templates.zoomOut')} disabled={!enabled || camera.zoom <= MIN_ZOOM} onClick={() => zoomAt(cameraRef.current.zoom - 25)} />
+          <GroupedTool data-testid="template-zoom-fit" className="min-w-14 tabular-nums" title={t('templates.fit')} onClick={fit}>{Math.round(camera.zoom)}%</GroupedTool>
+          <GroupedTool data-testid="template-zoom-in" icon={<ZoomIn />} title={t('templates.zoomIn')} disabled={!enabled || camera.zoom >= MAX_ZOOM} onClick={() => zoomAt(cameraRef.current.zoom + 25)} />
+        </div>
+      </footer>
+    </Card>
   )
 }

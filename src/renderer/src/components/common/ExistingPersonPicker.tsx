@@ -1,167 +1,181 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Search, Users, Heart, MapPin } from 'lucide-react'
-import { useAppStore } from '@/store/useAppStore'
-import { fullName, yearOf } from '@/lib/utils'
-import { aliasMap, personScore } from '@/lib/personSearch'
+import { Check, Heart, MapPin, Search, Users } from 'lucide-react'
 import { PersonAvatar } from '@/components/common/PersonAvatar'
 import { Input } from '@/components/ui/input'
+import { useGrowingLimit } from '@/hooks/useGrowingLimit'
+import { norm } from '@/lib/nameMatch'
+import { aliasMap, personScore } from '@/lib/personSearch'
+import { cn, fullName, lifeYears } from '@/lib/utils'
+import { useAppStore } from '@/store/useAppStore'
 import type { Family, Person } from '@shared/types'
 
-/** Rows mounted per step while scrolling; the full list stays reachable. */
-const PAGE = 80
-
-const lifespan = (p: Person): string => {
-  const b = yearOf(p.birthDate)
-  const d = yearOf(p.deathDate)
-  return b || d ? `${b || '?'}–${d || (p.deceased ? '?' : '')}`.replace(/–$/, '') : ''
+let sorted: { of: Person[]; language: string; people: Person[] } | undefined
+/** Everybody by name — sorted once per list, since every picker opens with it. */
+function peopleByName(of: Person[], language: string): Person[] {
+  if (sorted?.of !== of || sorted.language !== language) {
+    const { compare } = new Intl.Collator(language)
+    const names = new Map(of.map((p) => [p.id, fullName(p)]))
+    sorted = { of, language, people: [...of].sort((a, b) => compare(names.get(a.id)!, names.get(b.id)!)) }
+  }
+  return sorted.people
 }
 
 /**
- * Searchable list of EXISTING people — every one of them, reachable by
- * scrolling. Search is the People page's: accents / synonyms / spelling drift,
- * aliases, either name order, "quoted" for an exact spelling; ranked by
- * relevance. Picking one calls `onPick`. Reused by the "attach existing
- * person" add flows and the godparent picker.
+ * Everybody in the tree, to choose one from. The search is that of the People
+ * page: accents, synonyms and spelling drift, aliases, either order of the names,
+ * "quoted" for the exact spelling; the best match comes first, and those merely
+ * born in a place of that name last.
  */
 export function ExistingPersonPicker({
   onPick,
+  value,
   excludeIds,
   autoFocus = true,
-  placeholder
+  placeholder,
+  className,
+  'data-testid': testId = 'person-picker'
 }: {
   onPick: (person: Person) => void
+  /** Who is chosen now. */
+  value?: string
   excludeIds?: Set<string>
   autoFocus?: boolean
   placeholder?: string
+  /** Of the list, for its height. */
+  className?: string
+  /** What the test ids of its parts begin with. */
+  'data-testid'?: string
 }): JSX.Element {
   const { t, i18n } = useTranslation()
   const people = useAppStore((s) => s.people)
+  const byId = useAppStore((s) => s.peopleById)
   const families = useAppStore((s) => s.families)
   const aliases = useAppStore((s) => s.aliases)
   const [q, setQ] = useState('')
+  /** Whoever was chosen at the start is easy to find: they stand first. */
+  const [first] = useState(value)
 
-  const byId = useMemo(() => new Map(people.map((p) => [p.id, p])), [people])
-  const aMap = useMemo(() => aliasMap(aliases), [aliases])
-  // First birth family / first union per person, indexed once — the rows below
-  // look these up for every visible person.
-  const { childFam, unionFam } = useMemo(() => {
-    const childFam = new Map<string, Family>()
-    const unionFam = new Map<string, Family>()
+  const otherNames = useMemo(() => aliasMap(aliases), [aliases])
+  const { bornInto, unionOf } = useMemo(() => {
+    const bornInto = new Map<string, Family>()
+    const unionOf = new Map<string, Family>()
     for (const f of families) {
-      for (const c of f.childIds) if (!childFam.has(c)) childFam.set(c, f)
-      for (const id of [f.husbandId, f.wifeId]) if (id && !unionFam.has(id)) unionFam.set(id, f)
+      for (const id of f.childIds) if (!bornInto.has(id)) bornInto.set(id, f)
+      for (const id of [f.husbandId, f.wifeId]) if (id && !unionOf.has(id)) unionOf.set(id, f)
     }
-    return { childFam, unionFam }
+    return { bornInto, unionOf }
   }, [families])
 
-  // Distinguishing details so two same-name people (e.g. two "Takács Erzsébet")
-  // can be told apart: birth place, parents, and spouse.
-  const details = (p: Person): { birthPlace: string | null; parents: string; spouse: string | null } => {
-    const shortName = (x?: Person | null): string => (x ? fullName(x) : '')
-    const asChild = childFam.get(p.id)
-    const father = asChild?.husbandId ? byId.get(asChild.husbandId) : null
-    const mother = asChild?.wifeId ? byId.get(asChild.wifeId) : null
-    const parents = [father, mother].map(shortName).filter(Boolean).join(' & ')
-    const spouseFam = unionFam.get(p.id)
-    const spouseId = spouseFam ? (spouseFam.husbandId === p.id ? spouseFam.wifeId : spouseFam.husbandId) : null
-    const spouse = spouseId ? shortName(byId.get(spouseId)) : null
-    return { birthPlace: p.birthPlace, parents, spouse: spouse || null }
+  const found = useMemo(() => {
+    const query = q.trim()
+    const place = norm(query)
+    const score = (p: Person): number =>
+      personScore(p, otherNames.get(p.id) ?? [], query) || (place && norm(p.birthPlace ?? '').includes(place) ? 0.1 : 0)
+    let list = peopleByName(people, i18n.language)
+    if (query) {
+      list = list
+        .map((person) => ({ person, score: score(person) }))
+        .filter((hit) => hit.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .map((hit) => hit.person)
+    } else if (first) {
+      const chosen = byId.get(first)
+      if (chosen) list = [chosen, ...list.filter((p) => p !== chosen)]
+    }
+    return excludeIds ? list.filter((p) => !excludeIds.has(p.id)) : list
+  }, [people, byId, q, first, excludeIds, otherNames, i18n.language])
+
+  const { limit, sentinelRef, scrollerRef } = useGrowingLimit(found.length, q, 60)
+
+  const nameOf = (id?: string | null): string => {
+    const person = id ? byId.get(id) : undefined
+    return person ? fullName(person) : ''
+  }
+  /** What tells two people of the same name apart. */
+  const details = (p: Person): { icon: ReactNode; text: string }[] => {
+    const birth = bornInto.get(p.id)
+    const union = unionOf.get(p.id)
+    return [
+      { icon: <MapPin />, text: p.birthPlace ?? '' },
+      { icon: <Users />, text: [nameOf(birth?.husbandId), nameOf(birth?.wifeId)].filter(Boolean).join(', ') },
+      { icon: <Heart />, text: nameOf(union?.husbandId === p.id ? union.wifeId : union?.husbandId) }
+    ].filter((d) => d.text)
   }
 
-  const results = useMemo(() => {
-    const pool = excludeIds ? people.filter((p) => !excludeIds.has(p.id)) : people
-    const needle = q.trim()
-    if (!needle) {
-      const collator = new Intl.Collator(i18n.language)
-      return [...pool].sort((a, b) => collator.compare(fullName(a), fullName(b)))
+  /** The arrow keys walk from the search field down the list, and back. */
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
+    if (e.key === 'Enter' && e.target instanceof HTMLInputElement && q.trim() && found[0]) {
+      e.preventDefault()
+      onPick(found[0])
     }
-    return pool
-      .map((p) => ({ p, s: personScore(p, aMap.get(p.id) ?? [], needle) }))
-      .filter((x) => x.s > 0)
-      .sort((a, b) => b.s - a.s)
-      .map((x) => x.p)
-  }, [people, q, excludeIds, aMap, i18n.language])
-
-  // Windowed rendering: mount a page of rows and grow as the sentinel at the
-  // bottom of the scroll box comes into view.
-  const [limit, setLimit] = useState(PAGE)
-  useEffect(() => setLimit(PAGE), [q])
-  const listRef = useRef<HTMLDivElement | null>(null)
-  const sentinelRef = useRef<HTMLDivElement | null>(null)
-  useEffect(() => {
-    const el = sentinelRef.current
-    if (!el || limit >= results.length) return
-    const io = new IntersectionObserver(
-      (es) => es[0]?.isIntersecting && setLimit((l) => Math.min(l + PAGE, results.length)),
-      { root: listRef.current, rootMargin: '240px' }
-    )
-    io.observe(el)
-    return () => io.disconnect()
-  }, [limit, results.length])
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    const stops = [...e.currentTarget.querySelectorAll<HTMLElement>('input, button')]
+    const next = stops[stops.indexOf(e.target as HTMLElement) + (e.key === 'ArrowDown' ? 1 : -1)]
+    e.preventDefault()
+    next?.focus()
+  }
 
   return (
-    <div className="flex min-h-0 flex-col gap-2">
+    <div className="flex min-h-0 flex-col gap-2" onKeyDown={onKeyDown}>
       <div className="relative">
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           autoFocus={autoFocus}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder={placeholder ?? t('picker.searchPlaceholder')}
-          className="pl-8"
+          data-testid={`${testId}-search`}
+          className="pl-9"
         />
       </div>
-      <div ref={listRef} data-testid="existing-person-list" className="max-h-64 min-h-0 space-y-0.5 overflow-y-auto pr-1">
-        {results.length === 0 ? (
-          <p className="px-2 py-6 text-center text-xs text-muted-foreground">{t('picker.noResults')}</p>
-        ) : (
-          results.slice(0, limit).map((p) => {
-            const d = details(p)
-            const hasMeta = d.birthPlace || d.parents || d.spouse
-            return (
-              <button
-                key={p.id}
-                onClick={() => onPick(p)}
-                className="flex w-full items-center gap-2.5 overflow-hidden rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-accent/50"
-              >
-                <PersonAvatar personId={p.id} name={fullName(p)} sex={p.sex} className="h-8 w-8 shrink-0 text-[10px]" />
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5">
-                    <span className="min-w-0 truncate text-sm font-medium">{fullName(p)}</span>
-                    {lifespan(p) && (
-                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{lifespan(p)}</span>
-                    )}
-                  </span>
-                  {hasMeta && (
-                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
-                      {d.birthPlace && (
-                        <span className="inline-flex min-w-0 max-w-full items-center gap-0.5">
-                          <MapPin className="h-3 w-3 shrink-0" /> <span className="truncate">{d.birthPlace}</span>
-                        </span>
-                      )}
-                      {d.parents && (
-                        <span className="inline-flex min-w-0 max-w-full items-center gap-0.5">
-                          <Users className="h-3 w-3 shrink-0" /> <span className="truncate">{d.parents}</span>
-                        </span>
-                      )}
-                      {d.spouse && (
-                        <span className="inline-flex min-w-0 max-w-full items-center gap-0.5">
-                          <Heart className="h-3 w-3 shrink-0" /> <span className="truncate">{d.spouse}</span>
-                        </span>
-                      )}
-                    </span>
-                  )}
+      <div
+        ref={scrollerRef}
+        data-testid="existing-person-list"
+        className={cn('max-h-72 min-h-0 overflow-y-auto', className)}
+      >
+        {found.length === 0 && (
+          <p className="px-2 py-6 text-center text-[13px] text-muted-foreground" data-testid={`${testId}-no-results`}>
+            {t('picker.noResults')}
+          </p>
+        )}
+        {found.slice(0, limit).map((p) => {
+          const chosen = p.id === value
+          return (
+            <button
+              key={p.id}
+              type="button"
+              aria-pressed={chosen}
+              onClick={() => onPick(p)}
+              data-testid={`${testId}-person-${p.id}`}
+              className={cn(
+                'flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:bg-accent',
+                chosen && 'tm-chosen hover:bg-primary/20'
+              )}
+            >
+              <PersonAvatar personId={p.id} name={fullName(p)} sex={p.sex} className="h-8 w-8" />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline gap-2">
+                  <span className="min-w-0 truncate text-sm font-medium leading-5">{fullName(p)}</span>
+                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{lifeYears(p)}</span>
                 </span>
-              </button>
-            )
-          })
-        )}
-        {limit < results.length && (
-          <div ref={sentinelRef} className="py-2 text-center text-[11px] text-muted-foreground tabular-nums">
-            {limit} / {results.length}
-          </div>
-        )}
+                <span className="flex min-w-0 items-center gap-2.5 text-xs leading-4 text-muted-foreground">
+                  {details(p).map(({ icon, text }, i) => (
+                    <span
+                      key={i}
+                      className="flex min-w-0 items-center gap-1 first:max-w-[45%] first:shrink-0 [&>svg]:h-3 [&>svg]:w-3 [&>svg]:shrink-0"
+                    >
+                      {icon}
+                      <span className="truncate">{text}</span>
+                    </span>
+                  ))}
+                </span>
+              </span>
+              {chosen && <Check className="h-4 w-4 shrink-0" />}
+            </button>
+          )
+        })}
+        {limit < found.length && <div ref={sentinelRef} className="h-10" />}
       </div>
     </div>
   )

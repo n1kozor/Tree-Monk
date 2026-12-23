@@ -12,8 +12,15 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { ExportGedcomDialog } from '@/components/common/ExportGedcomDialog'
+import { AccessibilityMenu } from '@/components/layout/AccessibilityMenu'
+import { FamilySearchState } from '@/components/layout/FamilySearchState'
+import { GlobalSearch } from '@/components/layout/GlobalSearch'
+import { HelpButton } from '@/components/layout/HelpButton'
+import { LanguageItems, LanguageSwitcher } from '@/components/layout/LanguageSwitcher'
+import { RootSwitcher } from '@/components/layout/RootSwitcher'
+import { WorkspaceSwitcher } from '@/components/layout/WorkspaceSwitcher'
 import { Button } from '@/components/ui/button'
-import { Separator } from '@/components/ui/separator'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,203 +29,127 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { LanguageSwitcher } from './LanguageSwitcher'
-import { WorkspaceSwitcher } from './WorkspaceSwitcher'
-import { RootSwitcher } from './RootSwitcher'
-import { GlobalSearch } from './GlobalSearch'
-import { ExportGedcomDialog } from '@/components/common/ExportGedcomDialog'
-import { importGedcomWithToast } from '@/lib/importGedcom'
-import { UpdateBadge } from '@/components/common/UpdateBadge'
-import { FamilySearchStatusBadge } from './FamilySearchStatusBadge'
-import { LANGUAGES, setLanguage } from '@/i18n'
-import { useAppStore } from '@/store/useAppStore'
-import { useTheme } from '@/store/useTheme'
+import { Separator } from '@/components/ui/separator'
 import { useFsMode } from '@/hooks/useFsMode'
-import { useFsSession } from '@/hooks/useFsSession'
-import { FsSessionDialog } from '@/components/common/FsSessionDialog'
+import { importGedcom } from '@/lib/importGedcom'
+import { useTheme } from '@/store/useTheme'
 
+/** Which tree and whose, the search, and what can be done from every page. */
 export function Topbar(): JSX.Element {
-  const { t, i18n } = useTranslation()
-  const refreshAll = useAppStore((s) => s.refreshAll)
+  const { t } = useTranslation()
   const theme = useTheme((s) => s.theme)
   const toggleTheme = useTheme((s) => s.toggle)
+  // A FamilySearch tree is fed by FamilySearch only.
+  const canImport = !useFsMode()
   const [exportOpen, setExportOpen] = useState(false)
-  const fsMode = useFsMode()
-  const { status: fsSession, recheck: recheckFsSession } = useFsSession()
-  const [fsSessionOpen, setFsSessionOpen] = useState(false)
 
-  const onImportGedcom = async (): Promise<void> => {
-    const res = await importGedcomWithToast(t)
-    if (res) {
-      useAppStore.getState().setGedcomSummary(res)
-      await refreshAll()
-      // Pull any still-remote photos into local storage in the background.
-      void window.api.media.downloadRemote()
-    }
-  }
-
-  const onExportJson = async (): Promise<void> => {
-    const r = await window.api.data.exportJson()
-    if (r) toast.success(t('export.savedTo', { path: r.path }))
-  }
-  const onExportDb = async (): Promise<void> => {
-    const r = await window.api.data.exportDatabase()
+  const save = async (run: () => Promise<{ path: string } | null>): Promise<void> => {
+    const r = await run()
     if (r) toast.success(t('export.savedTo', { path: r.path }))
   }
 
-  const themeTitle = theme === 'dark' ? t('theme.light') : t('theme.dark')
+  const exportItems = (
+    <>
+      <DropdownMenuItem onClick={() => setExportOpen(true)}>
+        <FileText className="h-4 w-4 text-muted-foreground" />
+        GEDCOM
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={() => void save(window.api.data.exportJson)}>
+        <FileJson className="h-4 w-4 text-muted-foreground" />
+        JSON
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={() => void save(window.api.data.exportDatabase)}>
+        <Database className="h-4 w-4 text-muted-foreground" />
+        {t('export.dbFile')}
+      </DropdownMenuItem>
+    </>
+  )
+
+  const ThemeIcon = theme === 'dark' ? Sun : Moon
+  const themeLabel = t(theme === 'dark' ? 'theme.light' : 'theme.dark')
 
   return (
-    <header className="glass-edge relative z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border/40 px-3 lg:px-4">
-      <div className="flex min-w-0 items-center">
-        <WorkspaceSwitcher />
-      </div>
-
-      {/* Global search — between the family-tree picker and the starting person. */}
-      <div className="flex min-w-0 flex-1 justify-center px-2">
+    <header className="glass-edge relative z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border/50 px-6">
+      <WorkspaceSwitcher />
+      <RootSwitcher />
+      <div className="flex min-w-0 flex-1 justify-center px-1 xl:px-4">
         <GlobalSearch />
       </div>
+      <FamilySearchState />
 
-      <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
-        {/* Global starting person ("me") — loudly flags when none is set. */}
-        <RootSwitcher />
-        <Separator orientation="vertical" className="hidden h-6 md:block" />
-        <UpdateBadge />
-        <FamilySearchStatusBadge />
-
-        {/* Roomy screens: the full control row. */}
-        <div className="hidden items-center gap-2 lg:flex">
-          {/* FamilySearch session state (FS-mode trees only): green dot while
-              the token is alive, amber sign-in badge once it expired. */}
-          {fsSession === 'ok' && (
-            <span
-              title={t('fs.connected')}
-              className="flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              FamilySearch
-            </span>
+      <div className="-mr-2.5 flex shrink-0 items-center">
+        {/* With room to spare, everything is one click away… */}
+        <div className="hidden items-center lg:flex">
+          {canImport && (
+            <Button variant="ghost" size="tool" title={t('topbar.import')} onClick={() => void importGedcom(t)}>
+              <Upload />
+              <span className="hidden xl:inline">{t('topbar.import')}</span>
+            </Button>
           )}
-          {fsSession === 'expired' && (
-            <button
-              onClick={() => setFsSessionOpen(true)}
-              title={t('fs.sessionModalTitle')}
-              className="flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-600 transition-colors hover:bg-amber-500/20 dark:text-amber-400"
-            >
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />
-              {t('fs.sessionBadgeExpired')}
-            </button>
-          )}
-          <Separator orientation="vertical" className="h-6" />
-
-          {/* Import a GEDCOM file — Manual mode only (FS mode is strictly FS-fed). */}
-          {!fsMode && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="gap-1.5">
-                  <Upload className="h-4 w-4" />
-                  <span className="hidden xl:inline">{t('topbar.import')}</span>
-                  <ChevronDown className="h-3.5 w-3.5 opacity-60" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => void onImportGedcom()} className="gap-2">
-                  <Upload className="h-4 w-4 text-muted-foreground" /> GEDCOM
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-
-          {/* Export: GEDCOM, a full JSON snapshot, or the raw database file. */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" className="gap-1.5">
-                <Download className="h-4 w-4" />
+              <Button variant="ghost" size="tool" title={t('topbar.export')} className="gap-1.5">
+                <Download />
                 <span className="hidden xl:inline">{t('topbar.export')}</span>
-                <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                <ChevronDown className="!size-4 opacity-60" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => setExportOpen(true)} className="gap-2">
-                <FileText className="h-4 w-4 text-muted-foreground" /> GEDCOM
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => void onExportJson()} className="gap-2">
-                <FileJson className="h-4 w-4 text-muted-foreground" /> JSON
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => void onExportDb()} className="gap-2">
-                <Database className="h-4 w-4 text-muted-foreground" /> {t('export.dbFile')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
+            <DropdownMenuContent align="end">{exportItems}</DropdownMenuContent>
           </DropdownMenu>
-
-          <Button variant="ghost" size="icon" onClick={toggleTheme} title={themeTitle}>
-            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          <Separator orientation="vertical" className="mx-1.5 h-6" />
+          <Button variant="ghost" size="tool" onClick={toggleTheme} title={themeLabel} aria-label={themeLabel}>
+            <ThemeIcon />
           </Button>
-          <Separator orientation="vertical" className="h-6" />
+        </div>
+        <AccessibilityMenu />
+        <HelpButton />
+        <div className="hidden lg:block">
           <LanguageSwitcher />
         </div>
 
-        {/* Tight screens: everything above folds into one ⋯ menu so the bar
-            never collides with the search or the pickers. */}
+        {/* …on a narrow window the rest folds into one menu, so that the bar
+            never pushes the search away. */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              size="icon"
+              size="tool"
               className="lg:hidden"
               title={t('person.moreActions')}
               aria-label={t('person.moreActions')}
             >
-              <MoreHorizontal className="h-4 w-4" />
+              <MoreHorizontal />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            {!fsMode && (
+          <DropdownMenuContent
+            align="end"
+            className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-56 overflow-y-auto"
+          >
+            {canImport && (
               <>
                 <DropdownMenuLabel>{t('topbar.import')}</DropdownMenuLabel>
-                <DropdownMenuItem onClick={() => void onImportGedcom()} className="gap-2">
-                  <Upload className="h-4 w-4 text-muted-foreground" /> GEDCOM
+                <DropdownMenuItem onClick={() => void importGedcom(t)}>
+                  <Upload className="h-4 w-4 text-muted-foreground" />
+                  GEDCOM
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
               </>
             )}
             <DropdownMenuLabel>{t('topbar.export')}</DropdownMenuLabel>
-            <DropdownMenuItem onClick={() => setExportOpen(true)} className="gap-2">
-              <FileText className="h-4 w-4 text-muted-foreground" /> GEDCOM
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => void onExportJson()} className="gap-2">
-              <FileJson className="h-4 w-4 text-muted-foreground" /> JSON
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => void onExportDb()} className="gap-2">
-              <Database className="h-4 w-4 text-muted-foreground" /> {t('export.dbFile')}
-            </DropdownMenuItem>
+            {exportItems}
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={toggleTheme} className="gap-2">
-              {theme === 'dark' ? (
-                <Sun className="h-4 w-4 text-muted-foreground" />
-              ) : (
-                <Moon className="h-4 w-4 text-muted-foreground" />
-              )}
-              {themeTitle}
+            <DropdownMenuItem onClick={toggleTheme}>
+              <ThemeIcon className="h-4 w-4 text-muted-foreground" />
+              {themeLabel}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuLabel>{t('nav.language')}</DropdownMenuLabel>
-            {LANGUAGES.map((lang) => (
-              <DropdownMenuItem
-                key={lang.code}
-                onSelect={() => setLanguage(lang.code)}
-                className={i18n.language === lang.code ? 'gap-2 bg-accent' : 'gap-2'}
-              >
-                <span className="text-base">{lang.flag}</span>
-                <span>{lang.label}</span>
-              </DropdownMenuItem>
-            ))}
+            <LanguageItems />
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
 
       <ExportGedcomDialog open={exportOpen} onOpenChange={setExportOpen} />
-      <FsSessionDialog open={fsSessionOpen} onOpenChange={setFsSessionOpen} onSignedIn={() => void recheckFsSession()} />
-      </header>
+    </header>
   )
 }

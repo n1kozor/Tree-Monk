@@ -1,334 +1,226 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
-import { AlertTriangle, ArrowLeftRight, ArrowRight, Bird, CheckCircle2, ChevronRight, EyeOff, Search, X } from 'lucide-react'
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  Bird,
+  ChevronRight,
+  CircleCheck,
+  EyeOff,
+  Search,
+  TriangleAlert,
+  type LucideIcon
+} from 'lucide-react'
+import type { SanityFix, SanityIssue, SanitySeverity } from '@shared/types'
+import { AvatarStack } from '@/components/common/AvatarStack'
+import { EmptyState } from '@/components/common/EmptyState'
+import { PageBody, PageToolbar, SearchField } from '@/components/layout/Page'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { ScrollArea } from '@/components/ui/scroll-area'
-import { ConfirmDialog } from '@/components/common/ConfirmDialog'
-import { PersonAvatar } from '@/components/common/PersonAvatar'
-import { cn, fullName } from '@/lib/utils'
-import { normalizeDate } from '@/lib/dates'
-import { useDatePlaceholder } from '@/hooks/useDateFormat'
+import { Card } from '@/components/ui/card'
+import { FadeOut } from '@/components/ui/dialog'
+import { IconTile } from '@/components/ui/icon-tile'
+import { Segmented } from '@/components/ui/segmented'
+import { useGrowingLimit } from '@/hooks/useGrowingLimit'
+import { swapRoles } from '@/lib/familyEdits'
+import { norm } from '@/lib/nameMatch'
+import { cn, formatNumber } from '@/lib/utils'
 import { useAppStore } from '@/store/useAppStore'
-import { norm } from '@shared/nameMatch'
-import type { PersonInput, SanityFix, SanityIssue, SanitySeverity } from '@shared/types'
-import { CountBadge, Empty } from './issuesShared'
+import { useIssues } from '@/store/useIssues'
+import { IssueText, issueText } from './IssueText'
+import { MarkDeceasedDialog, type MarkDeceased } from './MarkDeceasedDialog'
+import { SEVERITIES, byRule, type RuleGroup } from './issuesShared'
+import { useSilence } from './useSilence'
 
-/** A rule group with at most this many entries starts expanded. */
+/** A kind of issue with at most this many entries is unfolded at first. */
 const AUTO_OPEN = 8
 
-const SEV_ORDER: Record<SanitySeverity, number> = { high: 0, medium: 1, low: 2 }
-const SEV_TEXT: Record<SanitySeverity, string> = {
-  high: 'text-destructive',
-  medium: 'text-amber-500',
-  low: 'text-sky-500'
-}
-const SEV_BORDER: Record<SanitySeverity, string> = {
-  high: 'border-destructive/40',
-  medium: 'border-amber-500/30',
-  low: 'border-sky-500/25'
+const FIX_ICON: Record<SanityFix['kind'], LucideIcon> = {
+  swapParents: ArrowLeftRight,
+  moveParentSlot: ArrowRight,
+  markDeceased: Bird
 }
 
-/** Modal for the "mark deceased" quick-fix — confirms and optionally adds a death date. */
-function MarkDeceasedDialog({
-  fix,
-  onClose,
-  onApplied
-}: {
-  fix: Extract<SanityFix, { kind: 'markDeceased' }> | null
-  onClose: () => void
-  onApplied: () => void
-}): JSX.Element {
-  const { t } = useTranslation()
-  const datePlaceholder = useDatePlaceholder()
-  const [date, setDate] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  // Reset the date field whenever a different person is targeted.
-  useEffect(() => setDate(''), [fix])
-
-  const apply = async (): Promise<void> => {
-    if (!fix) return
-    setBusy(true)
-    const n = normalizeDate(date)
-    const patch: PersonInput = { deceased: true }
-    if (n) patch.deathDate = n
-    await window.api.people.update(fix.personId, patch)
-    setBusy(false)
-    onApplied()
-    onClose()
-  }
-
-  return (
-    <Dialog open={!!fix} onOpenChange={(v) => !v && !busy && onClose()}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Bird className="h-4 w-4 text-primary" />
-            {t('issues.fix.markDeceasedTitle')}
-          </DialogTitle>
-        </DialogHeader>
-        <div className="space-y-3 text-sm">
-          <p className="text-muted-foreground">{t('issues.fix.markDeceasedBody', { name: fix?.personName ?? '' })}</p>
-          <div className="space-y-1">
-            <Label>{t('issues.fix.deathDateOptional')}</Label>
-            <Input value={date} onChange={(e) => setDate(e.target.value)} placeholder={datePlaceholder} />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" size="sm" onClick={onClose} disabled={busy}>
-            {t('common.cancel')}
-          </Button>
-          <Button size="sm" className="gap-1.5" onClick={apply} disabled={busy}>
-            <Bird className="h-4 w-4" />
-            {t('issues.fix.markDeceasedConfirm')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-/**
- * Logical / biological contradictions from the sanity scan: filter by
- * severity, search by name or detail, grouped by rule (collapsible), with the
- * quick fixes and "false alarm" per entry.
- */
+/** Dates, ages and roles that cannot be right, by what is wrong with them. */
 export function AnomaliesPanel({
-  issues,
-  onRescan,
-  onDataChanged
+  query,
+  onQuery
 }: {
-  issues: SanityIssue[]
-  /** Re-run the scan (after a dismissal). */
-  onRescan: () => Promise<void>
-  /** After a fix that changed the tree: refresh the store, then rescan. */
-  onDataChanged: () => Promise<void>
+  query: string
+  onQuery: (query: string) => void
 }): JSX.Element {
   const { t } = useTranslation()
-  const selectPerson = useAppStore((s) => s.selectPerson)
   const peopleById = useAppStore((s) => s.peopleById)
-  const [sev, setSev] = useState<SanitySeverity | 'all'>('all')
-  const [query, setQuery] = useState('')
-  const [open, setOpen] = useState<Record<string, boolean>>({})
-  const [fixTarget, setFixTarget] = useState<Extract<SanityFix, { kind: 'markDeceased' }> | null>(null)
-  const [dismissTarget, setDismissTarget] = useState<SanityIssue | null>(null)
+  const families = useAppStore((s) => s.families)
+  const refreshAll = useAppStore((s) => s.refreshAll)
+  const { issues, dropIssue } = useIssues()
 
-  const sevCounts = useMemo(() => {
-    const c: Record<SanitySeverity, number> = { high: 0, medium: 0, low: 0 }
-    for (const i of issues) c[i.severity]++
-    return c
-  }, [issues])
+  const [severity, setSeverity] = useState<SanitySeverity | 'all'>('all')
+  const [folded, setFolded] = useState<Record<string, boolean>>({})
+  const [toMark, setToMark] = useState<{ issue: SanityIssue; fix: MarkDeceased } | null>(null)
+  const silence = useSilence()
 
-  const nameOf = useCallback(
-    (p: { id: string; name: string }): string => {
-      const live = peopleById.get(p.id)
-      return live ? fullName(live) : p.name
-    },
-    [peopleById]
-  )
+  const ruleName = (rule: string): string => t(`issues.rules.${rule}`, { defaultValue: rule })
+  const found = useMemo(() => {
+    const words = norm(query)
+    if (!words) return issues ?? []
+    return (issues ?? []).filter((i) =>
+      norm(`${t(`issues.rules.${i.rule}`)} ${issueText(t, peopleById, i)}`).includes(words)
+    )
+  }, [issues, query, peopleById, t])
+  const groups = byRule(found.filter((i) => severity === 'all' || i.severity === severity))
 
-  const groups = useMemo(() => {
-    const needle = norm(query)
-    const raw = query.trim().toLowerCase()
-    const match = (i: SanityIssue): boolean => {
-      if (!raw) return true
-      const hay = [t(`issues.rules.${i.rule}`), i.detail, ...i.people.map(nameOf)].join(' ')
-      return hay.toLowerCase().includes(raw) || (!!needle && norm(hay).includes(needle))
-    }
-    const m = new Map<string, SanityIssue[]>()
-    for (const i of issues) {
-      if (sev !== 'all' && i.severity !== sev) continue
-      if (!match(i)) continue
-      const list = m.get(i.rule) ?? []
-      list.push(i)
-      m.set(i.rule, list)
-    }
-    return [...m]
-      .map(([rule, list]) => ({
-        rule,
-        list,
-        worst: list.reduce<SanitySeverity>((w, i) => (SEV_ORDER[i.severity] < SEV_ORDER[w] ? i.severity : w), 'low')
-      }))
-      .sort((a, b) => SEV_ORDER[a.worst] - SEV_ORDER[b.worst] || b.list.length - a.list.length)
-  }, [issues, sev, query, nameOf, t])
-
-  const isOpen = (rule: string, n: number): boolean => open[rule] ?? (n <= AUTO_OPEN || groups.length === 1)
-
-  /** One-click structural fixes (no dialog): swap the two parents, or move a
-   *  lone parent into the slot matching their sex. */
-  const applyStructuralFix = async (fix: SanityFix): Promise<void> => {
-    if (fix.kind === 'swapParents') {
-      await window.api.families.update(fix.familyId, { husbandId: fix.wifeId, wifeId: fix.husbandId })
-      toast.success(t('issues.fix.swapDone'))
-    } else if (fix.kind === 'moveParentSlot') {
-      await window.api.families.update(
-        fix.familyId,
-        fix.to === 'wife' ? { husbandId: null, wifeId: fix.personId } : { wifeId: null, husbandId: fix.personId }
-      )
-      toast.success(t('issues.fix.moveDone'))
-    } else {
+  const fix = async (issue: SanityIssue, how: SanityFix): Promise<void> => {
+    if (how.kind === 'markDeceased') {
+      setToMark({ issue, fix: how })
       return
     }
-    await onDataChanged()
+    // Somebody alone in the wrong place changes places with nobody.
+    const family = families.find((f) => f.id === how.familyId)
+    if (!family) return
+    dropIssue(issue)
+    await swapRoles(family)
   }
 
-  if (issues.length === 0)
-    return <Empty icon={<CheckCircle2 className="h-10 w-10 text-emerald-500" />} text={t('issues.clean')} />
-
-  const chip = (key: SanitySeverity | 'all', label: string, count: number): JSX.Element => (
-    <button
-      key={key}
-      onClick={() => setSev(key)}
-      className={cn(
-        'flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium transition-colors',
-        sev === key ? 'border-primary/50 bg-primary/10 text-foreground' : 'border-border/40 text-muted-foreground hover:bg-accent'
-      )}
-    >
-      {key !== 'all' && <span className={cn('h-2 w-2 rounded-full bg-current', SEV_TEXT[key])} />}
-      {label}
-      <CountBadge
-        count={count}
-        tone={key === 'high' && count ? 'danger' : key === 'medium' && count ? 'warn' : 'ok'}
-      />
-    </button>
-  )
+  if (issues && !issues.length) return <EmptyState icon={CircleCheck} title={t('issues.clean')} />
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-border/40 px-4 py-2.5">
-        {chip('all', t('issues.sev.all'), issues.length)}
-        {chip('high', t('issues.sev.high'), sevCounts.high)}
-        {chip('medium', t('issues.sev.medium'), sevCounts.medium)}
-        {chip('low', t('issues.sev.low'), sevCounts.low)}
-        <div className="relative ml-auto min-w-[180px] flex-1 sm:max-w-xs">
-          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <input
+    <>
+      <PageToolbar className="pt-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <SearchField
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={onQuery}
             placeholder={t('issues.anomalies.search')}
-            spellCheck={false}
-            className="h-8 w-full rounded-lg border border-border/50 bg-background pl-8 pr-7 text-xs outline-none focus:border-primary"
+            className="min-w-44 flex-1"
           />
-          {query && (
-            <button
-              onClick={() => setQuery('')}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              aria-label={t('common.close')}
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
+          <Segmented
+            value={severity}
+            onChange={setSeverity}
+            options={[
+              { value: 'all' as const, label: t('issues.sev.all'), count: found.length },
+              ...SEVERITIES.map(({ id, dot }) => ({
+                value: id,
+                label: t(`issues.sev.${id}`),
+                icon: <span className={cn('h-2 w-2 rounded-full', dot)} />,
+                count: found.filter((i) => i.severity === id).length
+              }))
+            ]}
+          />
         </div>
-      </div>
+      </PageToolbar>
 
-      {groups.length === 0 ? (
-        <Empty icon={<Search className="h-10 w-10 text-muted-foreground/50" />} text={t('issues.anomalies.noMatch')} />
+      {issues && !groups.length ? (
+        <EmptyState icon={Search} title={t('issues.anomalies.noMatch')}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              onQuery('')
+              setSeverity('all')
+            }}
+          >
+            {t('people.clear')}
+          </Button>
+        </EmptyState>
       ) : (
-        <ScrollArea className="min-h-0 flex-1">
-          <div className="space-y-2 p-4">
-            {groups.map(({ rule, list, worst }) => {
-              const expanded = isOpen(rule, list.length)
-              return (
-                <section key={rule} className="overflow-hidden rounded-xl border border-border/40 bg-secondary/20">
-                  <button
-                    onClick={() => setOpen((o) => ({ ...o, [rule]: !expanded }))}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left transition-colors hover:bg-accent/40"
-                  >
-                    <ChevronRight className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', expanded && 'rotate-90')} />
-                    <AlertTriangle className={cn('h-4 w-4 shrink-0', SEV_TEXT[worst])} />
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{t(`issues.rules.${rule}`, { defaultValue: rule })}</span>
-                    <CountBadge count={list.length} tone={worst === 'high' ? 'danger' : worst === 'medium' ? 'warn' : 'ok'} />
-                  </button>
-                  {expanded && (
-                    <div className="space-y-1.5 border-t border-border/30 p-2">
-                      {list.map((issue) => (
-                        <div key={issue.id} className={cn('rounded-lg border bg-background/50 p-2.5', SEV_BORDER[issue.severity])}>
-                          <p className="text-xs text-muted-foreground">{issue.detail}</p>
-                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                            {issue.people.map((p) => (
-                              <button
-                                key={p.id}
-                                onClick={() => selectPerson(p.id)}
-                                className="flex items-center gap-1.5 rounded-lg bg-secondary/50 px-2 py-0.5 text-xs font-medium hover:bg-primary/15 hover:text-primary"
-                              >
-                                <PersonAvatar
-                                  personId={p.id}
-                                  name={nameOf(p)}
-                                  sex={peopleById.get(p.id)?.sex}
-                                  className="h-4 w-4 text-[8px]"
-                                />
-                                {nameOf(p)}
-                              </button>
-                            ))}
-                            {issue.fixes?.map((fix, fi) => (
-                              <button
-                                key={`${fix.kind}:${fi}`}
-                                onClick={() => (fix.kind === 'markDeceased' ? setFixTarget(fix) : void applyStructuralFix(fix))}
-                                className="flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary hover:bg-primary/20"
-                              >
-                                {fix.kind === 'swapParents' ? (
-                                  <ArrowLeftRight className="h-3 w-3" />
-                                ) : fix.kind === 'moveParentSlot' ? (
-                                  <ArrowRight className="h-3 w-3" />
-                                ) : (
-                                  <Bird className="h-3 w-3" />
-                                )}
-                                {t(`issues.fix.${fix.kind}`)}
-                              </button>
-                            ))}
-                            <button
-                              onClick={() => setDismissTarget(issue)}
-                              title={t('issues.dismissHint')}
-                              className="ml-auto flex items-center gap-1 rounded-lg border border-border/40 px-2 py-0.5 text-xs font-medium text-muted-foreground hover:border-destructive/40 hover:text-destructive"
-                            >
-                              <EyeOff className="h-3 w-3" />
-                              {t('issues.dismiss')}
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </section>
-              )
-            })}
-          </div>
-        </ScrollArea>
+        <PageBody className="space-y-3">
+          {groups.map((group) => (
+            <Rule
+              key={group.rule}
+              group={group}
+              title={ruleName(group.rule)}
+              open={!(folded[group.rule] ?? (group.issues.length > AUTO_OPEN && groups.length > 1))}
+              onOpenChange={(open) => setFolded((all) => ({ ...all, [group.rule]: !open }))}
+              onFix={(issue, how) => void fix(issue, how)}
+              onHide={(issue) => void silence.issue(issue)}
+            />
+          ))}
+        </PageBody>
       )}
 
-      <MarkDeceasedDialog fix={fixTarget} onClose={() => setFixTarget(null)} onApplied={() => void onDataChanged()} />
-
-      <ConfirmDialog
-        open={!!dismissTarget}
-        onOpenChange={(o) => !o && setDismissTarget(null)}
-        title={t('issues.dismissTitle')}
-        confirmLabel={t('issues.dismissConfirm')}
-        onConfirm={async () => {
-          const key = dismissTarget?.key
-          setDismissTarget(null)
-          if (key) {
-            await window.api.sanity.dismiss(key)
-            await onRescan()
-            // Every open profile and side panel keeps its own copy of the scan,
-            // loaded once when the person was opened. Without this they keep
-            // showing an anomaly the user has just silenced — and because
-            // profile tabs stay mounted in the background, even navigating back
-            // to them would not refresh it.
-            window.dispatchEvent(new Event('sanity-changed'))
-          }
-        }}
-      >
-        <p>{t('issues.dismissBody')}</p>
-        {dismissTarget && (
-          <p className="mt-2 rounded-xl border border-border/40 bg-secondary/30 p-2 text-xs text-foreground">
-            {t(`issues.rules.${dismissTarget.rule}`)} — {dismissTarget.detail}
-          </p>
+      <FadeOut>
+        {toMark && (
+          <MarkDeceasedDialog
+            fix={toMark.fix}
+            onClose={() => setToMark(null)}
+            onDone={() => {
+              dropIssue(toMark.issue)
+              return refreshAll()
+            }}
+          />
         )}
-      </ConfirmDialog>
-    </div>
+      </FadeOut>
+    </>
+  )
+}
+
+function Rule({
+  group: { rule, issues, severity },
+  title,
+  open,
+  onOpenChange,
+  onFix,
+  onHide
+}: {
+  group: RuleGroup
+  title: string
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onFix: (issue: SanityIssue, fix: SanityFix) => void
+  onHide: (issue: SanityIssue) => void
+}): JSX.Element {
+  const { t } = useTranslation()
+  const peopleById = useAppStore((s) => s.peopleById)
+  const { limit, sentinelRef } = useGrowingLimit(issues.length, rule, 60)
+  return (
+    <Card className="overflow-hidden">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => onOpenChange(!open)}
+        className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-foreground/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      >
+        <IconTile icon={TriangleAlert} tone={severity.tone} size="sm" />
+        <span className="min-w-0 truncate text-sm font-semibold">{title}</span>
+        <span className="flex-1 text-[13px] tabular-nums text-muted-foreground">{formatNumber(issues.length)}</span>
+        <ChevronRight className={cn('h-4 w-4 text-muted-foreground transition-transform', open && 'rotate-90')} />
+      </button>
+      {open && (
+        <div>
+          {issues.slice(0, limit).map((issue) => (
+            <div
+              key={issue.id}
+              className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border/50 py-1.5 pl-4 pr-2.5 text-[13px]"
+            >
+              <span className="w-11">
+                <AvatarStack people={issue.people.flatMap(({ id }) => peopleById.get(id) ?? [])} size="h-7 w-7" />
+              </span>
+              <span className="min-w-64 flex-1">
+                <IssueText issue={issue} />
+              </span>
+              {issue.fixes?.map((fix) => {
+                const Icon = FIX_ICON[fix.kind]
+                return (
+                  <Button key={fix.kind} size="sm" variant="outline" onClick={() => onFix(issue, fix)}>
+                    <Icon />
+                    {t(`issues.fix.${fix.kind}`)}
+                  </Button>
+                )
+              })}
+              <Button
+                size="sm"
+                variant="ghost"
+                title={t('issues.dismissHint')}
+                onClick={() => onHide(issue)}
+                className="text-muted-foreground"
+              >
+                <EyeOff />
+                {t('issues.dismiss')}
+              </Button>
+            </div>
+          ))}
+          {limit < issues.length && <div ref={sentinelRef} className="h-12" />}
+        </div>
+      )}
+    </Card>
   )
 }

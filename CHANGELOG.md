@@ -2,6 +2,59 @@
 
 All notable changes to TreeMonk are documented here.
 
+## [2.0.2]
+
+### Added
+- Dashboard charts for births and deaths, population, known ancestors, names,
+  places and occupations; every detail opens the people behind it.
+- "Spouses" switch next to the Bloodline, Ancestors and Descendants filters.
+- Research notes that belong to no particular person, and attaching several
+  existing documents at once.
+- More date spellings are recognised ("1850. 03. 12.", "before 1850",
+  "1850 körüli", "1850 r.").
+- Fan chart export with up to 13 generations (9 before).
+
+### Changed
+- Every page shares one frame: the same header, toolbar, filters, pickers,
+  dialogs and empty states. The sidebar is grouped and keeps every entry
+  reachable in low windows. The look of 2.0 stays.
+- The F1 help is rewritten for every page in all nine languages.
+- Qualified dates ("about 1850", "1850 körül") are shown in the language of the
+  app, also in the exported website and on the investigation board. The stored
+  data does not change.
+- Most deletions happen at once and can be undone from the notification.
+  Deleting a person, a document, a board or a family tree still asks first.
+- Search ignores accents everywhere, and name fields offer suggestions
+  everywhere.
+- The loading screen takes 1.5 instead of 5.5 seconds when animations are off.
+
+### Fixed
+- The Bloodline filter counted spouses who married in on the People and Families
+  pages, and the family of a step-parent everywhere.
+- The average number of children was computed in two ways, and obvious typing
+  errors were listed as records.
+- With the US date format, 03/07/1885 typed into a field was stored as 3 July.
+- Undoing the deletion of a person or document failed or left out other names,
+  occupations, attributes, godparents, witnesses, participants, to-dos, research
+  notes and photo tags.
+- Merging two people lost attributes, witnesses, participants, to-dos, photo tags
+  and the FamilySearch ID; undoing a merge deleted what had been added since.
+- The website and index exports of the desktop app ignored the chosen people, and
+  the website showed the years of people marked as confidential.
+- The expired-session window opened on top of the setup of a new tree, a failed
+  FamilySearch import looked finished, and the whole tree was checked for data
+  issues again at every refresh during an import.
+- The map did not open on the places of the family; the Delete key removed cards
+  from the hidden investigation board while another page was open.
+- The local API returned the GEDCOM export as an object instead of text.
+- Messages shown while a dialog is open were blurred and unreadable.
+- The browser version had an empty History page, its local-mode bar covered the
+  tools of the tree and the board, and it offered features that cannot work there.
+
+### Technical
+- 16 unused packages removed, `@radix-ui/react-popover` added.
+- No change to the database structure.
+
 ## [2.0.1]
 
 ### Added

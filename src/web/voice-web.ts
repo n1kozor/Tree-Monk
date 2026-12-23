@@ -72,25 +72,6 @@ export async function unstashVoiceFilesWeb(notes: VoiceNoteSnapshot[]): Promise<
   return back
 }
 
-const notAvailable = (): never => {
-  throw new Error('not-available')
-}
-
-/** Read-only demo: lists what exists, changes nothing. */
-export function demoVoiceApi(): VoiceApi {
-  return {
-    list: async (pid) => VoiceNotes.forPerson(pid),
-    create: async () => notAvailable(),
-    update: async () => notAvailable(),
-    remove: async () => notAvailable(),
-    audio: async () => null,
-    micAccess: async () => 'unknown',
-    requestMic: async () => false,
-    openMicSettings: async () => false
-  }
-}
-
-/** The writable local web app. */
 export function localVoiceApi(): VoiceApi {
   return {
     list: async (pid) => VoiceNotes.forPerson(pid),

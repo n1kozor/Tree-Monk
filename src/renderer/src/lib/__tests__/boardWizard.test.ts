@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { buildInvestigationPlan } from '@/lib/boardWizard'
+import { formatDisplayDate } from '@shared/dates'
 import type { CitationDetail, DocumentRecord, Family, Person, ResearchLog } from '@shared/types'
 
 // Include interpolation values: tests catch guidance aimed at the wrong event.
@@ -34,7 +35,7 @@ type Options = Parameters<typeof buildInvestigationPlan>[0]
 const anchor = mk({ id: 'X' })
 const plan = (changes: Partial<Options> = {}) => buildInvestigationPlan({
   relation: 'father', focus: 'birth', anchor, families: [], peopleById: new Map([['X', anchor]]),
-  documents: [], logs: [], t, ...changes
+  documents: [], logs: [], t, formatDate: date => formatDisplayDate(date, 'iso', 'hu'), ...changes
 })
 const byId = (...people: Person[]) => new Map(people.map(person => [person.id, person]))
 const people = (result: ReturnType<typeof plan>) => result.clues.filter(clue => clue.category === 'people')
@@ -273,5 +274,30 @@ describe('buildInvestigationPlan', () => {
       expect(new Set(result.clues.map(clue => clue.id)).size).toBe(result.clues.length)
       expect(result.clues.filter(clue => clue.category === 'people' || clue.category === 'facts').every(clue => clue.defaultSelected)).toBe(true)
     }
+  })
+
+  it('sees no contradiction in a date that is only about right, in whichever language it says so', () => {
+    const alerts = (birthDate: string, deathDate: string): string[] => {
+      const person = mk({ id: 'X', birthDate, deathDate })
+      return plan({ anchor: person, peopleById: byId(person) }).alerts.map(item => item.id)
+    }
+    expect(alerts('1850', '1849')).toContain('dateOrder')
+    for (const about of ['ABT 1850', 'about 1850', '1850 körül']) expect(alerts(about, '1849')).not.toContain('dateOrder')
+    expect(alerts('after 1850', '1849')).toContain('dateOrder')
+  })
+
+  it('writes every date on the cards the way the user reads dates', () => {
+    const person = mk({ id: 'X', birthDate: 'ABT 1850', christeningDate: '1850-03-07' })
+    const cards = plan({
+      relation: 'self', focus: 'marriage', anchor: person, peopleById: byId(person),
+      families: [fam({ id: 'f', husbandId: 'X', marriageDate: 'before 1875' })],
+      documents: [doc({ id: 'd', date: 'BET 1860 AND 1870' })],
+      citations: [citation({ id: 'c', recordDate: '7 MAR 1851' })],
+      logs: [log({ id: 'l', date: '2026-12-23' })],
+      formatDate: date => formatDisplayDate(date, 'eu', 'hu')
+    }).clues.map(clue => clue.content).join('\n')
+    for (const shown of ['kb. 1850', '07.03.1850', '1875 előtt', '1860 és 1870 között', '07.03.1851', '23.12.2026'])
+      expect(cards).toContain(shown)
+    expect(cards).not.toMatch(/ABT|BET|before|MAR|\d-\d\d/)
   })
 })

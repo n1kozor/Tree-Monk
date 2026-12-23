@@ -28,3 +28,30 @@ test('collapses and re-expands the sidebar', async () => {
     collapsedWidth
   )
 })
+
+test('shows every entry of the menu, however low the window and large the type', async () => {
+  const cut = (): Promise<(string | null)[]> =>
+    window.getByTestId('sidebar').evaluate((sidebar) => {
+      const end = (el: Element): number => el.getBoundingClientRect().bottom
+      const nav = sidebar.querySelector('nav')!
+      const isCut = (el: Element): boolean => end(el) > (nav.contains(el) ? end(nav) : innerHeight)
+      return [...sidebar.querySelectorAll('button')].filter(isCut).map((el) => el.getAttribute('data-testid'))
+    })
+
+  for (const [width, height] of [[1440, 900], [1024, 680]]) {
+    await app.evaluate(
+      ({ BrowserWindow }, [width, height]) => BrowserWindow.getAllWindows().find((win) => win.isVisible())!.setSize(width, height),
+      [width, height]
+    )
+    await expect.poll(() => window.evaluate(() => outerHeight)).toBe(height)
+    for (const size of [/^(Small|Kicsi)$/, /^(Medium|Közepes)$/, /^(Large|Nagy)$/]) {
+      await window.getByTestId('nav-accessibility-flyout').click()
+      await window.getByRole('radio', { name: size }).click()
+      await window.keyboard.press('Escape')
+      for (const state of ['open', 'folded']) {
+        expect(await cut(), `${height}, ${size}, ${state}`).toEqual([])
+        await window.getByTestId('toggle-sidebar').click()
+      }
+    }
+  }
+})

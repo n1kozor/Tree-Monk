@@ -1,50 +1,65 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  ArrowDownUp,
   File,
   FileText,
   FileType,
   Film,
   Image as ImageIcon,
-  LayoutGrid,
+  Images,
   Link2,
   Upload,
   Users,
-  X
+  type LucideIcon
 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Page, PageHeader, PageMeta, PageToolbar, SearchField } from '@/components/layout/Page'
-import { ScrollArea } from '@/components/ui/scroll-area'
-import { ConfirmDialog, toastUndo } from '@/components/common/ConfirmDialog'
-import { useAppStore } from '@/store/useAppStore'
-import { cn, fullName } from '@/lib/utils'
-import { canView, fileCategory } from '@/lib/docCategory'
-import { DocumentThumb } from './DocumentThumb'
-import { NameDialog } from '@/components/common/NameDialog'
-import { AttachToPeopleDialog } from '@/components/person/AttachToPeopleDialog'
-import { DocumentViewerDialog } from './DocumentViewerDialog'
 import type { DocumentRecord } from '@shared/types'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { toastUndo } from '@/lib/toastUndo'
+import { EmptyState } from '@/components/common/EmptyState'
+import { FilterChips, FilterPopover, FilterSection } from '@/components/common/filters'
+import { NameDialog } from '@/components/common/NameDialog'
+import { Page, PageBody, PageHeader, PageToolbar, SearchField } from '@/components/layout/Page'
+import { AttachToPeopleDialog } from '@/components/person/AttachToPeopleDialog'
+import { Button } from '@/components/ui/button'
+import { FadeOut } from '@/components/ui/dialog'
+import { Segmented } from '@/components/ui/segmented'
+import { Select } from '@/components/ui/select'
+import { useGrowingLimit } from '@/hooks/useGrowingLimit'
+import { canView, fileCategory, type DocCategory } from '@/lib/docCategory'
+import {
+  DOCUMENT_SORTS,
+  filterDocuments,
+  NO_DOCUMENT_FILTER,
+  sortDocuments,
+  type DocumentFilter,
+  type DocumentSort
+} from '@/lib/documentFilter'
+import { formatNumber, fullName } from '@/lib/utils'
+import { useAppStore } from '@/store/useAppStore'
+import { DocumentThumb } from './DocumentThumb'
+import { DocumentViewerDialog } from './DocumentViewerDialog'
 
-type TypeFilter = 'all' | 'image' | 'pdf' | 'doc' | 'media' | 'link' | 'other'
-type AttachFilter = 'all' | 'attached' | 'unattached'
-type SortKey = 'newest' | 'oldest' | 'title' | 'date'
-
-const TYPE_FILTERS: { id: TypeFilter; icon: typeof File; labelKey: string }[] = [
-  { id: 'all', icon: LayoutGrid, labelKey: 'documents.typeAll' },
-  { id: 'image', icon: ImageIcon, labelKey: 'documents.typeImage' },
-  { id: 'pdf', icon: FileText, labelKey: 'documents.typePdf' },
-  { id: 'doc', icon: FileType, labelKey: 'documents.typeDoc' },
-  { id: 'media', icon: Film, labelKey: 'documents.typeMedia' },
-  { id: 'link', icon: Link2, labelKey: 'documents.typeLink' },
-  { id: 'other', icon: File, labelKey: 'documents.typeOther' }
+const TYPES: { id: DocCategory; icon: LucideIcon; label: string }[] = [
+  { id: 'image', icon: ImageIcon, label: 'documents.typeImage' },
+  { id: 'pdf', icon: FileText, label: 'documents.typePdf' },
+  { id: 'doc', icon: FileType, label: 'documents.typeDoc' },
+  { id: 'media', icon: Film, label: 'documents.typeMedia' },
+  { id: 'link', icon: Link2, label: 'documents.typeLink' },
+  { id: 'other', icon: File, label: 'documents.typeOther' }
 ]
 
-const fileName = (s: string): string => s.split(/[\\/]/).pop() ?? s
+const SORT_LABELS: Record<DocumentSort, string> = {
+  newest: 'documents.sortNewest',
+  oldest: 'documents.sortOldest',
+  date: 'documents.sortDate',
+  title: 'documents.sortTitle'
+}
 
 export function DocumentsView(): JSX.Element {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const documents = useAppStore((s) => s.documents)
-  const people = useAppStore((s) => s.people)
+  const peopleById = useAppStore((s) => s.peopleById)
   const refreshDocuments = useAppStore((s) => s.refreshDocuments)
   const refreshPeople = useAppStore((s) => s.refreshPeople)
   const bumpSources = useAppStore((s) => s.bumpSources)
@@ -54,298 +69,236 @@ export function DocumentsView(): JSX.Element {
   const [managing, setManaging] = useState<DocumentRecord | null>(null)
 
   // Open the viewer for a document chosen in the global search.
-  const docFocusId = useAppStore((s) => s.documentFocusId)
-  const docFocusNonce = useAppStore((s) => s.documentFocusNonce)
+  const focusId = useAppStore((s) => s.documentFocusId)
+  const focusNonce = useAppStore((s) => s.documentFocusNonce)
   useEffect(() => {
-    if (!docFocusId) return
-    const d = documents.find((x) => x.id === docFocusId)
-    if (d) setActive(d)
+    const wanted = focusId && documents.find((d) => d.id === focusId)
+    if (wanted) setActive(wanted)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [docFocusNonce])
+  }, [focusNonce])
 
-  const [q, setQ] = useState('')
-  const [type, setType] = useState<TypeFilter>('all')
-  const [attach, setAttach] = useState<AttachFilter>('all')
-  const [sort, setSort] = useState<SortKey>('newest')
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState(NO_DOCUMENT_FILTER)
+  const change = (part: Partial<DocumentFilter>): void => setFilter((f) => ({ ...f, ...part }))
+  const [sort, setSort] = useState<DocumentSort>('newest')
 
-  const onImport = async (): Promise<void> => {
+  const namesOf = useMemo(
+    () =>
+      (d: DocumentRecord): string[] =>
+        d.personIds.flatMap((id) => {
+          const person = peopleById.get(id)
+          return person ? [fullName(person)] : []
+        }),
+    [peopleById]
+  )
+  const found = useMemo(
+    () =>
+      sortDocuments(
+        filterDocuments(documents, filter, query, (d) => [...namesOf(d), t(`documents.kinds.${d.kind}`)].join(' ')),
+        sort,
+        i18n.language
+      ),
+    [documents, filter, query, namesOf, sort, t, i18n.language]
+  )
+  const types = useMemo(() => {
+    const present = new Set(documents.map(fileCategory))
+    return TYPES.filter((type) => present.has(type.id))
+  }, [documents])
+  // What the viewer pages through: every picture and link among those shown.
+  const viewable = useMemo(() => found.filter(canView), [found])
+  const { limit, sentinelRef, scrollerRef } = useGrowingLimit(found.length, JSON.stringify([query, filter, sort]), 150)
+
+  const importFiles = async (): Promise<void> => {
     await window.api.documents.import()
     await refreshDocuments()
   }
 
-  const nameById = useMemo(() => new Map(people.map((p) => [p.id, fullName(p)])), [people])
-
-  const hasFilters = !!(q.trim() || type !== 'all' || attach !== 'all')
-
-  const filtered = useMemo(() => {
-    const needle = q.trim().toLowerCase()
-    const list = documents.filter((d) => {
-      if (type !== 'all' && fileCategory(d) !== type) return false
-      if (attach === 'attached' && d.personIds.length === 0) return false
-      if (attach === 'unattached' && d.personIds.length > 0) return false
-      if (needle) {
-        const names = d.personIds.map((id) => nameById.get(id) ?? '').join(' ')
-        const hay = `${d.title} ${d.description ?? ''} ${fileName(d.filePath)} ${names} ${t(
-          `documents.kinds.${d.kind}`
-        )}`.toLowerCase()
-        if (!hay.includes(needle)) return false
-      }
-      return true
-    })
-    const cmp = (a: DocumentRecord, b: DocumentRecord): number => {
-      switch (sort) {
-        case 'oldest':
-          return a.createdAt.localeCompare(b.createdAt)
-        case 'title':
-          return (a.title || '￿').localeCompare(b.title || '￿')
-        case 'date': {
-          // Documents with their own date first (newest), undated last.
-          if (!a.date && !b.date) return b.createdAt.localeCompare(a.createdAt)
-          if (!a.date) return 1
-          if (!b.date) return -1
-          return b.date.localeCompare(a.date)
-        }
-        case 'newest':
-        default:
-          return b.createdAt.localeCompare(a.createdAt)
-      }
-    }
-    return [...list].sort(cmp)
-  }, [documents, q, type, attach, sort, nameById, t])
-
-  // The pageable viewer steps through every viewable doc (images + remote links)
-  // of the current filtered view.
-  const viewable = useMemo(() => filtered.filter(canView), [filtered])
-
-  // Windowed rendering: only the first `limit` cards are mounted; a sentinel at
-  // the end grows it as the user scrolls. Thousands of photos thus never create
-  // thousands of DOM nodes at once. Reset whenever the filtered set changes.
-  const PAGE = 150
-  const [limit, setLimit] = useState(PAGE)
-  useEffect(() => setLimit(PAGE), [q, type, attach, sort, documents.length])
-  const sentinelRef = useRef<HTMLDivElement | null>(null)
-  useEffect(() => {
-    const el = sentinelRef.current
-    if (!el || limit >= filtered.length) return
-    const io = new IntersectionObserver(
-      (entries) => entries[0]?.isIntersecting && setLimit((l) => Math.min(l + PAGE, filtered.length)),
-      { rootMargin: '800px' }
-    )
-    io.observe(el)
-    return () => io.disconnect()
-  }, [limit, filtered.length])
-  const shown = useMemo(() => filtered.slice(0, limit), [filtered, limit])
-
-  // Images and remote links open in the in-app viewer (a link that turns out not
-  // to be an image falls back to the browser); other files open in the OS app.
-  const openDoc = (d: DocumentRecord): void => {
-    if (canView(d)) setActive(d)
-    else void window.api.documents.open(d.id)
-  }
-
-  const attachedNames = useMemo(() => {
-    if (!deleting) return []
-    return deleting.personIds.map((id) => nameById.get(id)).filter((n): n is string => !!n)
-  }, [deleting, nameById])
-
-  const confirmDelete = async (): Promise<void> => {
+  const remove = async (): Promise<void> => {
     if (!deleting) return
-    const snap = await window.api.documents.remove(deleting.id)
-    await Promise.all([refreshDocuments(), refreshPeople()])
+    const refresh = (): Promise<unknown> => Promise.all([refreshDocuments(), refreshPeople()])
+    const snapshot = await window.api.documents.remove(deleting.id)
+    await refresh()
     setDeleting(null)
-    if (snap) {
-      toastUndo(t('delete.docDeleted'), t('common.undo'), async () => {
-        await window.api.documents.restore(snap)
-        await Promise.all([refreshDocuments(), refreshPeople()])
+    if (snapshot) {
+      toastUndo(t('delete.docDeleted'), async () => {
+        await window.api.documents.restore(snapshot)
+        await refresh()
       })
     }
   }
 
-  const clear = (): void => {
-    setQ('')
-    setType('all')
-    setAttach('all')
-  }
-
-  const attachBtn = (value: AttachFilter, label: string): JSX.Element => (
-    <button
-      onClick={() => setAttach(value)}
-      className={cn(
-        'rounded-xl px-2.5 py-1 text-xs font-medium transition-colors',
-        attach === value
-          ? 'bg-background text-foreground shadow-[inset_0_1px_0_hsl(var(--glass-highlight)/0.4)] ring-1 ring-primary/20'
-          : 'text-muted-foreground hover:text-foreground'
-      )}
-    >
-      {label}
-    </button>
+  const attached = { yes: t('documents.attached'), no: t('documents.unattachedShort') }
+  const chips = filter.attached
+    ? [{ key: 'attached', label: attached[filter.attached], onRemove: () => change({ attached: '' }) }]
+    : []
+  const importButton = (
+    <Button onClick={() => void importFiles()}>
+      <Upload />
+      {t('documents.import')}
+    </Button>
   )
+  const deletingNames = deleting ? namesOf(deleting) : []
 
   return (
     <Page>
       <PageHeader
         view="documents"
-        subtitle={t('documents.subtitle')}
-        meta={<PageMeta>{t('documents.results', { count: filtered.length })}</PageMeta>}
-        actions={
-          <Button size="sm" className="h-9 gap-2" onClick={onImport}>
-            <Upload className="h-4 w-4" />
-            {t('documents.import')}
-          </Button>
+        subtitle={
+          found.length === documents.length
+            ? t('documents.count', { count: documents.length })
+            : t('documents.foundOf', { found: formatNumber(found.length), count: documents.length })
         }
+        actions={importButton}
       />
-      {/* ---- Toolbar ---- */}
       <PageToolbar>
-        <SearchField value={q} onChange={setQ} placeholder={t('documents.search')} />
-
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Type chips */}
-          <div className="flex flex-wrap items-center gap-1">
-            {TYPE_FILTERS.map(({ id, icon: Icon, labelKey }) => (
-              <button
-                key={id}
-                onClick={() => setType(id)}
-                className={cn(
-                  'flex items-center gap-1.5 rounded-xl border px-2 py-1 text-xs font-medium transition-colors',
-                  type === id
-                    ? 'border-primary bg-primary/15 text-primary'
-                    : 'border-border/40 text-muted-foreground hover:bg-accent'
-                )}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {t(labelKey)}
-              </button>
-            ))}
-          </div>
-
-          <div className="h-5 w-px bg-border" />
-
-          {/* Attachment segmented */}
-          <div className="flex items-center gap-0.5 rounded-xl bg-secondary/40 p-0.5">
-            {attachBtn('all', t('documents.attachAll'))}
-            {attachBtn('attached', t('documents.attached'))}
-            {attachBtn('unattached', t('documents.unattachedShort'))}
-          </div>
-
-          <div className="h-5 w-px bg-border" />
-
-          {/* Sort */}
-          <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value as SortKey)}
-            className="h-8 rounded-xl border border-border/40 bg-background px-2 text-xs text-foreground outline-none focus:border-primary"
-            title={t('documents.sort')}
-          >
-            <option value="newest">{t('documents.sortNewest')}</option>
-            <option value="oldest">{t('documents.sortOldest')}</option>
-            <option value="date">{t('documents.sortDate')}</option>
-            <option value="title">{t('documents.sortTitle')}</option>
-          </select>
-
-          {hasFilters && (
-            <Button variant="ghost" size="sm" className="h-8 gap-1.5" onClick={clear}>
-              <X className="h-3.5 w-3.5" />
-              {t('documents.clear')}
-            </Button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            placeholder={t('documents.search')}
+            className="min-w-44 max-w-xs flex-1"
+          />
+          {types.length > 1 && (
+            <Segmented
+              aria-label={t('documents.kind')}
+              value={filter.type}
+              onChange={(type) => change({ type })}
+              options={[
+                { value: '', label: t('documents.typeAll') },
+                ...types.map(({ id, icon: Icon, label }) => ({
+                  value: id,
+                  icon: <Icon className="h-3.5 w-3.5" />,
+                  label: t(label)
+                }))
+              ]}
+            />
           )}
+          <FilterPopover count={chips.length} onClear={() => change({ attached: '' })}>
+            <FilterSection title={t('documents.attachedTitle')}>
+              <Segmented
+                fill
+                size="sm"
+                aria-label={t('documents.attachedTitle')}
+                value={filter.attached}
+                onChange={(value) => change({ attached: value })}
+                options={[
+                  { value: '', label: t('documents.attachAll') },
+                  { value: 'yes', label: attached.yes },
+                  { value: 'no', label: attached.no }
+                ]}
+              />
+            </FilterSection>
+          </FilterPopover>
+          <Select
+            align="end"
+            className="ml-auto"
+            icon={<ArrowDownUp />}
+            label={t('people.sortLabel')}
+            value={sort}
+            onChange={setSort}
+            options={DOCUMENT_SORTS.map((value) => ({ value, label: t(SORT_LABELS[value]) }))}
+          />
         </div>
+        <FilterChips chips={chips} onClear={() => change({ attached: '' })} />
       </PageToolbar>
 
-      {/* ---- Results ---- */}
       {documents.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center">
-          <p className="text-sm text-muted-foreground">{t('documents.empty')}</p>
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3">
-          <p className="text-sm text-muted-foreground">{t('documents.noMatch')}</p>
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={clear}>
-            <X className="h-3.5 w-3.5" />
-            {t('documents.clear')}
+        <EmptyState icon={Images} title={t('documents.empty')} note={t('documents.emptyHint')}>
+          {importButton}
+        </EmptyState>
+      ) : found.length === 0 ? (
+        <EmptyState icon={Images} title={t('documents.noMatch')}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setQuery('')
+              setFilter(NO_DOCUMENT_FILTER)
+            }}
+          >
+            {t('people.clear')}
           </Button>
-        </div>
+        </EmptyState>
       ) : (
-        <ScrollArea className="min-h-0 flex-1">
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3 px-6 py-4">
-            {shown.map((d) => (
+        <PageBody ref={scrollerRef}>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-3">
+            {found.slice(0, limit).map((d) => (
               <DocumentThumb
                 key={d.id}
                 doc={d}
-                onClick={() => openDoc(d)}
+                // Everything else opens in the program the system has for it.
+                onClick={() => (canView(d) ? setActive(d) : void window.api.documents.open(d.id))}
                 onDelete={() => setDeleting(d)}
                 onRename={() => setRenaming(d)}
                 onManagePeople={() => setManaging(d)}
-                attachedTo={d.personIds.map((id) => nameById.get(id)).filter((n): n is string => !!n)}
+                attachedTo={namesOf(d)}
               />
             ))}
           </div>
-          {limit < filtered.length && (
-            <div ref={sentinelRef} className="flex items-center justify-center py-6 text-xs text-muted-foreground">
-              {t('documents.loadingMore', { shown: limit, total: filtered.length, defaultValue: '{{shown}} / {{total}}' })}
-            </div>
-          )}
-        </ScrollArea>
+          {limit < found.length && <div ref={sentinelRef} className="h-16" />}
+        </PageBody>
       )}
 
       <DocumentViewerDialog list={viewable} active={active} onActiveChange={setActive} />
 
-      {deleting && (
-        <ConfirmDialog
-          open={!!deleting}
-          onOpenChange={(o) => !o && setDeleting(null)}
-          title={t('delete.docTitle', { name: deleting.title || t('common.untitled') })}
-          confirmLabel={t('common.delete')}
-          onConfirm={confirmDelete}
-        >
-          {attachedNames.length > 0 ? (
-            <>
-              <p className="mb-2">{t('delete.docAttached')}</p>
-              <ul className="mb-2 space-y-1 rounded-xl border border-border/40 bg-secondary/40 p-2">
-                {attachedNames.map((n) => (
-                  <li key={n} className="flex items-center gap-2 text-foreground">
-                    <Users className="h-3.5 w-3.5 text-muted-foreground" /> {n}
-                  </li>
-                ))}
-              </ul>
-              <p>{t('delete.docConsequence')}</p>
-            </>
-          ) : (
-            <p>{t('delete.docUnattached')}</p>
-          )}
-        </ConfirmDialog>
-      )}
+      <FadeOut>
+        {deleting && (
+          <ConfirmDialog
+            open
+            onOpenChange={(open) => !open && setDeleting(null)}
+            title={t('delete.docTitle', { name: deleting.title || t('common.untitled') })}
+            confirmLabel={t('common.delete')}
+            onConfirm={remove}
+          >
+            {deletingNames.length > 0 ? (
+              <>
+                <p>{t('delete.docAttached')}</p>
+                <ul className="my-2 space-y-1 rounded-xl bg-secondary/50 p-3">
+                  {deletingNames.map((name, i) => (
+                    <li key={i} className="flex items-center gap-2 text-foreground">
+                      <Users className="h-3.5 w-3.5 text-muted-foreground" /> {name}
+                    </li>
+                  ))}
+                </ul>
+                <p>{t('delete.docConsequence')}</p>
+              </>
+            ) : (
+              <p>{t('delete.docUnattached')}</p>
+            )}
+          </ConfirmDialog>
+        )}
+      </FadeOut>
 
       <NameDialog
         open={renaming !== null}
-        onOpenChange={(v) => !v && setRenaming(null)}
+        onOpenChange={(open) => !open && setRenaming(null)}
         title={t('common.rename')}
         initial={renaming?.title ?? ''}
         placeholder={t('person.srcTitle')}
         submitLabel={t('common.save')}
         onSubmit={async (name) => {
-          if (renaming) {
-            await window.api.documents.update(renaming.id, { title: name.trim() })
-            setRenaming(null)
-            await refreshDocuments()
-          }
+          if (!renaming) return
+          await window.api.documents.update(renaming.id, { title: name.trim() })
+          setRenaming(null)
+          await refreshDocuments()
         }}
       />
 
-      {managing && (
-        <AttachToPeopleDialog
-          open
-          onClose={() => setManaging(null)}
-          sourcePersonId={managing.personIds[0]}
-          label={managing.title?.trim() || managing.filePath}
-          currentIds={managing.personIds}
-          attach={(pid) => window.api.documents.attach(managing.id, pid)}
-          onDetach={(pid) => window.api.documents.detach(managing.id, pid)}
-          onAttached={async () => {
-            await refreshDocuments()
-            bumpSources()
-          }}
-        />
-      )}
+      <FadeOut>
+        {managing && (
+          <AttachToPeopleDialog
+            onClose={() => setManaging(null)}
+            sourcePersonId={managing.personIds[0]}
+            label={managing.title?.trim() || managing.filePath}
+            currentIds={managing.personIds}
+            attach={(personId) => window.api.documents.attach(managing.id, personId)}
+            onDetach={(personId) => window.api.documents.detach(managing.id, personId)}
+            onAttached={async () => {
+              await refreshDocuments()
+              bumpSources()
+            }}
+          />
+        )}
+      </FadeOut>
     </Page>
   )
 }

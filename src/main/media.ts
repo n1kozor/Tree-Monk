@@ -7,41 +7,8 @@ import { randomUUID } from 'crypto'
 import { mediaDir, resolveMediaPath } from './db/connection'
 import { warmThumbnails } from './mediaProtocol'
 import { Documents, People } from './db/repo'
-import type { DocumentKind, DocumentRecord, MediaDownloadProgress, Person } from '@shared/types'
-
-const MIME: Record<string, string> = {
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.png': 'image/png',
-  '.gif': 'image/gif',
-  '.webp': 'image/webp',
-  '.bmp': 'image/bmp',
-  '.tif': 'image/tiff',
-  '.tiff': 'image/tiff',
-  '.svg': 'image/svg+xml',
-  '.pdf': 'application/pdf',
-  '.txt': 'text/plain',
-  '.md': 'text/markdown',
-  '.rtf': 'application/rtf',
-  '.doc': 'application/msword',
-  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  '.xls': 'application/vnd.ms-excel',
-  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  '.ppt': 'application/vnd.ms-powerpoint',
-  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  '.csv': 'text/csv',
-  '.zip': 'application/zip',
-  '.mp3': 'audio/mpeg',
-  '.mp4': 'video/mp4',
-  '.ged': 'application/x-gedcom'
-}
-
-const IMAGE_EXTS = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.tif', '.tiff', '.svg']
-
-function kindFromExt(ext: string): DocumentKind {
-  if (IMAGE_EXTS.includes(ext)) return 'photo'
-  return 'other'
-}
+import { documentKindOf, endingForMimeType, fileEnding, mimeTypeOf } from '@shared/fileTypes'
+import type { DocumentRecord, MediaDownloadProgress, Person } from '@shared/types'
 
 /** Opens a file picker (ANY file type), copies chosen files into storage. */
 export async function importDocuments(
@@ -49,9 +16,8 @@ export async function importDocuments(
   personId?: string
 ): Promise<DocumentRecord[]> {
   const result = await dialog.showOpenDialog(win ?? undefined!, {
-    title: 'Import files',
     properties: ['openFile', 'multiSelections'],
-    filters: [{ name: 'All files', extensions: ['*'] }]
+    filters: [{ name: '*', extensions: ['*'] }]
   })
   if (result.canceled) return []
   return result.filePaths.map((src) => copyAndRecord(src, personId))
@@ -60,15 +26,6 @@ export async function importDocuments(
 /** Imports files given their absolute paths (e.g. dropped onto the board). */
 export function importDocumentPaths(paths: string[], personId?: string): DocumentRecord[] {
   return paths.filter((p) => existsSync(p)).map((src) => copyAndRecord(src, personId))
-}
-
-const EXT_FOR_MIME: Record<string, string> = {
-  'image/jpeg': '.jpg',
-  'image/png': '.png',
-  'image/gif': '.gif',
-  'image/webp': '.webp',
-  'image/bmp': '.bmp',
-  'image/svg+xml': '.svg'
 }
 
 /**
@@ -80,13 +37,12 @@ export function importImageDataUrl(dataUrl: string, personId?: string): Document
   const m = /^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i.exec(dataUrl)
   if (!m) return null
   const mime = m[1].toLowerCase()
-  const ext = EXT_FOR_MIME[mime] ?? '.png'
+  const ext = endingForMimeType(mime) ?? '.png'
   const id = randomUUID()
   const dest = join(mediaDir(), `${id}${ext}`)
   writeFileSync(dest, Buffer.from(m[2], 'base64'))
   return Documents.create(
     {
-      title: 'Evidence',
       kind: 'photo',
       filePath: dest,
       mimeType: mime,
@@ -98,15 +54,15 @@ export function importImageDataUrl(dataUrl: string, personId?: string): Document
 
 /** Copies one file into media storage and inserts a document row. */
 export function copyAndRecord(src: string, personId?: string): DocumentRecord {
-  const ext = extname(src).toLowerCase()
+  const ext = fileEnding(src)
   const id = randomUUID()
   const dest = join(mediaDir(), `${id}${ext}`)
   copyFileSync(src, dest)
   return Documents.create({
-    title: basename(src, ext),
-    kind: kindFromExt(ext),
+    title: basename(src, extname(src)),
+    kind: documentKindOf(src),
     filePath: dest,
-    mimeType: MIME[ext] ?? 'application/octet-stream',
+    mimeType: mimeTypeOf(src),
     personIds: personId ? [personId] : []
   }, id)
 }
@@ -117,20 +73,13 @@ export async function setPersonAvatar(
   personId: string
 ): Promise<Person | null> {
   const result = await dialog.showOpenDialog(win ?? undefined!, {
-    title: 'Choose profile picture',
     properties: ['openFile'],
-    filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] }]
+    filters: [{ name: 'JPG, PNG, GIF, WEBP, BMP', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] }]
   })
   if (result.canceled || !result.filePaths[0]) return null
   const doc = copyAndRecord(result.filePaths[0], personId)
   // A fresh photo invalidates any previous framing → reset to centred.
   return People.update(personId, { profilePhotoId: doc.id, profilePhotoCrop: null })
-}
-
-const EXT_FROM_CT: Record<string, string> = {
-  ...EXT_FOR_MIME,
-  'image/tiff': '.tif',
-  'image/jpg': '.jpg'
 }
 
 function extFromUrl(url: string): string | null {
@@ -193,10 +142,12 @@ export async function downloadRemoteMedia(
         if (res.ok) {
           const buf = Buffer.from(await res.arrayBuffer())
           const ct = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()
-          const ext = EXT_FROM_CT[ct] || extFromUrl(doc.filePath) || '.jpg'
+          // Not every server names the type rightly: only a picture or a PDF is believed.
+          const told = /^(image\/|application\/pdf$)/.test(ct) ? endingForMimeType(ct) : undefined
+          const ext = told ?? extFromUrl(doc.filePath) ?? '.jpg'
           const dest = join(mediaDir(), `${doc.id}${ext}`)
           await writeFileAsync(dest, buf)
-          Documents.setFile(doc.id, dest, MIME[ext] || ct || 'image/jpeg', kindFromExt(ext))
+          Documents.setFile(doc.id, dest, mimeTypeOf(dest), documentKindOf(dest))
           downloaded.push({ id: doc.id, dest })
           prog.ok++
         } else {

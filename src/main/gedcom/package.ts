@@ -3,9 +3,6 @@ import { mkdtempSync, readdirSync, rmSync, statSync } from 'fs'
 import { tmpdir } from 'os'
 import { basename, join } from 'path'
 import { exportGedcom, type GedcomExportOptions } from './export'
-import { importGedcomFile } from './import'
-import type { GedcomImportResult } from '@shared/types'
-import type { GedcomEncoding } from '@shared/gedcomEncodings'
 
 /**
  * GEDCOM *package*: one .zip holding the .ged plus its `media/` folder. A plain
@@ -33,22 +30,6 @@ export function exportGedcomPackage(
 
 export function isGedcomPackage(filePath: string): boolean {
   return /\.zip$/i.test(filePath)
-}
-
-/**
- * Imports a GEDCOM package (.zip): extracts it, imports the first .ged found
- * (shallowest wins) with the extracted folder as the media base, so relative
- * `media/…` references resolve exactly as they do for a loose .ged file.
- * Returns null when the archive holds no GEDCOM at all.
- */
-export function importGedcomPackage(zipPath: string, encoding?: GedcomEncoding | null): GedcomImportResult | null {
-  const pkg = extractGedcomPackage(zipPath)
-  if (!pkg) return null
-  try {
-    return importGedcomFile(pkg.gedPath, encoding)
-  } finally {
-    pkg.dispose()
-  }
 }
 
 /** Extracts a GEDCOM package to a temp folder and finds its .ged (shallowest

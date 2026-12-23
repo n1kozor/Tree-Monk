@@ -2,11 +2,8 @@ import { BrowserWindow, dialog } from 'electron'
 import { mkdtempSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { resolveAppLanguage } from '@shared/languages'
 import { plotterSize } from '@shared/treeExportSize'
-import { AppSettings } from './db/repo'
 import type {
-  AppLanguage,
   ExportPaper,
   TreeExportPayload,
   TreeExportPiece,
@@ -14,24 +11,6 @@ import type {
 } from '@shared/types'
 
 const FONT = "'Inter','Helvetica Neue',Arial,sans-serif"
-
-const TEMPLATE_SAVE_TITLES: Record<AppLanguage, string> = {
-  hu: 'Családfa mentése {{format}}-be',
-  en: 'Save family tree as {{format}}',
-  de: 'Stammbaum als {{format}} speichern',
-  fr: 'Enregistrer l’arbre généalogique en {{format}}',
-  it: 'Salva l’albero genealogico in {{format}}',
-  es: 'Guardar el árbol genealógico como {{format}}',
-  ru: 'Сохранить родословную в {{format}}',
-  pl: 'Zapisz drzewo genealogiczne jako {{format}}',
-  pt: 'Salvar árvore genealógica em {{format}}'
-}
-
-/** Use the current application language, rather than the operating system's. */
-export function templateExportDialogTitle(format: 'pdf' | 'png'): string {
-  const language = resolveAppLanguage(AppSettings.get('app_language') ?? 'en')
-  return TEMPLATE_SAVE_TITLES[language].replace('{{format}}', format.toUpperCase())
-}
 
 /** ISO paper sizes, portrait, in millimetres. */
 const PAPER_MM: Record<ExportPaper, [number, number]> = {
@@ -239,12 +218,11 @@ export async function exportTreeImage(
 ): Promise<TreeExportResult | null> {
   const ext = payload.format === 'svg' ? 'svg' : 'pdf'
   const res = await dialog.showSaveDialog(win ?? undefined!, {
-    title: 'Export tree',
     defaultPath: `${payload.fileName}.${ext}`,
     filters: [
       payload.format === 'svg'
-        ? { name: 'SVG vector', extensions: ['svg'] }
-        : { name: 'PDF document', extensions: ['pdf'] }
+        ? { name: 'SVG', extensions: ['svg'] }
+        : { name: 'PDF', extensions: ['pdf'] }
     ],
     // Linux/GTK does not confirm overwrites unless asked explicitly.
     properties: ['showOverwriteConfirmation', 'createDirectory']
@@ -271,15 +249,13 @@ export async function exportTreeImage(
 export async function exportHtmlPdf(
   win: BrowserWindow | null,
   html: string,
-  defaultName: string,
-  dialogTitle?: string
+  defaultName: string
 ): Promise<{ path: string } | null> {
   const base =
     (defaultName || '').replace(/[\\/]+/g, '').replace(/\.pdf$/i, '').trim() || 'treemonk-report'
   const res = await dialog.showSaveDialog(win ?? undefined!, {
-    title: dialogTitle ?? 'Export report',
     defaultPath: `${base}.pdf`,
-    filters: [{ name: dialogTitle ? 'PDF' : 'PDF document', extensions: ['pdf'] }],
+    filters: [{ name: 'PDF', extensions: ['pdf'] }],
     properties: ['showOverwriteConfirmation', 'createDirectory']
   })
   if (res.canceled || !res.filePath) return null
@@ -348,7 +324,6 @@ export async function exportTemplatePng(
   const base = (defaultName || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '')
     .replace(/\.png$/i, '').trim().slice(0, 120) || 'treemonk-family-tree'
   const result = await dialog.showSaveDialog(parent ?? undefined!, {
-    title: templateExportDialogTitle('png'),
     defaultPath: `${base}.png`,
     filters: [{ name: 'PNG', extensions: ['png'] }],
     properties: ['showOverwriteConfirmation', 'createDirectory']

@@ -1,5 +1,5 @@
 import i18n from '@/i18n'
-import { normalizeDate } from '@/lib/dates'
+import { normalizeDate } from '@shared/dates'
 import { isFsMode } from '@/lib/fsMode'
 
 /**

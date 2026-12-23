@@ -1,227 +1,127 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
+import { Briefcase } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Briefcase, GripVertical, Plus, X } from 'lucide-react'
-import { SuggestInput } from '@/components/common/SuggestInput'
-import { DateInput } from '@/components/common/DateInput'
-import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { normalizeDate } from '@/lib/dates'
-import { useDateFormat } from '@/hooks/useDateFormat'
-import { cn } from '@/lib/utils'
-import { useAppStore } from '@/store/useAppStore'
 import type { Occupation } from '@shared/types'
+import { normalizeDate } from '@shared/dates'
+import { DateInput } from '@/components/common/DateInput'
+import { RecordDialog } from '@/components/common/RecordDialog'
+import { SuggestInput } from '@/components/common/SuggestInput'
+import { FactList, FactText } from '@/components/person/FactList'
+import { AddButton } from '@/components/ui/add-button'
+import { SectionCard } from '@/components/ui/card'
+import { FadeOut } from '@/components/ui/dialog'
+import { Field } from '@/components/ui/label'
+import { useDatePlaceholder, usePeriodFormat } from '@/hooks/useDateFormat'
+import { usePersonData } from '@/hooks/usePersonData'
+import { toastUndo } from '@/lib/toastUndo'
+import { useAppStore } from '@/store/useAppStore'
 
-/** Formats an occupation's interval: "1900–1910" / "1900–" / "–1910" / "".
- *  `fmt` renders each date in the user's chosen display format. */
-function interval(o: Occupation, fmt: (d: string | null | undefined) => string): string {
-  if (o.startDate && o.endDate) return `${fmt(o.startDate)}–${fmt(o.endDate)}`
-  if (o.startDate) return `${fmt(o.startDate)}–`
-  if (o.endDate) return `–${fmt(o.endDate)}`
-  return ''
+/** The tree's own list, too, is told about it: it weighs in the quality of the data. */
+function changed(): void {
+  void useAppStore.getState().refreshOccupations()
+  useAppStore.getState().bumpPersonSync()
 }
 
-/** Modal to edit one occupation in place — change title/dates or delete it, so a
- *  curated/imported occupation never has to be deleted just to tweak it. */
-function OccupationEditDialog({
-  occ,
-  onClose,
-  onChanged
+function OccupationDialog({
+  personId,
+  occupation,
+  onClose
 }: {
-  occ: Occupation | null
+  personId: string
+  occupation?: Occupation
   onClose: () => void
-  onChanged: () => Promise<void> | void
 }): JSX.Element {
   const { t } = useTranslation()
-  const [title, setTitle] = useState('')
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
-
-  useEffect(() => {
-    if (!occ) return
-    setTitle(occ.title ?? '')
-    setFrom(occ.startDate ?? '')
-    setTo(occ.endDate ?? '')
-  }, [occ])
+  const datePlaceholder = useDatePlaceholder()
+  const [title, setTitle] = useState(occupation?.title ?? '')
+  const [from, setFrom] = useState(occupation?.startDate ?? '')
+  const [to, setTo] = useState(occupation?.endDate ?? '')
 
   const save = async (): Promise<void> => {
-    if (!occ || !title.trim()) return
-    await window.api.occupations.update(occ.id, {
+    const input = {
       title: title.trim(),
       startDate: normalizeDate(from) || null,
       endDate: normalizeDate(to) || null
-    })
-    await onChanged()
-    onClose()
+    }
+    await (occupation
+      ? window.api.occupations.update(occupation.id, input)
+      : window.api.occupations.create(personId, input))
+    changed()
   }
-  const del = async (): Promise<void> => {
-    if (!occ) return
-    await window.api.occupations.remove(occ.id)
-    await onChanged()
-    onClose()
+  const remove = async ({ id, personId: owner, ...content }: Occupation): Promise<void> => {
+    await window.api.occupations.remove(id)
+    changed()
+    toastUndo(t('common.deleted', { name: content.title }), () =>
+      window.api.occupations.create(owner, content).then(changed)
+    )
   }
 
   return (
-    <Dialog open={!!occ} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Briefcase className="h-4 w-4 text-primary" />
-            {t('person.editOccupation')}
-          </DialogTitle>
-        </DialogHeader>
-        <div className="space-y-2">
-          <SuggestInput kind="occupation" value={title} onValueChange={setTitle} placeholder={t('person.occupation')} />
-          <div className="flex items-center gap-2">
-            <DateInput value={from} onValueChange={setFrom} placeholder={t('person.fromOpt')} className="flex-1" />
-            <DateInput value={to} onValueChange={setTo} placeholder={t('person.toOpt')} className="flex-1" />
-          </div>
-        </div>
-        <DialogFooter className="justify-between gap-2 sm:justify-between">
-          <Button variant="ghost" className="text-destructive hover:text-destructive" onClick={() => void del()}>
-            {t('common.delete')}
-          </Button>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button onClick={() => void save()} disabled={!title.trim()}>
-              {t('common.save')}
-            </Button>
-          </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <RecordDialog
+      icon={Briefcase}
+      title={t(occupation ? 'person.editOccupation' : 'person.addOccupation')}
+      valid={!!title.trim()}
+      onSave={save}
+      onDelete={occupation && (() => remove(occupation))}
+      onClose={onClose}
+    >
+      <Field label={t('person.occupation')}>
+        <SuggestInput autoFocus from="occupation" value={title} onValueChange={setTitle} />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={t('events.from')}>
+          <DateInput value={from} onValueChange={setFrom} placeholder={datePlaceholder} />
+        </Field>
+        <Field label={t('events.to')}>
+          <DateInput value={to} onValueChange={setTo} placeholder={datePlaceholder} />
+        </Field>
+      </div>
+    </RecordDialog>
   )
 }
 
-/** A person's occupations — several allowed, each with an optional time interval.
- *  Click a row to edit it in a modal; the inline row adds new ones. */
+/** What they did for a living, and when. */
 export function PersonOccupations({ personId }: { personId: string }): JSX.Element {
   const { t } = useTranslation()
-  const fmtDate = useDateFormat()
-  const [list, setList] = useState<Occupation[]>([])
-  const [editing, setEditing] = useState<Occupation | null>(null)
-  const [dragId, setDragId] = useState<string | null>(null)
-  const [title, setTitle] = useState('')
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
-
-  const load = useCallback(async () => {
-    setList(await window.api.occupations.listForPerson(personId))
-  }, [personId])
-  // Re-fetch when the global occupations signal changes too — e.g. a FamilySearch
-  // sync merges new occupation facts for this person while the panel stays open.
-  const occSignal = useAppStore((s) => s.occupationPersonIds)
-  useEffect(() => {
-    void load()
-  }, [load, occSignal])
-
-  const changed = async (): Promise<void> => {
-    await load()
-    void useAppStore.getState().refreshOccupations() // keep the data-quality scoring in sync
-  }
-
-  const add = async (): Promise<void> => {
-    if (!title.trim()) return
-    await window.api.occupations.create(personId, {
-      title: title.trim(),
-      startDate: normalizeDate(from) || null,
-      endDate: normalizeDate(to) || null
-    })
-    setTitle('')
-    setFrom('')
-    setTo('')
-    await changed()
-  }
-  const remove = async (id: string): Promise<void> => {
-    await window.api.occupations.remove(id)
-    await changed()
-  }
-  // Drop the dragged (undated) occupation just before the target row and persist
-  // the new manual order. Dated entries stay date-sorted, so only undated rows
-  // carry a drag handle.
-  const reorderTo = async (targetId: string): Promise<void> => {
-    const id = dragId
-    setDragId(null)
-    if (!id || id === targetId) return
-    const next = [...list]
-    const from = next.findIndex((o) => o.id === id)
-    if (from < 0) return
-    const [moved] = next.splice(from, 1)
-    const to = next.findIndex((o) => o.id === targetId)
-    if (to < 0) return
-    next.splice(to, 0, moved)
-    setList(next)
-    await window.api.occupations.reorder(next.map((o) => o.id))
-  }
-
+  const period = usePeriodFormat()
+  const list = usePersonData<Occupation[]>(() => window.api.occupations.listForPerson(personId), [], personId)
+  const [editing, setEditing] = useState<Occupation | 'new' | null>(null)
   return (
-    <div className="space-y-2">
-      <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        <Briefcase className="h-3.5 w-3.5" /> {t('person.occupation')}
-      </h4>
-      {list.length > 0 && (
-        <div className="space-y-1">
-          {list.map((o) => {
-            return (
-              <div
-                key={o.id}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => { e.preventDefault(); void reorderTo(o.id) }}
-                className={cn(
-                  'flex items-center gap-2 rounded-lg border border-border/40 bg-secondary/40 px-2.5 py-1 text-xs',
-                  dragId === o.id && 'opacity-50'
-                )}
-              >
-                <span
-                  draggable
-                  onDragStart={() => setDragId(o.id)}
-                  onDragEnd={() => setDragId(null)}
-                  title={t('common.dragToReorder')}
-                  className="shrink-0 cursor-grab text-muted-foreground/40 transition-colors hover:text-muted-foreground active:cursor-grabbing"
-                >
-                  <GripVertical className="h-3.5 w-3.5" />
-                </span>
-                <button
-                  onClick={() => setEditing(o)}
-                  title={t('person.editOccupation')}
-                  className="flex flex-1 items-center gap-1.5 truncate text-left transition-colors hover:text-primary"
-                >
-                  <span className="font-medium">{o.title || '—'}</span>
-                  {interval(o, fmtDate) && (
-                    <span className="text-muted-foreground tabular-nums">{interval(o, fmtDate)}</span>
-                  )}
-                </button>
-                <button
-                  onClick={() => void remove(o.id)}
-                  className="rounded-full p-0.5 text-muted-foreground hover:text-destructive"
-                  title={t('common.delete')}
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </div>
-            )
-          })}
-        </div>
-      )}
-      <div className="space-y-1.5">
-        <SuggestInput
-          kind="occupation"
-          value={title}
-          onValueChange={setTitle}
-          placeholder={t('person.occupation')}
-          className="h-8 w-full text-xs"
-        />
-        <div className="flex items-center gap-1.5">
-          <DateInput value={from} onValueChange={setFrom} placeholder={t('person.fromOpt')} className="h-8 flex-1 text-xs" />
-          <DateInput value={to} onValueChange={setTo} placeholder={t('person.toOpt')} className="h-8 flex-1 text-xs" />
-          <Button size="icon" variant="outline" className="h-8 w-8 shrink-0" onClick={() => void add()} title={t('person.addOccupation')}>
-            <Plus className="h-4 w-4" />
-          </Button>
-        </div>
-      </div>
-
-      <OccupationEditDialog occ={editing} onClose={() => setEditing(null)} onChanged={changed} />
-    </div>
+    <>
+      <SectionCard
+        icon={Briefcase}
+        title={t('person.occupation')}
+        note={!list.length && t('person.occupationHint')}
+        aside={
+          <AddButton title={t('person.addOccupation')} onClick={() => setEditing('new')}>
+            {t('common.add')}
+          </AddButton>
+        }
+        bodyClassName="px-2 pb-2"
+      >
+        {list.length > 0 && (
+          <FactList
+            items={list}
+            onOpen={setEditing}
+            onReorder={(ids) => void window.api.occupations.reorder(ids).then(changed)}
+          >
+            {(o) => (
+              <FactText title={o.title || '—'} when={period(o.startDate, o.endDate)}>
+                {o.note}
+              </FactText>
+            )}
+          </FactList>
+        )}
+      </SectionCard>
+      <FadeOut>
+        {editing && (
+          <OccupationDialog
+            personId={personId}
+            occupation={editing === 'new' ? undefined : editing}
+            onClose={() => setEditing(null)}
+          />
+        )}
+      </FadeOut>
+    </>
   )
 }

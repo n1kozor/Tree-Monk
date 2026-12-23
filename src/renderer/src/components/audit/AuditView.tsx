@@ -1,300 +1,208 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { History, Search } from 'lucide-react'
 import { toast } from 'sonner'
-import { Loader2, Pencil, Plus, RefreshCw, Trash2, Undo2, User, X } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Page, PageHeader, PageMeta, PageToolbar, SearchField } from '@/components/layout/Page'
+import type { AuditEntry, AuditFilter, AuditImpact, AuditPage } from '@shared/types'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { EmptyState } from '@/components/common/EmptyState'
+import { Page, PageBody, PageHeader, PageToolbar, SearchField } from '@/components/layout/Page'
+import { Button } from '@/components/ui/button'
+import { Card, CardBody } from '@/components/ui/card'
+import { FadeOut } from '@/components/ui/dialog'
+import { Notice } from '@/components/ui/notice'
+import { Segmented } from '@/components/ui/segmented'
+import { Select } from '@/components/ui/select'
+import { useGrowingLimit } from '@/hooks/useGrowingLimit'
+import { sentenceCase } from '@/lib/utils'
 import { useAppStore } from '@/store/useAppStore'
-import { cn, fullName } from '@/lib/utils'
-import type { AuditEntry, AuditFilter, AuditImpact } from '@shared/types'
+import { AuditEntryRow, timeOf } from './AuditEntryRow'
 
-const ACTION_META = {
-  create: { icon: Plus, dot: 'text-emerald-500' },
-  update: { icon: Pencil, dot: 'text-amber-500' },
-  delete: { icon: Trash2, dot: 'text-red-500' }
-} as const
-
-/** Entity categories offered in the filter dropdown (must match the i18n keys). */
 const ENTITIES = [
-  'person', 'family', 'family_child', 'event', 'occupation',
-  'alias', 'source', 'citation', 'note', 'document', 'person_document'
+  'person', 'alias', 'occupation', 'event', 'family', 'family_child',
+  'source', 'citation', 'document', 'person_document', 'note', 'merge'
 ]
+const NO_FILTER = { search: '', entity: '', action: '' as const }
 const PAGE = 100
 
-/** "2026-06-22 09:41:03" (UTC from SQLite) → a localized local-time string. */
-function formatTs(ts: string, lang: string): string {
-  const d = new Date(ts.replace(' ', 'T') + 'Z')
-  return Number.isNaN(d.getTime()) ? ts : d.toLocaleString(lang)
-}
-const short = (v: string | null): string => {
-  if (v == null || v === '') return '∅'
-  return v.length > 40 ? v.slice(0, 40) + '…' : v
+/** The history the filter lets through, the latest first, as far as `limit`. */
+function useHistory(filter: AuditFilter, limit: number): [AuditPage | null, (seq: number) => void] {
+  const people = useAppStore((s) => s.people)
+  const families = useAppStore((s) => s.families)
+  const documents = useAppStore((s) => s.documents)
+  const [page, setPage] = useState<AuditPage | null>(null)
+  const wanted = useRef(limit)
+  wanted.current = limit
+
+  // From the top: for another filter, and after every change made meanwhile.
+  useEffect(() => {
+    let stale = false
+    const timer = setTimeout(async () => {
+      const fresh = await window.api.audit.query({ ...filter, limit: wanted.current })
+      if (!stale) setPage(fresh)
+    }, 150)
+    return () => {
+      stale = true
+      clearTimeout(timer)
+    }
+  }, [filter, people, families, documents])
+
+  useEffect(() => {
+    if (!page?.hasMore || page.entries.length >= limit) return
+    let stale = false
+    void window.api.audit
+      .query({ ...filter, limit: PAGE, beforeSeq: page.entries[page.entries.length - 1].seq })
+      .then((next) => {
+        if (!stale) setPage({ ...next, entries: [...page.entries, ...next.entries] })
+      })
+    return () => {
+      stale = true
+    }
+  }, [filter, limit, page])
+
+  const markUndone = (seq: number): void =>
+    setPage((p) => p && { ...p, entries: p.entries.map((e) => (e.seq === seq ? { ...e, undone: true } : e)) })
+  return [page, markUndone]
 }
 
+/** The entries by the day they were made on. */
+function byDay(entries: AuditEntry[]): { day: Date; entries: AuditEntry[] }[] {
+  const days: { day: Date; entries: AuditEntry[] }[] = []
+  for (const entry of entries) {
+    const day = timeOf(entry)
+    const last = days[days.length - 1]
+    if (last?.day.toDateString() === day.toDateString()) last.entries.push(entry)
+    else days.push({ day, entries: [entry] })
+  }
+  return days
+}
+
+/** Every change made to the tree, and the way back. */
 export function AuditView(): JSX.Element {
   const { t, i18n } = useTranslation()
   const refreshAll = useAppStore((s) => s.refreshAll)
-  const selectPerson = useAppStore((s) => s.selectPerson)
-  const peopleById = useAppStore((s) => s.peopleById)
-
-  const [entries, setEntries] = useState<AuditEntry[]>([])
+  const [filter, setFilter] = useState<Required<Pick<AuditFilter, 'search' | 'entity' | 'action'>>>(NO_FILTER)
+  const change = (part: Partial<typeof filter>): void => setFilter((f) => ({ ...f, ...part }))
   const [total, setTotal] = useState(0)
-  const [hasMore, setHasMore] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [loadingMore, setLoadingMore] = useState(false)
-  const [pending, setPending] = useState<{ entry: AuditEntry; impact: AuditImpact } | null>(null)
+  const { limit, sentinelRef, scrollerRef } = useGrowingLimit(total, JSON.stringify(filter), PAGE)
+  const [page, markUndone] = useHistory(filter, limit)
+  useEffect(() => setTotal(page?.total ?? 0), [page])
+  const [asking, setAsking] = useState<{ entry: AuditEntry; impact: AuditImpact } | null>(null)
 
-  // Filters
-  const [search, setSearch] = useState('')
-  const [entity, setEntity] = useState('')
-  const [action, setAction] = useState<'' | 'create' | 'update' | 'delete'>('')
-
-  const baseFilter = useCallback(
-    (): AuditFilter => ({ search, entity, action, limit: PAGE }),
-    [search, entity, action]
-  )
-
-  // (Re)load the first page. Debounced by the effect below so typing is smooth.
-  const reload = useCallback(async (): Promise<void> => {
-    setLoading(true)
-    try {
-      const page = await window.api.audit.query(baseFilter())
-      setEntries(page.entries)
-      setTotal(page.total)
-      setHasMore(page.hasMore)
-    } finally {
-      setLoading(false)
-    }
-  }, [baseFilter])
-
-  // Re-query whenever a filter changes (debounced so each keystroke doesn't hit
-  // the DB; at millions of rows the query is indexed but still worth batching).
-  const firstRun = useRef(true)
-  useEffect(() => {
-    const ms = firstRun.current ? 0 : 250
-    firstRun.current = false
-    const id = setTimeout(() => void reload(), ms)
-    return () => clearTimeout(id)
-  }, [reload])
-
-  const loadMore = async (): Promise<void> => {
-    const last = entries[entries.length - 1]
-    if (!last) return
-    setLoadingMore(true)
-    try {
-      const page = await window.api.audit.query({ ...baseFilter(), beforeSeq: last.seq })
-      setEntries((prev) => [...prev, ...page.entries])
-      setHasMore(page.hasMore)
-    } finally {
-      setLoadingMore(false)
-    }
+  const days = useMemo(() => byDay(page?.entries ?? []), [page])
+  const dayName = (day: Date): string => {
+    const ago = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(day).setHours(0, 0, 0, 0)) / 86_400_000)
+    const date = day.toLocaleDateString(i18n.language, { dateStyle: ago < 2 ? 'long' : 'full' })
+    if (ago > 1) return date
+    const near = new Intl.RelativeTimeFormat(i18n.language, { numeric: 'auto' }).format(-ago, 'day')
+    return `${sentenceCase(near, i18n.language)}, ${date}`
   }
 
-  const askRevert = async (entry: AuditEntry): Promise<void> => {
-    const impact = await window.api.audit.impact(entry.seq)
-    setPending({ entry, impact })
-  }
-  const doRevert = async (seq: number): Promise<void> => {
-    const res = await window.api.audit.revert(seq)
-    if (res.ok) {
-      toast.success(t('audit.undoneToast'))
-      await refreshAll()
-      await reload()
-    } else {
-      toast.error(t('audit.revertFailed', { error: res.error ?? '' }))
+  const undo = async ({ seq }: AuditEntry): Promise<void> => {
+    const { ok, error } = await window.api.audit.revert(seq)
+    if (!ok) {
+      toast.error(t('audit.revertFailed', { error: error ?? '' }))
+      return
     }
+    markUndone(seq)
+    toast.success(t('audit.undoneToast'))
+    await refreshAll()
   }
 
-  const entityLabel = (e: string): string => t(`audit.entity.${e}`, { defaultValue: e })
-  const fieldLabel = (col: string): string => t(`audit.field.${col}`, { defaultValue: col })
-  const selectCls =
-    'h-9 rounded-xl border border-border/40 bg-secondary/40 backdrop-blur-sm px-2 text-sm outline-none focus:border-primary/60'
-  const hasFilters = !!(search || entity || action)
+  const filtered = !!(filter.search || filter.entity || filter.action)
+  const refName = (ref: string): string =>
+    t(ref === 'husband' || ref === 'wife' ? `audit.field.${ref}_id` : `audit.entity.${ref}`)
+  const warnings = asking
+    ? [
+        asking.impact.laterEdits > 0 && t('audit.warn.laterEdits', { count: asking.impact.laterEdits }),
+        asking.impact.cascadeCount > 0 && t('audit.warn.cascade', { count: asking.impact.cascadeCount }),
+        asking.impact.missingRefs.length > 0 &&
+          t('audit.warn.missingRefs', { refs: asking.impact.missingRefs.map(refName).join(', ') })
+      ].filter(Boolean)
+    : []
 
   return (
     <Page>
-      <PageHeader
-        view="audit"
-        subtitle={t('audit.subtitle')}
-        meta={<PageMeta>{t('audit.count', { count: total })}</PageMeta>}
-        actions={
-          <Button variant="outline" size="sm" className="h-9 gap-2" onClick={() => void reload()}>
-            <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} />
-            {t('audit.refresh')}
-          </Button>
-        }
-      />
-
-      {/* Filter toolbar */}
-      <PageToolbar className="flex flex-wrap items-center gap-2 space-y-0">
+      <PageHeader view="audit" subtitle={page?.total ? t('audit.count', { count: page.total }) : t('audit.subtitle')} />
+      <PageToolbar className="flex flex-wrap items-center gap-2.5 space-y-0">
         <SearchField
           data-testid="audit-search"
-          value={search}
-          onChange={setSearch}
+          value={filter.search}
+          onChange={(search) => change({ search })}
           placeholder={t('audit.search')}
-          className="min-w-[200px] max-w-md flex-1"
+          className="min-w-44 max-w-xs flex-1"
         />
-        <select className={selectCls} value={entity} onChange={(e) => setEntity(e.target.value)}>
-          <option value="">{t('audit.all')}</option>
-          {ENTITIES.map((en) => (
-            <option key={en} value={en}>
-              {entityLabel(en)}
-            </option>
-          ))}
-        </select>
-        <select className={selectCls} value={action} onChange={(e) => setAction(e.target.value as typeof action)}>
-          <option value="">{t('audit.all')}</option>
-          <option value="create">{t('audit.action.create')}</option>
-          <option value="update">{t('audit.action.update')}</option>
-          <option value="delete">{t('audit.action.delete')}</option>
-        </select>
-        {hasFilters && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-9 gap-1.5"
-            onClick={() => {
-              setSearch('')
-              setEntity('')
-              setAction('')
-            }}
-          >
-            <X className="h-3.5 w-3.5" /> {t('audit.clear')}
-          </Button>
-        )}
+        <Segmented
+          value={filter.action}
+          onChange={(action) => change({ action })}
+          options={(['', 'create', 'update', 'delete'] as const).map((value) => ({
+            value,
+            label: t(value ? `audit.action.${value}` : 'audit.all')
+          }))}
+        />
+        <Select
+          align="end"
+          className="ml-auto"
+          label={t('audit.kindOfData')}
+          value={filter.entity}
+          onChange={(entity) => change({ entity })}
+          options={['', ...ENTITIES].map((value) => ({
+            value,
+            label: t(value ? `audit.entity.${value}` : 'audit.anyData')
+          }))}
+        />
       </PageToolbar>
 
-      {/* List */}
-      <div className="flex-1 overflow-y-auto p-4">
-        {entries.length === 0 && !loading && (
-          <p className="mt-10 text-center text-sm text-muted-foreground">
-            {hasFilters ? t('audit.noMatches') : t('audit.empty')}
-          </p>
-        )}
-
-        <ol className="mx-auto max-w-3xl space-y-1.5">
-          {entries.map((e) => {
-            const { icon: Icon, dot } = ACTION_META[e.action]
-            const owner = e.personId ? peopleById.get(e.personId) : undefined
-            return (
-              <li
-                key={e.seq}
-                data-testid="audit-entry"
-                className={cn(
-                  'flex items-start gap-3 rounded-xl border border-border/40 bg-secondary/40 p-2.5 backdrop-blur-sm',
-                  e.undone && 'opacity-55'
-                )}
-              >
-                <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', dot)} />
-
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm">
-                    <span className="font-medium">{t(`audit.action.${e.action}`)}</span>
-                    <span className="text-muted-foreground">{entityLabel(e.entity)}</span>
-                    {e.label && <span className="truncate font-medium">{e.label}</span>}
-                    {owner && e.entity !== 'person' && (
-                      <button
-                        onClick={() => selectPerson(owner.id)}
-                        className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                      >
-                        <User className="h-3 w-3" /> {fullName(owner)}
-                      </button>
-                    )}
-                    {e.entity === 'person' && e.personId && (
-                      <button
-                        onClick={() => selectPerson(e.personId!)}
-                        className="text-xs text-primary hover:underline"
-                      >
-                        {t('audit.open')}
-                      </button>
-                    )}
-                  </div>
-
-                  {e.action === 'update' && e.fields.length > 0 && (
-                    <div className="mt-1 space-y-0.5">
-                      {e.fields.slice(0, 4).map((f) => (
-                        <div key={f.field} className="text-[11px] text-muted-foreground">
-                          <span className="font-medium text-foreground/80">{fieldLabel(f.field)}:</span>{' '}
-                          <span className="line-through">{short(f.from)}</span> → <span>{short(f.to)}</span>
-                        </div>
-                      ))}
-                      {e.fields.length > 4 && (
-                        <div className="text-[11px] text-muted-foreground">
-                          {t('audit.moreFields', { count: e.fields.length - 4 })}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="mt-1 text-[10px] tabular-nums text-muted-foreground/70">
-                    {formatTs(e.ts, i18n.language)}
-                  </div>
-                </div>
-
-                {e.undone ? (
-                  <span className="shrink-0 self-center rounded-full bg-secondary/40 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                    {t('audit.undone')}
-                  </span>
-                ) : (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    data-testid="audit-undo"
-                    className="h-7 shrink-0 gap-1 text-xs"
-                    onClick={() => void askRevert(e)}
-                  >
-                    <Undo2 className="h-3.5 w-3.5" /> {t('audit.undo')}
-                  </Button>
-                )}
-              </li>
-            )
-          })}
-        </ol>
-
-        {hasMore && (
-          <div className="mx-auto mt-3 max-w-3xl text-center">
-            <Button variant="outline" size="sm" className="gap-1.5" disabled={loadingMore} onClick={() => void loadMore()}>
-              {loadingMore && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {t('audit.loadMore')}
-            </Button>
-          </div>
-        )}
-      </div>
-
-      {/* Impact-aware confirm */}
-      {pending && (
-        <ConfirmDialog
-          open
-          onOpenChange={(v) => !v && setPending(null)}
-          title={t('audit.confirmTitle')}
-          confirmLabel={t('audit.undo')}
-          onConfirm={() => {
-            const seq = pending.entry.seq
-            setPending(null)
-            void doRevert(seq)
-          }}
-        >
-          <div className="space-y-2">
-            <p>{t('audit.confirmBody')}</p>
-            {(pending.impact.laterEdits > 0 ||
-              pending.impact.cascadeCount > 0 ||
-              pending.impact.missingRefs.length > 0) && (
-              <ul className="list-disc space-y-1 pl-5 text-amber-600 dark:text-amber-400">
-                {pending.impact.laterEdits > 0 && (
-                  <li>{t('audit.warn.laterEdits', { count: pending.impact.laterEdits })}</li>
-                )}
-                {pending.impact.cascadeCount > 0 && (
-                  <li>{t('audit.warn.cascade', { count: pending.impact.cascadeCount })}</li>
-                )}
-                {pending.impact.missingRefs.length > 0 && (
-                  <li>{t('audit.warn.missingRefs', { refs: pending.impact.missingRefs.join(', ') })}</li>
-                )}
-              </ul>
-            )}
-          </div>
-        </ConfirmDialog>
+      {days.length > 0 && (
+        <PageBody ref={scrollerRef} className="space-y-4">
+          {days.map(({ day, entries }) => (
+            <Card key={day.toDateString()}>
+              <h2 className="px-5 pb-1.5 pt-4 text-sm font-semibold">{dayName(day)}</h2>
+              <CardBody className="px-2 pb-2">
+                <ol>
+                  {entries.map((entry) => (
+                    <AuditEntryRow
+                      key={entry.seq}
+                      entry={entry}
+                      onUndo={async () => setAsking({ entry, impact: await window.api.audit.impact(entry.seq) })}
+                    />
+                  ))}
+                </ol>
+              </CardBody>
+            </Card>
+          ))}
+          {page?.hasMore && <div ref={sentinelRef} className="h-16" />}
+        </PageBody>
       )}
+      {page?.entries.length === 0 &&
+        (filtered ? (
+          <EmptyState icon={Search} title={t('audit.noMatches')}>
+            <Button variant="outline" onClick={() => setFilter(NO_FILTER)}>
+              {t('people.clear')}
+            </Button>
+          </EmptyState>
+        ) : (
+          <EmptyState icon={History} title={t('audit.empty')} note={t('audit.emptyNote')} />
+        ))}
+
+      <FadeOut>
+        {asking && (
+          <ConfirmDialog
+            open
+            onOpenChange={(open) => !open && setAsking(null)}
+            title={t('audit.confirmTitle')}
+            confirmLabel={t('audit.undo')}
+            destructive={warnings.length > 0}
+            onConfirm={() => void undo(asking.entry)}
+          >
+            <div className="space-y-3">
+              <p>{t('audit.confirmBody')}</p>
+              {warnings.map((warning) => (
+                <Notice key={String(warning)}>{warning}</Notice>
+              ))}
+            </div>
+          </ConfirmDialog>
+        )}
+      </FadeOut>
     </Page>
   )
 }

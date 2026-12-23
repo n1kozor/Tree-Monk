@@ -4,8 +4,7 @@ import {
   computeFamilyStats,
   monthOf,
   sharedAncestry,
-  timelineEnd,
-  unionsPerPerson
+  timelineEnd
 } from '@/lib/familyStats'
 import type { EventRecord, Family, Person } from '@shared/types'
 
@@ -178,22 +177,22 @@ describe('monthOf', () => {
 
 describe('computeFamilyStats', () => {
   it('summarises children, months, decades and records', () => {
-    const s = computeFamilyStats(rows, unionsPerPerson(families))
-    expect(s.total).toBe(6)
-    expect(s.withChildren).toBe(2)
-    expect(s.avgChildren).toBeCloseTo(0.5)
-    expect(s.childrenHistogram.map((b) => b.count)).toEqual([4, 1, 1])
-    expect(s.months[4]).toBe(1) // May
-    expect(s.months[10]).toBe(1) // November (church wedding)
-    expect(s.months[5]).toBe(1) // June
-    expect(s.decades.find((d) => d.label === '1840')?.count).toBe(1)
-    // Quiet decades between weddings are present with zero, not skipped.
-    expect(s.decades.find((d) => d.label === '1860')?.count).toBe(0)
+    const s = computeFamilyStats(rows)
+    expect(s.withChildren).toHaveLength(2)
+    // One child and two children; the four childless couples are left out.
+    expect(s.avgChildren).toBeCloseTo(1.5)
+    expect(s.childrenHistogram.map((b) => b.ids.length)).toEqual([4, 1, 1])
+    expect(s.months[4]).toHaveLength(1) // May
+    expect(s.months[10]).toHaveLength(1) // November (church wedding)
+    expect(s.months[5]).toHaveLength(1) // June
+    expect(s.decades.find((d) => d.label === '1840')?.ids).toEqual(['A'])
+    // Quiet decades between weddings are present, not skipped.
+    expect(s.decades.find((d) => d.label === '1860')?.ids).toEqual([])
     expect(s.decades[0].label).toBe('1840')
     expect(s.decades.at(-1)?.label).toBe('2000')
     expect(s.records.largest?.row.family.id).toBe('A')
     expect(s.records.longest?.row.family.id).toBe('A')
-    expect(s.remarriedPeople).toBe(1)
+    expect(s.remarriage).toHaveLength(2)
     // The running partnership (D) stays out of the average length.
     expect(s.avgDuration).toBeCloseTo((35 + 10) / 2)
   })

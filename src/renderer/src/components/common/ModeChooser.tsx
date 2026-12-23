@@ -1,122 +1,90 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, Check, FileText, TreeDeciduous } from 'lucide-react'
+import { ArrowLeft, Check, FileText, Info, TreeDeciduous, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { CardButton } from '@/components/ui/card'
+import { DialogFooter } from '@/components/ui/dialog'
+import { IconTile } from '@/components/ui/icon-tile'
+
+type Mode = 'fs' | 'manual'
+
+/** What each mode means, as translation keys. */
+const MODES: Record<Mode, { icon: LucideIcon; title: string; note: string; points: string[]; restriction: string }> = {
+  fs: {
+    icon: TreeDeciduous,
+    title: 'start.fsTitle',
+    note: 'start.fsDesc',
+    points: ['start.fsP1', 'start.fsP2', 'start.fsP3', 'start.fsP4'],
+    restriction: 'start.fsRestriction'
+  },
+  manual: {
+    icon: FileText,
+    title: 'start.manualTitle',
+    note: 'start.manualDesc',
+    points: ['start.mP1', 'start.mP2', 'start.mP3', 'start.mP4'],
+    restriction: 'start.mRestriction'
+  }
+}
 
 /**
- * Two-step mode chooser shared by the first-launch dialog and the upgrade
- * notice: pick FamilySearch or Manual/GEDCOM, then CONFIRM after reading a
- * detailed, localized description of exactly what the mode means (including
- * the restrictions — the modes are strictly separated).
- *
- * The FamilySearch card is live only in builds that carry an AppKey
- * (familysearch.configured) — keyless builds keep the "coming soon" state so
- * the choice never leads to a dead end.
+ * FamilySearch or by hand. A family tree is one or the other for good, so the choice
+ * is confirmed only after reading what it means.
  */
 export function ModeChooser({ onDone }: { onDone: (fs: boolean) => void }): JSX.Element {
   const { t } = useTranslation()
-  const [picked, setPicked] = useState<'fs' | 'manual' | null>(null)
-  const [fsAvailable, setFsAvailable] = useState(false)
-  useEffect(() => {
-    let alive = true
-    window.api.familysearch
-      .configured()
-      .then((v) => {
-        if (alive) setFsAvailable(!!v)
-      })
-      .catch(() => {})
-    return () => {
-      alive = false
-    }
-  }, [])
+  const [picked, setPicked] = useState<Mode>()
 
-  if (picked === null) {
-    // The FamilySearch integration has shipped, so there is no "coming soon"
-    // state any more: with an AppKey the card is a normal choice, and a build
-    // WITHOUT a key simply omits it rather than advertising something that
-    // cannot be used.
-    const cards = [
-      ...(fsAvailable
-        ? [{ key: 'fs' as const, Icon: TreeDeciduous, title: t('start.fsTitle'), desc: t('start.fsDesc'), accent: true }]
-        : []),
-      { key: 'manual' as const, Icon: FileText, title: t('start.manualTitle'), desc: t('start.manualDesc'), accent: false }
-    ]
+  if (!picked)
     return (
-      <div className={cn('grid gap-3', cards.length > 1 && 'sm:grid-cols-2')}>
-        {cards.map(({ key, Icon, title, desc, accent }) => (
-          <button
-            key={key}
-            onClick={() => setPicked(key)}
-            className={cn(
-              'relative flex h-full min-h-[170px] flex-col items-start gap-2 rounded-xl border p-4 text-left transition-all',
-              accent
-                ? 'border-emerald-500/40 bg-emerald-500/5 hover:-translate-y-0.5 hover:bg-emerald-500/10 hover:shadow-lg'
-                : 'border-border bg-muted/30 hover:-translate-y-0.5 hover:bg-muted/60 hover:shadow-lg'
-            )}
+      <div className="grid grid-cols-2 gap-3">
+        {(Object.keys(MODES) as Mode[]).map((mode) => (
+          <CardButton
+            key={mode}
+            onClick={() => setPicked(mode)}
+            className="flex flex-col items-start gap-3 p-4"
+            data-testid={`start-${mode}`}
           >
-            <span
-              className={cn(
-                'flex h-10 w-10 items-center justify-center rounded-lg',
-                accent ? 'bg-emerald-500/15 text-emerald-600' : 'bg-primary/10 text-primary'
-              )}
-            >
-              <Icon className="h-5 w-5" />
-            </span>
-            <span className="text-sm font-semibold leading-tight">{title}</span>
-            <span className="text-xs leading-relaxed text-muted-foreground">{desc}</span>
-          </button>
+            <IconTile icon={MODES[mode].icon} />
+            <span className="text-sm font-semibold">{t(MODES[mode].title)}</span>
+            <span className="text-[13px] leading-5 text-muted-foreground">{t(MODES[mode].note)}</span>
+          </CardButton>
         ))}
       </div>
     )
-  }
 
-  const fs = picked === 'fs'
-  const points = fs
-    ? [t('start.fsP1'), t('start.fsP2'), t('start.fsP3'), t('start.fsP4')]
-    : [t('start.mP1'), t('start.mP2'), t('start.mP3'), t('start.mP4')]
+  const mode = MODES[picked]
   return (
-    <div className="space-y-4">
-      <div
-        className={cn(
-          'flex items-center gap-3 rounded-xl border p-3',
-          fs ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-border bg-muted/30'
-        )}
-      >
-        <span
-          className={cn(
-            'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg',
-            fs ? 'bg-emerald-500/15 text-emerald-600' : 'bg-primary/10 text-primary'
-          )}
-        >
-          {fs ? <TreeDeciduous className="h-5 w-5" /> : <FileText className="h-5 w-5" />}
-        </span>
-        <div>
-          <div className="text-sm font-semibold">{fs ? t('start.fsTitle') : t('start.manualTitle')}</div>
-          <div className="text-xs text-muted-foreground">{t('start.confirmIntro')}</div>
+    <>
+      <div className="tm-card space-y-4 p-4">
+        <div className="flex items-center gap-3">
+          <IconTile icon={mode.icon} />
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">{t(mode.title)}</p>
+            <p className="text-xs text-muted-foreground">{t('start.confirmIntro')}</p>
+          </div>
         </div>
+        <ul className="space-y-2">
+          {mode.points.map((point) => (
+            <li key={point} className="flex items-start gap-2.5 text-[13px] leading-5">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              {t(point)}
+            </li>
+          ))}
+        </ul>
+        <p className="flex items-start gap-2.5 border-t border-border/60 pt-3 text-[13px] leading-5 text-muted-foreground">
+          <Info className="mt-0.5 h-4 w-4 shrink-0" />
+          {t(mode.restriction)}
+        </p>
       </div>
-      <ul className="space-y-2">
-        {points.map((p, i) => (
-          <li key={i} className="flex items-start gap-2 text-sm leading-relaxed">
-            <Check className={cn('mt-0.5 h-4 w-4 shrink-0', fs ? 'text-emerald-600' : 'text-primary')} />
-            <span>{p}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs leading-relaxed text-amber-700 dark:text-amber-400">
-        {fs ? t('start.fsRestriction') : t('start.mRestriction')}
-      </p>
-      <div className="flex justify-between gap-2">
-        <Button variant="outline" onClick={() => setPicked(null)} className="gap-1.5">
-          <ArrowLeft className="h-4 w-4" />
+      <DialogFooter>
+        <Button variant="outline" className="mr-auto" onClick={() => setPicked(undefined)}>
+          <ArrowLeft />
           {t('start.back')}
         </Button>
-        <Button onClick={() => onDone(fs)} className={cn('gap-1.5', fs && 'bg-emerald-600 hover:bg-emerald-700')}>
-          <Check className="h-4 w-4" />
+        <Button onClick={() => onDone(picked === 'fs')} data-testid="start-confirm">
           {t('start.confirmBtn')}
         </Button>
-      </div>
-    </div>
+      </DialogFooter>
+    </>
   )
 }

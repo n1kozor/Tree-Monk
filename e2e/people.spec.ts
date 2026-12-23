@@ -17,6 +17,6 @@ test('adds a new person and opens the editing panel', async () => {
   await expect(window.locator('[data-view="people"]')).toBeVisible()
 
   // Creating a person selects them, which slides in the person panel.
-  await window.getByTestId('people-add').click()
+  await window.getByTestId('people-add').first().click()
   await expect(window.getByTestId('person-panel')).toBeVisible()
 })

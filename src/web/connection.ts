@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3'
 import initSqlJs from 'sql.js'
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url'
+import { applyAuditSchema, Audit } from '../main/db/audit'
 import { SCHEMA_SQL } from '../main/db/schema'
 import { applyMigrations } from '../main/db/migrations'
 import { WasmDatabase } from './sqlite-adapter'
@@ -8,26 +9,21 @@ import { loadDbBytes, saveDbBytes, requestPersistentStorage } from './storage'
 
 // Browser replacement for src/main/db/connection.ts (aliased in the web Vite
 // config): the whole repository/domain layer runs unchanged on a WASM SQLite.
-// Two modes share this module:
-//  - read-only demo: `initDemoDb(bytes)` — in-memory sample, nothing persists.
-//  - LOCAL web app:  `initLocalDb()` — the database lives in the browser's own
-//    storage (OPFS/IndexedDB) and every mutation schedules a debounced save.
-//    Data never leaves the user's machine.
+// The database lives in the browser's own storage (OPFS/IndexedDB), and every
+// change is saved there a moment later. Nothing leaves the user's machine.
 
 let db: WasmDatabase | null = null
 let persistTimer: ReturnType<typeof setTimeout> | null = null
 let persistChain: Promise<void> = Promise.resolve()
-let localMode = false
 
 function schedulePersist(): void {
-  if (!localMode) return
   if (persistTimer) clearTimeout(persistTimer)
   persistTimer = setTimeout(() => void persistNow(), 800)
 }
 
 /** Flush the current database bytes to browser storage immediately. */
 export function persistNow(): Promise<void> {
-  if (!localMode || !db) return Promise.resolve()
+  if (!db) return Promise.resolve()
   if (persistTimer) {
     clearTimeout(persistTimer)
     persistTimer = null
@@ -44,41 +40,35 @@ async function engine(): Promise<SqlJsStatic> {
   return sqlJs
 }
 
-/** Read-only demo boot: load the bundled sample bytes, never persist. */
-export async function initDemoDb(bytes: Uint8Array): Promise<void> {
-  const SQL = await engine()
-  localMode = false
-  db = new WasmDatabase(new SQL.Database(bytes))
-}
-
 /**
- * Local web-app boot: restore the user's database from browser storage (or
- * start an empty one), run schema + migrations, and persist on every change.
- * Returns whether an existing database was found.
+ * Restores the user's database from the browser's storage, or starts an empty
+ * one. Returns whether there was one.
  */
 export async function initLocalDb(bytes?: Uint8Array | null): Promise<boolean> {
   const SQL = await engine()
   requestPersistentStorage()
   const stored = bytes ?? (await loadDbBytes())
-  localMode = true
-  db = new WasmDatabase(stored ? new SQL.Database(stored) : new SQL.Database(), schedulePersist)
+  await openLocal(stored ? new SQL.Database(stored) : new SQL.Database())
+  return !!stored
+}
+
+/** Brings the database up to date and starts the change history, which merging
+ *  people and emptying the tree count on too. */
+async function openLocal(database: InstanceType<SqlJsStatic['Database']>): Promise<void> {
+  db = new WasmDatabase(database, schedulePersist)
   const d = db as unknown as Database.Database
   d.exec(SCHEMA_SQL)
   applyMigrations(d)
+  applyAuditSchema(d)
+  Audit.enable()
   await persistNow()
-  return !!stored
 }
 
 /** Swap in a whole replacement database (backup restore / sample load). */
 export async function replaceLocalDb(bytes: Uint8Array): Promise<void> {
   const SQL = await engine()
   db?.close()
-  localMode = true
-  db = new WasmDatabase(new SQL.Database(bytes), schedulePersist)
-  const d = db as unknown as Database.Database
-  d.exec(SCHEMA_SQL)
-  applyMigrations(d)
-  await persistNow()
+  await openLocal(new SQL.Database(bytes))
 }
 
 /** Raw bytes of the live database — downloads (backup / DB export). */
@@ -93,7 +83,7 @@ export function exportDbBytes(): Uint8Array {
  * the WASM adapter implements the synchronous subset the app actually calls.
  */
 export function getDb(): Database.Database {
-  if (!db) throw new Error('Database not initialised — call initLocalDb()/initDemoDb() first')
+  if (!db) throw new Error('Database not initialised — call initLocalDb() first')
   return db as unknown as Database.Database
 }
 

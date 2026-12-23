@@ -21,8 +21,10 @@ import './preloader.css'
  * (and drops it after 20 s at the latest), so the grown tree stands for a
  * moment before the splash fades out.
  *
- * Everything is SVG + CSS animation (preloader.css). The geometry below is
- * computed once, when the module loads, from a few small tables.
+ * Everything is SVG + CSS animation (preloader.css). The wood is drawn once,
+ * finished and tapering; what grows is a mask of plain strokes that uncovers it.
+ * The geometry below is computed once, when the module loads, from a few small
+ * tables.
  */
 
 type Pt = readonly [number, number]
@@ -88,16 +90,21 @@ function pointOn(c: Cubic, t: number): { x: number; y: number; angle: number } {
   return { x, y, angle: (Math.atan2(dx, -dy) * 180) / Math.PI }
 }
 
-/** One stroke of the tree, drawn in over [delay, delay + dur] seconds. */
+/** One limb of the tree, uncovered over [delay, delay + dur] seconds. */
 interface Limb {
+  curve: Cubic
+  /** The curve as an SVG path. */
   d: string
-  width: number
+  /** How thick it is where it starts and at its tip… */
+  from: number
+  to: number
+  /** …and how much thicker still at its very foot (the trunk). */
+  flare: number
   delay: number
   dur: number
   gen: number
   /** Which side of its parent it leaves on (-1 left, 1 right): leaves alternate by it. */
   side: number
-  curve: Cubic
 }
 
 /** A cubic from s to e, leaving along t0 and arriving along t1 (unit vectors). */
@@ -113,6 +120,22 @@ function limb(s: Pt, e: Pt, t0: Pt, t1: Pt, rest: Omit<Limb, 'd' | 'curve'>): Li
   }
 }
 
+/** The limb as wood: an outline that narrows toward its rounded tip. */
+function outline({ curve, from, to, flare }: Limb): string {
+  const STEPS = 10
+  const left: string[] = []
+  const right: string[] = []
+  for (let i = 0; i <= STEPS; i++) {
+    const t = i / STEPS
+    const { x, y, angle } = pointOn(curve, t)
+    const half = (from + (to - from) * t + flare * (1 - t) ** 4) / 2
+    const [nx, ny] = heading(angle + 90)
+    left.push(`${r2(x - nx * half)} ${r2(y - ny * half)}`)
+    right.unshift(`${r2(x + nx * half)} ${r2(y + ny * half)}`)
+  }
+  return `M${left.join('L')}A${to / 2} ${to / 2} 0 0 1 ${right.join('L')}Z`
+}
+
 /**
  * The crown is laid out like a fan chart. The trunk forks four times — 1, 2,
  * 4, 8, 16, the way a pedigree doubles with every generation back — and each
@@ -122,9 +145,16 @@ function limb(s: Pt, e: Pt, t0: Pt, t1: Pt, rest: Omit<Limb, 'd' | 'curve'>): Li
 const FORK: Pt = [100, 115]
 /** The angle the outermost twigs fan over, left to right. */
 const FAN = 156
-/** Per generation: distance of the limb ends from the fork, stroke width, draw time. */
+/** Per generation: distance of the limb ends from the fork, thickness at the start and at the
+ *  tip (never thicker than the tip it springs from), draw time. */
 const RADII = [0, 24, 44, 61, 75]
-const WIDTHS = [5.2, 3.7, 2.5, 1.6, 1.05]
+const GIRTHS = [
+  { from: 5.8, to: 4.4 },
+  { from: 4, to: 2.9 },
+  { from: 2.8, to: 1.9 },
+  { from: 1.8, to: 1.2 },
+  { from: 1.15, to: 0.6 }
+]
 const DURS = [0.66, 0.5, 0.46, 0.42, 0.38]
 /** How far a limb may stray from its place in the fan (share of its angle):
  *  the main limbs keep the crown balanced, the twigs are free to wander. */
@@ -136,7 +166,8 @@ function growCrown(): Limb[] {
   const up = heading(0)
   // The trunk leans a hair to the left at both ends: a soft S, not a post.
   const trunk = limb(FOOT, FORK, heading(-4), heading(-4), {
-    width: WIDTHS[0],
+    ...GIRTHS[0],
+    flare: 4.2,
     delay: 0.38,
     dur: DURS[0],
     gen: 0,
@@ -162,7 +193,7 @@ function growCrown(): Limb[] {
       // its length): the growth flows on without a gap. A little noise keeps
       // the limbs from marching in step.
       const delay = parent.delay + parent.dur * 0.78 + (noise(id, 9) + 0.5) * 0.06
-      const child = limb(start, end, t0, t1, { width: WIDTHS[gen], delay, dur: DURS[gen], gen, side })
+      const child = limb(start, end, t0, t1, { ...GIRTHS[gen], flare: 0, delay, dur: DURS[gen], gen, side })
       out.push(child)
       if (gen < GENERATIONS) fork(child, angle, t1, gen + 1, n * 2 + (side > 0 ? 1 : 0))
     }
@@ -172,29 +203,29 @@ function growCrown(): Limb[] {
 }
 
 /**
- * [parent row (-1 = the foot), chord°, length, start tilt°, end tilt°, width]
+ * [parent row (-1 = the foot), chord°, length, start tilt°, end tilt°, thickness at the start, at the tip]
  *
  * The chord is the straight line from a root's start to its end; the tilts
  * turn its tangents off that line at either end. 180° is straight down.
  */
-type RootRow = readonly [number, number, number, number, number, number]
+type RootRow = readonly [number, number, number, number, number, number, number]
 
 /** Two deep roots that fork, two shallow ones, and a tap root. */
 const ROOT_ROWS: readonly RootRow[] = [
-  [-1, 212, 29, -12, 10, 2],
-  [-1, 148, 29, 12, -10, 2],
-  [-1, 252, 30, -6, 10, 1.3],
-  [-1, 108, 30, 6, -10, 1.3],
-  [-1, 181, 33, -3, 3, 1.2],
-  [0, 236, 17, -6, 8, 0.85],
-  [0, 196, 17, -4, 4, 0.8],
-  [1, 124, 17, 6, -8, 0.85],
-  [1, 164, 17, 4, -4, 0.8]
+  [-1, 212, 29, -12, 10, 3.2, 1.4],
+  [-1, 148, 29, 12, -10, 3.2, 1.4],
+  [-1, 252, 30, -6, 10, 2.6, 0.5],
+  [-1, 108, 30, 6, -10, 2.6, 0.5],
+  [-1, 181, 33, -3, 3, 2.4, 0.5],
+  [0, 236, 17, -6, 8, 1.3, 0.45],
+  [0, 196, 17, -4, 4, 1.2, 0.45],
+  [1, 124, 17, 6, -8, 1.3, 0.45],
+  [1, 164, 17, 4, -4, 1.2, 0.45]
 ]
 
 function growRoots(): Limb[] {
   const out: Limb[] = []
-  ROOT_ROWS.forEach(([parentRow, chord, len, tilt0, tilt1, width], row) => {
+  ROOT_ROWS.forEach(([parentRow, chord, len, tilt0, tilt1, from, to], row) => {
     const parent = parentRow < 0 ? undefined : out[parentRow]
     const s = parent ? parent.curve[3] : FOOT
     const c = heading(chord)
@@ -202,7 +233,9 @@ function growRoots(): Limb[] {
     const delay = parent ? parent.delay + parent.dur * 0.78 : 0.3 + (noise(row, 2) + 0.5) * 0.1
     out.push(
       limb(s, end, heading(chord + tilt0), heading(chord + tilt1), {
-        width,
+        from,
+        to,
+        flare: 0,
         delay,
         dur: parent ? 0.5 : 0.7,
         gen: parent ? 1 : 0,
@@ -296,6 +329,27 @@ const EDITION_SPLIT = /^(\d{4})\s+(.+)$/.exec(PRODUCT_EDITION)
 const YEAR = EDITION_SPLIT ? EDITION_SPLIT[1] : null
 const EDITION = EDITION_SPLIT ? EDITION_SPLIT[2] : PRODUCT_EDITION
 
+/** The wood of all these limbs in one shape, uncovered limb by limb. One shape, so that where
+ *  limbs meet nothing overlaps into a darker knot. */
+function Wood({ id, limbs }: { id: string; limbs: readonly Limb[] }): JSX.Element {
+  const strokes = limbs.flatMap((l) => {
+    // Hardly wider than the wood, so that the growing tip is round.
+    const tip = { ...l, width: l.from + 0.5 }
+    // Where a foot flares, a wide stroke follows: the trunk thickens behind its tip.
+    return l.flare ? [tip, { ...l, width: l.from + l.flare + 1, delay: l.delay + 0.15 }] : [tip]
+  })
+  return (
+    <>
+      <mask id={id} maskUnits="userSpaceOnUse" x={VIEW.x} y={VIEW.y} width={VIEW.w} height={VIEW.h}>
+        {strokes.map((l, i) => (
+          <path key={i} className="tm-draw tm-uncover" d={l.d} pathLength={1} strokeWidth={r1(l.width)} style={drawn(r2(l.delay), l.dur)} />
+        ))}
+      </mask>
+      <path className="tm-wood" d={limbs.map(outline).join('')} mask={`url(#${id})`} />
+    </>
+  )
+}
+
 function Emblem(): JSX.Element {
   return (
     <div className="tm-emblem" style={{ aspectRatio: `${VIEW.w} / ${VIEW.h}` }} aria-hidden="true">
@@ -326,22 +380,16 @@ function Emblem(): JSX.Element {
             style={drawn(0.16, 0.9)}
           />
         ))}
-        {/* One group, one opacity: where roots overlap at a fork they must not
-            add up to a darker knot. */}
         <g className="tm-roots">
-          {ROOTS.map((l, i) => (
-            <path key={i} className="tm-draw tm-wood" d={l.d} pathLength={1} strokeWidth={l.width} style={drawn(l.delay, l.dur)} />
-          ))}
+          <circle className="tm-seed" cx={FOOT[0]} cy={FOOT[1]} r={2.2} />
+          <Wood id="tm-roots-grown" limbs={ROOTS} />
         </g>
-        <circle className="tm-seed" cx={FOOT[0]} cy={FOOT[1]} r={2.2} />
       </svg>
 
       {/* Swaying layer: trunk, limbs and leaves. */}
       <div className="tm-layer tm-sway" style={{ transformOrigin: PIVOT }}>
         <svg className="tm-layer" viewBox={VIEWBOX}>
-          {CROWN.map((l, i) => (
-            <path key={i} className="tm-draw tm-wood" d={l.d} pathLength={1} strokeWidth={l.width} style={drawn(l.delay, l.dur)} />
-          ))}
+          <Wood id="tm-crown-grown" limbs={CROWN} />
           {LEAVES.map((leaf, i) => (
             <g key={i} transform={`translate(${leaf.x} ${leaf.y}) rotate(${leaf.angle}) scale(${leaf.size})`}>
               <g

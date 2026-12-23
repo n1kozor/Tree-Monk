@@ -2,7 +2,7 @@ import { AppSettings, DismissedIssues, Families, People } from './repo'
 import { dismissedValueGroups } from './valueNormalize'
 import { listDismissedMerges, restoreMerge } from './duplicates'
 import { getDb } from './connection'
-import type { Person, SanityFix, SanityIssue, ValueKind } from '@shared/types'
+import type { IssuePart, Person, SanityFix, SanityIssue, ValueKind } from '@shared/types'
 import { monthNumber } from '@shared/months'
 import { orderedDisplayName } from '@shared/personName'
 
@@ -112,6 +112,17 @@ function name(p: Person): string {
   const hu = (AppSettings.get('app_language') ?? '').startsWith('hu')
   return orderedDisplayName(p, hu) || '—'
 }
+
+/** Stands for a person or a kind of event while the text of an issue is put
+ *  together; `parts` cuts it at these marks. */
+const MARK = '\u0001'
+const mark = (part: Exclude<IssuePart, string>): string => MARK + JSON.stringify(part) + MARK
+const who = (p: Person): string => mark({ person: p.id })
+const parts = (text: string): IssuePart[] =>
+  text
+    .split(MARK)
+    .map((part, i): IssuePart => (i % 2 ? JSON.parse(part) : part))
+    .filter((part) => part !== '')
 
 /** Everything the user hid from the scans — anomalies, cleanup suggestions
  *  (spelling-variant groups of names, religions, occupations, places) and
@@ -256,7 +267,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
   const people = People.list()
   const families = Families.list()
   const byId = new Map(people.map((p) => [p.id, p]))
-  const issues: SanityIssue[] = []
+  const issues: (Omit<SanityIssue, 'detail'> & { detail: string })[] = []
   const ref = (...ps: Person[]): { id: string; name: string }[] =>
     ps.map((p) => ({ id: p.id, name: name(p) }))
 
@@ -355,7 +366,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
 
     // Lived older than 120 years.
     if (b !== null && d !== null && d - b > 120) {
-      issues.push({ id: nid(), rule: 'age120', severity: 'high', detail: `${name(p)} — ${Math.round(d - b)}`, people: ref(p) })
+      issues.push({ id: nid(), rule: 'age120', severity: 'high', detail: `${who(p)} — ${Math.round(d - b)}`, people: ref(p) })
     }
 
     // Death recorded before birth (year-level, imports store intra-year unreliably).
@@ -364,7 +375,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
         id: nid(),
         rule: 'deathBeforeBirth',
         severity: 'high',
-        detail: `${name(p)} — * ${yearOf(p.birthDate)} / † ${yearOf(p.deathDate)}`,
+        detail: `${who(p)} — * ${yearOf(p.birthDate)} / † ${yearOf(p.deathDate)}`,
         people: ref(p)
       })
     }
@@ -377,7 +388,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
           id: nid(),
           rule: 'burialBeforeDeath',
           severity: 'high',
-          detail: `${name(p)} — † ${yearOf(p.deathDate)} / ⚰ ${yearOf(p.burialDate)}`,
+          detail: `${who(p)} — † ${yearOf(p.deathDate)} / ⚰ ${yearOf(p.burialDate)}`,
           people: ref(p)
         })
       } else if (bur.lo - dd.hi > 0.4) {
@@ -385,7 +396,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
           id: nid(),
           rule: 'burialLongAfterDeath',
           severity: 'medium',
-          detail: `${name(p)} — † ${yearOf(p.deathDate)} → ⚰ ${yearOf(p.burialDate)}`,
+          detail: `${who(p)} — † ${yearOf(p.deathDate)} → ⚰ ${yearOf(p.burialDate)}`,
           people: ref(p)
         })
       }
@@ -405,7 +416,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
           id: nid(),
           rule: 'christeningBeforeBirth',
           severity: 'high',
-          detail: `${name(p)} — * ${yearOf(p.birthDate)} / ~ ${yearOf(p.christeningDate)}`,
+          detail: `${who(p)} — * ${yearOf(p.birthDate)} / ~ ${yearOf(p.christeningDate)}`,
           people: ref(p)
         })
       } else if (chr.lo - bb.hi > CHRISTENING_LATE) {
@@ -413,7 +424,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
           id: nid(),
           rule: 'christeningLongAfterBirth',
           severity: 'low',
-          detail: `${name(p)} — * ${yearOf(p.birthDate)} → ~ ${yearOf(p.christeningDate)}`,
+          detail: `${who(p)} — * ${yearOf(p.birthDate)} → ~ ${yearOf(p.christeningDate)}`,
           people: ref(p)
         })
       }
@@ -421,7 +432,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
 
     // Birth date in the future.
     if (bb && bb.lo - NOW_DECIMAL > 2 / 365) {
-      issues.push({ id: nid(), rule: 'birthInFuture', severity: 'high', detail: `${name(p)} — * ${yearOf(p.birthDate)}`, people: ref(p) })
+      issues.push({ id: nid(), rule: 'birthInFuture', severity: 'high', detail: `${who(p)} — * ${yearOf(p.birthDate)}`, people: ref(p) })
     }
     // Death / burial date in the future.
     const futureDeath = (dd && dd.lo - NOW_DECIMAL > 2 / 365) || (bur && bur.lo - NOW_DECIMAL > 2 / 365)
@@ -430,7 +441,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
         id: nid(),
         rule: 'deathInFuture',
         severity: 'high',
-        detail: `${name(p)} — † ${yearOf(p.deathDate) ?? yearOf(p.burialDate)}`,
+        detail: `${who(p)} — † ${yearOf(p.deathDate) ?? yearOf(p.burialDate)}`,
         people: ref(p)
       })
     }
@@ -441,7 +452,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
         id: nid(),
         rule: 'probablyDeceased',
         severity: 'medium',
-        detail: `${name(p)} (* ${yearOf(p.birthDate)}) · ~${Math.round(NOW_YEAR - b)}`,
+        detail: `${who(p)} (* ${yearOf(p.birthDate)}) · ~${Math.round(NOW_YEAR - b)}`,
         people: ref(p),
         fixes: [{ kind: 'markDeceased', personId: p.id, personName: name(p) }]
       })
@@ -449,15 +460,15 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
 
     // Unknown / unrecorded sex.
     if (p.sex !== 'M' && p.sex !== 'F') {
-      issues.push({ id: nid(), rule: 'missingSex', severity: 'low', detail: name(p), people: ref(p) })
+      issues.push({ id: nid(), rule: 'missingSex', severity: 'low', detail: who(p), people: ref(p) })
     }
 
     // Prefix/suffix stored inside the name, or stray whitespace.
     if (hasAffix(p.givenName) || hasAffix(p.surname)) {
-      issues.push({ id: nid(), rule: 'nameHasAffix', severity: 'low', detail: name(p), people: ref(p) })
+      issues.push({ id: nid(), rule: 'nameHasAffix', severity: 'low', detail: who(p), people: ref(p) })
     }
     if (hasBadWhitespace(p.givenName) || hasBadWhitespace(p.surname)) {
-      issues.push({ id: nid(), rule: 'nameWhitespace', severity: 'low', detail: `"${p.givenName} ${p.surname}"`, people: ref(p) })
+      issues.push({ id: nid(), rule: 'nameWhitespace', severity: 'low', detail: `${who(p)} — "${p.givenName} ${p.surname}"`, people: ref(p) })
     }
 
     // Unparsable / typo dates on the vital fields.
@@ -468,7 +479,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
       [p.burialDate]
     ] as const) {
       if (isUnparsableDate(dstr)) {
-        issues.push({ id: nid(), rule: 'unparsableDate', severity: 'medium', detail: `${name(p)} — "${dstr}"`, people: ref(p) })
+        issues.push({ id: nid(), rule: 'unparsableDate', severity: 'medium', detail: `${who(p)} — "${dstr}"`, people: ref(p) })
         break // one per person is enough
       }
     }
@@ -477,7 +488,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
     for (const ev of eventsByPerson.get(p.id) ?? []) {
       const eb = dateBounds(ev.date)
       if (!eb) continue
-      const label = (ev.value || ev.type || '').toString().slice(0, 40)
+      const label = ev.value?.slice(0, 40) || (ev.type ? mark({ event: ev.type }) : '')
       // Type AND label: an imported event often keeps a generic type and puts
       // the real wording ("Death Registration") in the value.
       const evText = `${ev.type ?? ''} ${ev.value ?? ''}`.toLowerCase()
@@ -486,7 +497,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
           id: nid(),
           rule: 'eventAfterDeath',
           severity: 'medium',
-          detail: `${name(p)} — ${label} ${yearOf(ev.date)} († ${yearOf(p.deathDate)})`,
+          detail: `${who(p)} — ${label} ${yearOf(ev.date)} († ${yearOf(p.deathDate)})`,
           people: ref(p)
         })
       }
@@ -495,7 +506,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
           id: nid(),
           rule: 'eventBeforeBirth',
           severity: 'medium',
-          detail: `${name(p)} — ${label} ${yearOf(ev.date)} (* ${yearOf(p.birthDate)})`,
+          detail: `${who(p)} — ${label} ${yearOf(ev.date)} (* ${yearOf(p.birthDate)})`,
           people: ref(p)
         })
       }
@@ -505,14 +516,14 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
   // ---- pedigree cycles: a person is their own ancestor ----
   for (const p of people) {
     if (isAncestor(p.id, p.id)) {
-      issues.push({ id: nid(), rule: 'ownAncestor', severity: 'high', detail: name(p), people: ref(p) })
+      issues.push({ id: nid(), rule: 'ownAncestor', severity: 'high', detail: who(p), people: ref(p) })
     }
   }
 
   // ---- disconnected (isolated) people ----
   for (const p of people) {
     if (!inAnyFamily.has(p.id)) {
-      issues.push({ id: nid(), rule: 'disconnected', severity: 'low', detail: name(p), people: ref(p) })
+      issues.push({ id: nid(), rule: 'disconnected', severity: 'low', detail: who(p), people: ref(p) })
     }
   }
 
@@ -533,7 +544,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
         id: nid(),
         rule: 'duplicateCouple',
         severity: 'medium',
-        detail: `${name(h)} ⚭ ${name(w)} — ×${n}`,
+        detail: `${who(h)} ⚭ ${who(w)} — ×${n}`,
         people: ref(h, w),
         key: `duplicateCouple|${[hId, wId].sort().join(',')}`
       })
@@ -553,7 +564,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
         id: nid(),
         rule: 'unparsableDate',
         severity: 'medium',
-        detail: `⚭ "${f.marriageDate}" — ${name(husband ?? wife!)}`,
+        detail: `⚭ "${f.marriageDate}" — ${who(husband ?? wife!)}`,
         people: ref(...[husband, wife].filter((x): x is Person => !!x))
       })
     }
@@ -568,27 +579,21 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
         id: nid(),
         rule: 'parentsSwapped',
         severity: 'medium',
-        detail: `${name(husband)} ⚭ ${name(wife)}`,
+        detail: `${who(husband)} ⚭ ${who(wife)}`,
         people: ref(husband, wife),
-        fixes: [
-          { kind: 'swapParents', familyId: f.id, husbandId: husband.id, wifeId: wife.id, label: `${name(husband)} ⚭ ${name(wife)}` }
-        ],
+        fixes: [{ kind: 'swapParents', familyId: f.id }],
         key: `parentsSwapped|${[husband.id, wife.id].sort().join(',')}`
       })
     } else {
       if (husbandIsF && husband) {
         // A female in the husband/father slot. If the wife slot is free, offer to
         // move her there; otherwise (ambiguous) just flag.
-        const fixes: SanityFix[] | undefined = !wife
-          ? [{ kind: 'moveParentSlot', familyId: f.id, personId: husband.id, to: 'wife', personName: name(husband) }]
-          : undefined
-        issues.push({ id: nid(), rule: 'sexRoleMismatch', severity: 'medium', detail: `${name(husband)} — ♀`, people: ref(husband), fixes })
+        const fixes: SanityFix[] | undefined = !wife ? [{ kind: 'moveParentSlot', familyId: f.id }] : undefined
+        issues.push({ id: nid(), rule: 'sexRoleMismatch', severity: 'medium', detail: `${who(husband)} — ♀`, people: ref(husband), fixes })
       }
       if (wifeIsM && wife) {
-        const fixes: SanityFix[] | undefined = !husband
-          ? [{ kind: 'moveParentSlot', familyId: f.id, personId: wife.id, to: 'husband', personName: name(wife) }]
-          : undefined
-        issues.push({ id: nid(), rule: 'sexRoleMismatch', severity: 'medium', detail: `${name(wife)} — ♂`, people: ref(wife), fixes })
+        const fixes: SanityFix[] | undefined = !husband ? [{ kind: 'moveParentSlot', familyId: f.id }] : undefined
+        issues.push({ id: nid(), rule: 'sexRoleMismatch', severity: 'medium', detail: `${who(wife)} — ♂`, people: ref(wife), fixes })
       }
     }
 
@@ -602,7 +607,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
           id: nid(),
           rule: 'marriedRelative',
           severity: 'high',
-          detail: `${name(husband)} ⚭ ${name(wife)}`,
+          detail: `${who(husband)} ⚭ ${who(wife)}`,
           people: ref(husband, wife)
         })
       }
@@ -615,7 +620,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
           id: nid(),
           rule: 'spouseAgeGap',
           severity: 'low',
-          detail: `${name(husband)} (* ${yearOf(husband.birthDate)}) — ${name(wife)} (* ${yearOf(wife.birthDate)}), ${Math.round(Math.abs(hb - wb))}`,
+          detail: `${who(husband)} (* ${yearOf(husband.birthDate)}) — ${who(wife)} (* ${yearOf(wife.birthDate)}), ${Math.round(Math.abs(hb - wb))}`,
           people: ref(husband, wife)
         })
       }
@@ -642,7 +647,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
             id: nid(),
             rule: 'marriedNameAsMaiden',
             severity: 'medium',
-            detail: `${name(wife)} — ${wife.surname} (${name(father)}: ${father.surname})`,
+            detail: `${who(wife)} — ${wife.surname} (${who(father)}: ${father.surname})`,
             people: ref(wife, husband)
           })
         }
@@ -658,7 +663,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
           id: nid(),
           rule: 'marriageAfterDeath',
           severity: 'high',
-          detail: `${name(sp)} († ${yearOf(sp.deathDate)}) — ⚭ ${yearOf(f.marriageDate)}`,
+          detail: `${who(sp)} († ${yearOf(sp.deathDate)}) — ⚭ ${yearOf(f.marriageDate)}`,
           people: ref(sp)
         })
       }
@@ -669,7 +674,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
             id: nid(),
             rule: 'marriedBeforeBirth',
             severity: 'high',
-            detail: `${name(sp)} (* ${yearOf(sp.birthDate)}) — ⚭ ${yearOf(f.marriageDate)}`,
+            detail: `${who(sp)} (* ${yearOf(sp.birthDate)}) — ⚭ ${yearOf(f.marriageDate)}`,
             people: ref(sp)
           })
         } else if (marrB.hi - spBB.lo < MIN_MARRY_AGE) {
@@ -677,7 +682,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
             id: nid(),
             rule: 'marriedTooYoung',
             severity: 'medium',
-            detail: `${name(sp)} (* ${yearOf(sp.birthDate)}) — ⚭ ${yearOf(f.marriageDate)}`,
+            detail: `${who(sp)} (* ${yearOf(sp.birthDate)}) — ⚭ ${yearOf(f.marriageDate)}`,
             people: ref(sp)
           })
         }
@@ -690,7 +695,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
         id: nid(),
         rule: 'tooManyChildren',
         severity: 'low',
-        detail: `${name(husband ?? wife ?? children[0])} — ${children.length}`,
+        detail: `${who(husband ?? wife ?? children[0])} — ${children.length}`,
         people: ref(...[husband, wife].filter((x): x is Person => !!x))
       })
     }
@@ -701,7 +706,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
         id: nid(),
         rule: 'parentlessFamily',
         severity: 'medium',
-        detail: `${children.length} — ${children.map((c) => name(c)).slice(0, 3).join(', ')}`,
+        detail: `${children.length} — ${children.map((c) => who(c)).slice(0, 3).join(', ')}`,
         people: ref(...children.slice(0, 4))
       })
     }
@@ -723,7 +728,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
           id: nid(),
           rule: 'childBeforeMarriage',
           severity: 'low',
-          detail: `${name(c)} (* ${yearOf(c.birthDate)}) — ⚭ ${yearOf(f.marriageDate)}`,
+          detail: `${who(c)} (* ${yearOf(c.birthDate)}) — ⚭ ${yearOf(f.marriageDate)}`,
           people: ref(c)
         })
       }
@@ -736,7 +741,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
             id: nid(),
             rule: 'bornAfterMotherDeath',
             severity: 'high',
-            detail: `${name(c)} (* ${yearOf(c.birthDate)}) — ${name(wife)} († ${yearOf(wife.deathDate)})`,
+            detail: `${who(c)} (* ${yearOf(c.birthDate)}) — ${who(wife)} († ${yearOf(wife.deathDate)})`,
             people: ref(c, wife)
           })
         }
@@ -750,7 +755,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
             id: nid(),
             rule: 'fatherDiedBeforeConception',
             severity: 'high',
-            detail: `${name(c)} (* ${yearOf(c.birthDate)}) — ${name(husband)} († ${yearOf(husband.deathDate)})`,
+            detail: `${who(c)} (* ${yearOf(c.birthDate)}) — ${who(husband)} († ${yearOf(husband.deathDate)})`,
             people: ref(c, husband)
           })
         }
@@ -767,7 +772,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
             id: nid(),
             rule: 'parentBornAfterChild',
             severity: 'high',
-            detail: `${name(parent)} (* ${yearOf(parent.birthDate)}) — ${name(c)} (* ${yearOf(c.birthDate)})`,
+            detail: `${who(parent)} (* ${yearOf(parent.birthDate)}) — ${who(c)} (* ${yearOf(c.birthDate)})`,
             people: ref(parent, c)
           })
         } else if (cbb.hi - pbb.lo < 13) {
@@ -775,7 +780,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
             id: nid(),
             rule: 'parentTooYoung',
             severity: 'medium',
-            detail: `${name(parent)} (* ${yearOf(parent.birthDate)}) — ${name(c)} (* ${yearOf(c.birthDate)}), ${Math.round(cb - pb)}`,
+            detail: `${who(parent)} (* ${yearOf(parent.birthDate)}) — ${who(c)} (* ${yearOf(c.birthDate)}), ${Math.round(cb - pb)}`,
             people: ref(parent, c)
           })
         } else {
@@ -788,7 +793,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
               id: nid(),
               rule: 'parentTooOld',
               severity: 'medium',
-              detail: `${name(parent)} (* ${yearOf(parent.birthDate)}) — ${name(c)} (* ${yearOf(c.birthDate)}), ${Math.round(cb - pb)}`,
+              detail: `${who(parent)} (* ${yearOf(parent.birthDate)}) — ${who(c)} (* ${yearOf(c.birthDate)}), ${Math.round(cb - pb)}`,
               people: ref(parent, c)
             })
           }
@@ -819,7 +824,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
           id: nid(),
           rule: 'siblingsTooClose',
           severity: 'medium',
-          detail: `${name(dated[i - 1].c)} (* ${yearOf(dated[i - 1].c.birthDate)}) — ${name(dated[i].c)} (* ${yearOf(dated[i].c.birthDate)})`,
+          detail: `${who(dated[i - 1].c)} (* ${yearOf(dated[i - 1].c.birthDate)}) — ${who(dated[i].c)} (* ${yearOf(dated[i].c.birthDate)})`,
           people: ref(dated[i - 1].c, dated[i].c)
         })
       }
@@ -845,7 +850,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
       id: nid(),
       rule: 'missingMediaFile',
       severity: 'medium',
-      detail: `${doc.title || fp.split(/[\\/]/).pop() || fp}`,
+      detail: [doc.title || fp.split(/[\\/]/).pop() || fp, ...linked.slice(0, 4).map(who)].join(' — '),
       people: ref(...linked.slice(0, 4)),
       key: `missingMediaFile|${doc.id}`
     })
@@ -855,7 +860,7 @@ export function runSanityCheck(fileExists?: (path: string) => boolean): SanityIs
   const dismissed = DismissedIssues.all()
   const rank: Record<string, number> = { high: 0, medium: 1, low: 2 }
   const keyed = issues
-    .map((i) => ({ ...i, key: i.key ?? `${i.rule}|${i.people.map((p) => p.id).sort().join(',')}` }))
+    .map((i) => ({ ...i, detail: parts(i.detail), key: i.key ?? `${i.rule}|${i.people.map((p) => p.id).sort().join(',')}` }))
     .filter((i) => !dismissed.has(i.key))
   // Highest severity first (stable within a severity).
   return keyed.sort((a, b) => rank[a.severity] - rank[b.severity])

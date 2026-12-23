@@ -1,39 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { InputHTMLAttributes, KeyboardEvent as ReactKeyboardEvent } from 'react'
+import type { LucideIcon } from 'lucide-react'
 import { Input } from '@/components/ui/input'
+import { DropList, DropListItem } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import { useAppStore } from '@/store/useAppStore'
 import {
   matchSuggestions,
   splitLastWord,
   suggestionEntries,
+  tally,
   type SuggestEntry,
   type SuggestKind
 } from '@/lib/suggestions'
-
-// Occupation titles are not kept in the store — fetched on demand, shared by
-// every occupation field, refreshed whenever one mounts (a title just added
-// elsewhere shows up next time).
-let occupationTitles: string[] = []
-
-function useOccupationTitles(enabled: boolean): string[] {
-  const [titles, setTitles] = useState(occupationTitles)
-  useEffect(() => {
-    if (!enabled) return
-    let alive = true
-    window.api.occupations
-      .all()
-      .then((rows) => {
-        occupationTitles = rows.map((o) => o.title)
-        if (alive) setTitles(occupationTitles)
-      })
-      .catch(() => {})
-    return () => {
-      alive = false
-    }
-  }, [enabled])
-  return titles
-}
 
 export interface SuggestListState {
   open: boolean
@@ -48,20 +27,26 @@ export interface SuggestListState {
   onKeyDown: (e: ReactKeyboardEvent) => boolean
 }
 
+/** Of given values, this many are listed before anything is typed. */
+const MOST_AT_ONCE = 60
+
+/** What a list suggests: the open tree's own values of a kind, or a few given ones. */
+export type SuggestFrom = SuggestKind | readonly string[]
+
 /**
- * Suggestion-list behaviour for any text input: matches what is typed against
- * the open tree's own values. Opens only once the user types (a pre-filled
- * field stays quiet), ↑/↓ move, Enter/Tab take the highlighted one, Esc closes
- * just the list — not the dialog around it.
+ * Suggestion-list behaviour for any text input. Opens only once the user types (a
+ * pre-filled field stays quiet) — given values, being few, already show in an empty
+ * field. ↑/↓ move, Enter/Tab take the highlighted one, Esc closes just the list, not
+ * the dialog around it.
  */
 export function useSuggestList({
-  kind,
+  from,
   query,
   exclude,
   onPick,
   limit = 8
 }: {
-  kind: SuggestKind
+  from: SuggestFrom
   query: string
   exclude?: readonly string[]
   onPick: (value: string) => void
@@ -70,17 +55,23 @@ export function useSuggestList({
   const people = useAppStore((s) => s.people)
   const families = useAppStore((s) => s.families)
   const aliases = useAppStore((s) => s.aliases)
-  const occupations = useOccupationTitles(kind === 'occupation')
+  const occupations = useAppStore((s) => s.occupations)
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
   const excludeKey = exclude?.join('\u0000') ?? ''
+  const empty = !query.trim()
 
   const items = useMemo(() => {
-    if (!open || !query.trim()) return []
-    const entries = suggestionEntries(kind, { people, families, aliases, occupations })
-    return matchSuggestions(entries, query, { limit, exclude })
+    if (!open) return []
+    if (typeof from !== 'string')
+      return empty ? tally(from.slice(0, MOST_AT_ONCE)) : matchSuggestions(tally(from), query, { limit, exclude })
+    if (empty) return []
+    return matchSuggestions(suggestionEntries(from, { people, families, aliases, occupations }), query, {
+      limit,
+      exclude
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, query, kind, people, families, aliases, occupations, limit, excludeKey])
+  }, [open, query, empty, from, people, families, aliases, occupations, limit, excludeKey])
 
   useEffect(() => setActive(-1), [query])
 
@@ -108,7 +99,7 @@ export function useSuggestList({
 
   const onKeyDown = (e: ReactKeyboardEvent): boolean => {
     if (e.key === 'ArrowDown') {
-      if (!query.trim()) return false
+      if (empty && typeof from === 'string') return false
       e.preventDefault()
       if (!open) {
         setOpen(true)
@@ -146,77 +137,69 @@ export function useSuggestList({
 }
 
 /** The dropdown itself — place it inside a `relative` box under the input. */
-export function SuggestList({ list, className }: { list: SuggestListState; className?: string }): JSX.Element | null {
-  if (!list.open) return null
+export function SuggestList({ list, className }: { list: SuggestListState; className?: string }): JSX.Element {
   return (
-    <div
-      role="listbox"
-      data-testid="suggest-list"
-      className={cn(
-        'glass-strong absolute left-0 right-0 top-full z-50 mt-1 max-h-64 min-w-[10rem] overflow-y-auto rounded-2xl p-1',
-        className
-      )}
-    >
+    <DropList open={list.open} role="listbox" data-testid="suggest-list" className={className}>
       {list.items.map((it, i) => (
-        <button
+        <DropListItem
           key={it.value}
-          type="button"
-          role="option"
-          aria-selected={i === list.active}
-          tabIndex={-1}
-          // Keep the focus in the field: the click must land before any blur logic.
-          onMouseDown={(e) => e.preventDefault()}
+          active={i === list.active}
           onMouseEnter={() => list.setActive(i)}
           onClick={() => list.pick(it.value)}
-          className={cn(
-            'flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left text-xs',
-            i === list.active ? 'bg-accent text-accent-foreground' : 'hover:bg-accent'
-          )}
         >
           <span className="min-w-0 flex-1 truncate">{it.value}</span>
           {it.count > 1 && (
-            <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">{it.count}×</span>
+            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{it.count}×</span>
           )}
-        </button>
+        </DropListItem>
       ))}
-    </div>
+    </DropList>
   )
 }
 
 type SuggestInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & {
   value: string
   onValueChange: (value: string) => void
-  kind: SuggestKind
+  from: SuggestFrom
   /** Complete only the LAST word ("János Ist…" → "János István") — for fields
    *  holding several given names. */
   lastWord?: boolean
-  /** Classes for the wrapper (width / flex sizing that used to sit on the input). */
+  /** Inside the field, on its left. */
+  icon?: LucideIcon
+  /** Classes for the box around the field (its width). */
   wrapperClassName?: string
 }
 
-/** A text input that suggests values already used in the open tree as you type. */
+/** A text input that suggests values as you type; anything else may be written, too. */
 export function SuggestInput({
   value,
   onValueChange,
-  kind,
+  from,
   lastWord = false,
+  icon: Icon,
   wrapperClassName,
+  className,
   onKeyDown,
+  onFocus,
   onBlur,
   ...rest
 }: SuggestInputProps): JSX.Element {
   const { head, tail } = lastWord ? splitLastWord(value) : { head: '', tail: value }
   const others = lastWord ? head.split(/\s+/).filter(Boolean) : undefined
   const list = useSuggestList({
-    kind,
+    from,
     query: tail,
     exclude: others,
     onPick: (v) => onValueChange(head + v)
   })
   return (
     <div className={cn('relative', wrapperClassName)}>
+      {Icon && (
+        <Icon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      )}
       <Input
         {...rest}
+        className={cn(Icon && 'pl-9', className)}
         value={value}
         autoComplete="off"
         onChange={(e) => {
@@ -226,6 +209,10 @@ export function SuggestInput({
         onKeyDown={(e) => {
           if (list.onKeyDown(e)) return
           onKeyDown?.(e)
+        }}
+        onFocus={(e) => {
+          if (typeof from !== 'string' && !value) list.show()
+          onFocus?.(e)
         }}
         onBlur={(e) => {
           list.hide()

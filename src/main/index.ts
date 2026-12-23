@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow, dialog } from 'electron'
+import { app, shell, BrowserWindow, dialog, nativeTheme } from 'electron'
 import { join } from 'path'
 import { existsSync } from 'fs'
 import { getDb, closeDb } from './db/connection'
@@ -37,7 +37,8 @@ function createWindow(): void {
     minHeight: 680,
     show: false,
     ...(existsSync(ICON) ? { icon: ICON } : {}),
-    backgroundColor: '#0b0b0f',
+    // Seen beside the page while the window is being resized.
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#09090b' : '#f7f4f0',
     autoHideMenuBar: true,
     titleBarStyle: 'default',
     webPreferences: {

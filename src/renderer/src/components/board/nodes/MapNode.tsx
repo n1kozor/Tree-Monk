@@ -1,14 +1,9 @@
 import { memo, useMemo } from 'react'
-import { type NodeProps } from '@xyflow/react'
-import { motion } from 'framer-motion'
+import type { NodeProps } from '@xyflow/react'
 import { MapPin } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { useBoardStore, type BoardNodeData } from '../useBoardStore'
-import { rotationFor } from '../nodeUtil'
-import { NodeHandles } from './NodeHandles'
-import { ThreadPins } from './ThreadPins'
+import type { BoardNodeData } from '../useBoardStore'
+import { BoardCard } from './BoardCard'
 
-const SPRING = { type: 'spring', stiffness: 520, damping: 32 } as const
 const ZOOM = 13
 const TILE = 256
 
@@ -64,67 +59,38 @@ function MapTiles({ lat, lng, w, h }: { lat: number; lng: number; w: number; h: 
   )
 }
 
-/** A paper-style map snippet pinned to a place. */
-function MapNodeImpl({ id, data, selected, dragging }: NodeProps): JSX.Element {
-  const d = data as BoardNodeData
-  const cork = useBoardStore((s) => s.boardMode === 'corkboard')
-  const rotate = cork ? rotationFor(id) : 0
-
-  const w = d.width ?? 260
-  const h = d.height ?? 200
-  const [lat, lng] = (d.content ?? '').split(',').map(Number)
-  const valid = Number.isFinite(lat) && Number.isFinite(lng)
-
+/** A piece of an old paper map, with a place in the middle. */
+function MapNodeImpl(node: NodeProps): JSX.Element {
+  const data = node.data as BoardNodeData
+  const width = data.width ?? 260
+  const height = data.height ?? 200
+  const [lat, lng] = (data.content ?? '').split(',').map(Number)
+  const known = Number.isFinite(lat) && Number.isFinite(lng)
   return (
-    <div className="relative" style={{ width: w, transform: rotate ? `rotate(${rotate}deg)` : undefined }}>
-      <NodeHandles />
-      {cork && <ThreadPins nodeId={id} />}
-      <motion.div
-        animate={{ scale: dragging ? 1.04 : 1 }}
-        transition={SPRING}
-        className={cn(
-          'relative w-full overflow-hidden',
-          cork
-            ? 'rounded-[2px] shadow-[0_10px_22px_-10px_rgba(0,0,0,0.55)] ring-1 ring-black/10'
-            : 'rounded-xl border border-border shadow-sm',
-          selected && 'ring-2 ring-primary'
-        )}
-        // A warm "old map paper" mount around the tiles.
-        style={{ background: '#efe3c8', padding: 6 }}
-      >
-        <div className="relative overflow-hidden rounded-[2px]" style={{ height: h }}>
-          {valid ? (
-            <MapTiles lat={lat} lng={lng} w={w - 12} h={h} />
-          ) : (
-            <div className="flex h-full items-center justify-center bg-amber-100 text-amber-700">
-              <MapPin className="h-6 w-6" />
-            </div>
-          )}
-
-          {/* Centre marker. */}
-          {valid && (
-            <div className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-full drop-shadow">
-              <MapPin className="h-7 w-7 fill-red-500/90 text-red-700" strokeWidth={1.5} />
-            </div>
-          )}
-
-          {/* Vintage vignette + inner edge. */}
-          <div className="pointer-events-none absolute inset-0 rounded-[2px] shadow-[inset_0_0_36px_rgba(80,60,20,0.45)]" />
-
-          {/* Required OSM attribution. */}
-          <span className="absolute bottom-0 right-0 z-10 bg-white/55 px-1 text-[8px] leading-tight text-zinc-700">
-            © OpenStreetMap
-          </span>
-        </div>
-
-        {/* Place-name paper strip. */}
-        {d.label && (
-          <div className="mt-1 truncate px-1 text-center text-[12px] font-semibold text-zinc-800" title={d.label}>
-            {d.label}
-          </div>
-        )}
-      </motion.div>
-    </div>
+    <BoardCard
+      node={node}
+      width={width}
+      paper="overflow-hidden rounded-[2px] shadow-[0_10px_22px_-10px_rgba(0,0,0,0.55)] ring-1 ring-black/10"
+      className="p-1.5"
+      // The mount around the map, the same on both boards.
+      style={{ background: '#efe3c8' }}
+    >
+      <div className="relative grid place-items-center overflow-hidden rounded-[2px] text-red-700" style={{ height }}>
+        {known && <MapTiles lat={lat} lng={lng} w={width - 12} h={height} />}
+        {/* Its tip points at the place. */}
+        <MapPin className="relative h-7 w-7 -translate-y-1/2 fill-red-500/90 drop-shadow" strokeWidth={1.5} />
+        <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_36px_rgba(80,60,20,0.45)]" />
+        {/* Asked for by OpenStreetMap. */}
+        <span className="absolute bottom-0 right-0 bg-white/55 px-1 text-[8px] leading-tight text-zinc-700">
+          © OpenStreetMap
+        </span>
+      </div>
+      {data.label && (
+        <p className="mt-1 truncate px-1 text-center text-xs font-semibold text-zinc-800" title={data.label}>
+          {data.label}
+        </p>
+      )}
+    </BoardCard>
   )
 }
 

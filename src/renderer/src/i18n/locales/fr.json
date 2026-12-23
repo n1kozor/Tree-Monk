@@ -1,7 +1,6 @@
 {
   "app": {
-    "name": "TreeMonk",
-    "tagline": "Atelier de recherche généalogique"
+    "name": "TreeMonk"
   },
   "theme": {
     "light": "Mode clair",
@@ -11,17 +10,16 @@
     "button": "Soutenir",
     "title": "Soutenir le développement",
     "intro": "C'est totalement facultatif : TreeMonk restera gratuit pour toujours. Vous soutenez simplement son développement. Ce n'est absolument pas attendu, mais merci beaucoup si vous choisissez de contribuer !",
-    "scan": "Scannez le QR code ou touchez le lien",
-    "thanks": "Merci ! 💛"
+    "scan": "Scannez le code avec votre téléphone, ou ouvrez la page ici."
   },
   "photo": {
     "adjust": "Ajuster la photo",
-    "frameTitle": "{{name}} — ajuster la photo",
     "dragHint": "Faites glisser pour repositionner, utilisez le curseur pour zoomer.",
     "reset": "Recentrer",
     "replace": "Remplacer la photo",
     "remove": "Supprimer la photo",
-    "none": "Aucune photo importée."
+    "zoom": "Agrandissement",
+    "removed": "Photo retirée"
   },
   "places": {
     "manage": "Gérer les lieux",
@@ -32,7 +30,6 @@
     "typeLabel": "Type",
     "parent": "Lieu parent",
     "parentHint": "par ex. l'arrondissement ou le département",
-    "hierarchy": "Hiérarchie",
     "type": {
       "village": "Village",
       "town": "Bourg",
@@ -53,21 +50,12 @@
     "standardizeNone": "Tous les noms de lieux sont déjà reliés",
     "standardizeFailed": "Échec de la standardisation"
   },
-  "welcome": {
-    "title": "Que pensez-vous de TreeMonk jusqu'ici ?",
-    "intro": "Dites-nous en quelques secondes si vous êtes satisfait : cela nous aide vraiment à améliorer l'application !",
-    "ratingLabel": "Note",
-    "messagePlaceholder": "Ajoutez aussi une courte remarque (facultatif)…",
-    "privacyNote": "Seuls votre note, votre remarque et la version de l'application sont envoyés — jamais aucune donnée généalogique.",
-    "later": "Pas maintenant"
-  },
   "about": {
     "title": "À propos",
     "copyright": "© 2027 TreeMonk · Tous droits réservés",
     "fsCredit": "TreeMonk fonctionne avec FamilySearch :"
   },
   "feedback": {
-    "section": "Retours",
     "title": "Écrire au développeur",
     "report": "Signaler un bug",
     "desc": "Vous avez trouvé un bug ou une idée ? Écrivez directement au développeur : barkattila@gmail.com",
@@ -83,21 +71,18 @@
   "cmd": {
     "placeholder": "Rechercher une personne ou saisir une commande…",
     "empty": "Aucun résultat",
-    "navigate": "Aller à",
-    "action": "Action",
-    "people": "Personne",
-    "goTo": "Ouvrir {{name}}",
-    "addChild": "Ajouter un enfant à la personne active",
     "addChildTo": "Ajouter un enfant à {{name}}",
     "exportGedcom": "Exporter le GEDCOM",
     "importGedcom": "Importer un GEDCOM",
-    "backup": "Créer une sauvegarde"
+    "backup": "Créer une sauvegarde",
+    "pages": "Pages",
+    "actions": "Actions"
   },
   "ctx": {
-    "resize": "Redimensionner",
+    "resize": "Taille",
     "color": "Couleur",
     "edgeColor": "Couleur du lien",
-    "reset": "Réinitialiser"
+    "reset": "Couleur par défaut"
   },
   "boards": {
     "new": "Nouveau tableau",
@@ -109,7 +94,9 @@
     "copySuffix": "(copie)",
     "delete": "Supprimer le tableau",
     "organize": "Organisation magique",
-    "defaultName": "Tableau"
+    "defaultName": "Tableau",
+    "switch": "Changer de tableau",
+    "deleteConfirm": "Le tableau « {{name}} » sera supprimé avec toutes ses cartes et tous ses fils. Cette action est irréversible."
   },
   "addPerson": {
     "createNew": "Nouvelle personne",
@@ -122,30 +109,23 @@
   "attach": {
     "title": "L'associer aussi à d'autres personnes ?",
     "manageTitle": "À qui est-il associé ?",
-    "currentLabel": "Associé actuellement à",
     "remove": "Retirer",
-    "done": "Terminé",
-    "subtitle": "Associé à :",
     "spouse": "Conjoint",
     "parents": "Parents",
     "children": "Enfants",
-    "noRelatives": "Aucun proche à sélectionner rapidement — utilisez la recherche.",
-    "searchLabel": "Rechercher",
-    "searchPlaceholder": "Rechercher une personne…",
     "skip": "Ignorer",
-    "confirm": "Associer",
     "confirmN": "Associer ({{count}})",
     "nItems": "{{count}} éléments",
     "linkExisting": "Existant",
     "pickTitle": "Associer un document existant",
     "pickSubtitle": "Choisissez un document de la bibliothèque à associer à cette personne.",
-    "pickEmpty": "Aucun document à associer (tout est déjà associé ou aucun résultat ne correspond)."
+    "pickEmpty": "Aucun document à associer (tout est déjà associé ou aucun résultat ne correspond).",
+    "add": "Ajouter une personne"
   },
   "quality": {
     "title": "Qualité des données",
     "complete": "Toutes les données sont renseignées",
     "missing": "Données manquantes :",
-    "dashboardHint": "Complétude moyenne des fiches de personnes.",
     "field": {
       "name": "Nom",
       "sex": "Sexe",
@@ -161,17 +141,15 @@
   },
   "godparents": {
     "title": "Parrain et marraine",
-    "add": "Ajouter",
     "addTitle": "Ajouter un parrain ou une marraine",
-    "none": "Aucun parrain ni marraine enregistré.",
-    "godchildOf": "Parrain ou marraine de :"
+    "one": "Parrain ou marraine",
+    "godchildren": "Filleuls"
   },
   "witnesses": {
     "christeningTitle": "Témoins du baptême",
     "marriageTitle": "Témoins du mariage",
-    "add": "Ajouter",
     "addTitle": "Ajouter un témoin",
-    "none": "Aucun témoin enregistré."
+    "one": "Témoin"
   },
   "aliases": {
     "kindLabel": "Type de variante du nom",
@@ -184,7 +162,10 @@
       "aka": "Aussi connu sous le nom de",
       "nickname": "Surnom",
       "religious": "Nom religieux"
-    }
+    },
+    "addTitle": "Nouveau nom",
+    "edit": "Modifier le nom",
+    "hint": "Nom d’épouse, de naissance ou surnom ; la recherche les trouve aussi."
   },
   "relation": {
     "father": "Père",
@@ -195,10 +176,7 @@
   },
   "participants": {
     "title": "Participants",
-    "add": "Ajouter",
     "addTitle": "Ajouter un participant",
-    "none": "Aucun participant enregistré.",
-    "role": "Rôle",
     "participationsTitle": "Participations",
     "roles": {
       "priest": "Prêtre / ministre du culte",
@@ -206,7 +184,8 @@
       "officiant": "Officier d'état civil",
       "donor": "Donateur",
       "gravedigger": "Fossoyeur"
-    }
+    },
+    "one": "Participant"
   },
   "childRelation": {
     "title": "Lien avec les parents",
@@ -214,8 +193,7 @@
     "adopted": "Enfant adopté",
     "foster": "Enfant placé",
     "step": "Beau-fils ou belle-fille",
-    "titleBoth": "Lien avec les parents (les deux parents)",
-    "editBtn": "Lien"
+    "titleBoth": "Lien avec les parents (les deux parents)"
   },
   "parentRelation": {
     "birth": "Biologique",
@@ -232,14 +210,15 @@
   },
   "attributes": {
     "title": "Autres faits",
-    "none": "Aucun fait enregistré.",
     "key": "Nom",
     "value": "Valeur",
-    "add": "Ajouter"
+    "addTitle": "Nouvelle information",
+    "edit": "Modifier l’information",
+    "hint": "Ce qui n’est pas un événement : taille, haplogroupe, matricule…"
   },
   "nav": {
-    "templates": "Modèles d’arbre généalogique",
-    "collapse": "Réduire l'ascendance",
+    "templates": "Modèles d’arbre",
+    "collapse": "Implexe",
     "expand": "Développer le menu",
     "menu": "Menu",
     "help": "Aide",
@@ -253,10 +232,8 @@
     "issues": "Problèmes de données",
     "query": "Requête",
     "kinship": "Parenté",
-    "famous": "Parents célèbres",
     "audit": "Historique",
     "calendar": "Calendrier",
-    "chat": "Discussion",
     "language": "Langue",
     "settings": "Paramètres",
     "startPerson": "Personne de départ",
@@ -265,15 +242,20 @@
     "clearStartPerson": "Effacer",
     "changelog": "Nouveautés",
     "research": "Recherches",
-    "todos": "À faire"
+    "todos": "À faire",
+    "fold": "Réduire le menu",
+    "group": {
+      "family": "Famille",
+      "views": "Vues",
+      "analysis": "Analyse",
+      "work": "Travail"
+    }
   },
   "common": {
     "clearSearch": "Effacer la recherche",
-    "done": "Terminé",
     "copy": "Copier",
     "dragToReorder": "Faire glisser pour réordonner",
     "back": "Retour",
-    "next": "Suivant",
     "save": "Enregistrer",
     "cancel": "Annuler",
     "delete": "Supprimer",
@@ -282,7 +264,6 @@
     "close": "Fermer",
     "search": "Rechercher",
     "loading": "Chargement…",
-    "confirm": "Confirmer",
     "undo": "Annuler l'action",
     "yes": "Oui",
     "no": "Non",
@@ -291,31 +272,39 @@
     "create": "Créer",
     "rename": "Renommer",
     "unsavedChanges": "Modifications non enregistrées",
-    "saved": "Enregistré"
+    "saved": "Enregistré",
+    "open": "Ouvrir",
+    "deleted": "Supprimé : « {{name}} »",
+    "unlinked": "{{name}} : lien supprimé",
+    "more": "Autres actions",
+    "retry": "Réessayer",
+    "show": "Afficher",
+    "notNow": "Pas maintenant"
   },
   "calendar": {
     "title": "Calendrier",
-    "subtitle": "Anniversaires, décès et mariages par jour — toutes années confondues.",
-    "ancestors": "Ascendants",
-    "everyone": "Tout le monde",
     "birth": "Naissances",
     "death": "Décès",
     "marriage": "Mariages",
     "today": "Aujourd'hui",
     "count": "{{count}} anniversaires",
     "more": "+{{count}} de plus",
-    "dayUnknown": "{{count}} de plus ce mois-ci (jour inconnu)",
     "noEventsDay": "Aucun événement ce jour-là.",
     "birthLabel": "Né(e)",
     "deathLabel": "Décédé(e)",
     "marriageLabel": "Marié(e)",
-    "aged": "à {{n}} ans"
+    "aged": "à {{n}} ans",
+    "previous": "Mois précédent",
+    "next": "Mois suivant",
+    "month": "Mois",
+    "undated": "Seul le mois est connu",
+    "yearsAgo_one": "il y a {{count}} an",
+    "yearsAgo_other": "il y a {{count}} ans"
   },
   "people": {
-    "subtitle": "Toutes les personnes de votre arbre — recherche, filtres et tri",
     "anySex": "Tous",
     "results": "{{count}} résultats",
-    "clear": "Effacer",
+    "clear": "Effacer les filtres",
     "missingLabel": "Données manquantes",
     "missing": {
       "birthDate": "date de naissance",
@@ -332,13 +321,18 @@
     "sortBirthDesc": "Naissance (récente → ancienne)",
     "filters": "Filtres",
     "notVerified": "Non vérifié",
-    "christeningYear": "Année de baptême — aucune date de naissance saisie"
+    "christeningYear": "Année de baptême — aucune date de naissance saisie",
+    "new": "Nouvelle personne",
+    "none": "Il n'y a encore personne dans cet arbre",
+    "bornFrom": "Année de naissance la plus ancienne",
+    "bornTo": "Année de naissance la plus récente",
+    "anyYear": "Toutes les années",
+    "clearOne": "Retirer le filtre : {{filter}}",
+    "foundOf_one": "{{found}} sur {{count, number}} personne",
+    "foundOf_other": "{{found}} sur {{count, number}} personnes"
   },
   "families": {
-    "subtitle": "Mariages et unions, avec leurs enfants",
-    "search": "Chercher un conjoint, un enfant ou un lieu…",
-    "results_one": "{{count}} famille",
-    "results_other": "{{count}} familles",
+    "search": "Nom ou lieu",
     "view": {
       "cards": "Cartes",
       "table": "Tableau",
@@ -399,9 +393,10 @@
       "openEnd": "Fin inconnue",
       "childBirth": "Naissance d'un enfant",
       "death": "Décès d'un conjoint",
-      "empty": "Aucune famille n'a encore de date de mariage ni d'enfant daté : rien à placer sur la chronologie.",
-      "hidden_one": "{{count}} famille sans aucune date n'apparaît pas sur la chronologie.",
-      "hidden_other": "{{count}} familles sans aucune date n'apparaissent pas sur la chronologie."
+      "empty": "Rien à placer sur la chronologie pour l'instant",
+      "hidden_one": "{{count, number}} famille sans année",
+      "hidden_other": "{{count, number}} familles sans année",
+      "emptyHint": "Aucune famille n'a de date de mariage ni d'enfant daté."
     },
     "stats": {
       "withChildren": "Familles avec enfants",
@@ -413,16 +408,12 @@
       "relatedSub_other": "ancêtre commun sur {{count}} générations",
       "decades": "Mariages par décennie",
       "months": "Mariages par mois",
-      "monthsHint": "Traditionnellement peu de mariages pendant le Carême et l'Avent ; beaucoup à la fin de l'automne et avant le Carême.",
-      "noMonths": "Aucune date de mariage avec le mois pour l'instant.",
+      "monthsHint": "Par tradition, peu de mariages en Carême et en Avent, beaucoup au carnaval.",
       "childrenDist": "Enfants par famille",
       "ageGap": "Écart d'âge entre conjoints",
       "ageGapDesc": "Nombre d'années de plus du mari",
       "gapWifeOlder": "Épouse plus âgée",
       "kinds": "Types d'union",
-      "divorces": "Divorces et séparations",
-      "remarried_one": "{{count}} personne s'est mariée plusieurs fois",
-      "remarried_other": "{{count}} personnes se sont mariées plusieurs fois",
       "records": "Records",
       "recLargest": "Famille la plus nombreuse",
       "recLongest": "Mariage le plus long",
@@ -433,7 +424,8 @@
       "relatedDesc_one": "Ancêtre commun sur {{count}} génération (parents biologiques uniquement)",
       "relatedDesc_other": "Ancêtre commun sur {{count}} générations (parents biologiques uniquement)",
       "relatedNone_one": "Aucun couple n'a ici d'ancêtre commun connu sur {{count}} génération.",
-      "relatedNone_other": "Aucun couple n'a ici d'ancêtre commun connu sur {{count}} générations."
+      "relatedNone_other": "Aucun couple n'a ici d'ancêtre commun connu sur {{count}} générations.",
+      "avgChildrenSub": "là où il y en a"
     },
     "detail": {
       "wedding": "Mariage",
@@ -459,7 +451,11 @@
       "openKinship": "Afficher le lien",
       "events": "Événements familiaux",
       "showOnTree": "Voir dans l'arbre"
-    }
+    },
+    "foundOf_one": "{{found}} sur {{count, number}} famille",
+    "foundOf_other": "{{found}} sur {{count, number}} familles",
+    "marriedFrom": "Année de mariage la plus ancienne",
+    "marriedTo": "Année de mariage la plus récente"
   },
   "workspace": {
     "label": "Arbre",
@@ -485,30 +481,20 @@
     "itemMarriages": "{{count}} lien(s) de mariage",
     "itemChild": "Lien enfant vers ses parents",
     "itemDocs": "{{count}} référence(s) de document associé",
-    "itemBoard": "Retrait du tableau d'enquête (s'il y figure)",
+    "itemBoard": "Sa carte sur le tableau d’enquête",
     "personDeleted": "« {{name}} » supprimé(e)",
     "undoHint": "Vous pouvez annuler depuis la notification qui apparaît."
   },
   "tree": {
-    "title": "Arbre généalogique",
-    "subtitle": "Vue hiérarchique des membres vérifiés de la famille",
-    "empty": "Aucun membre de la famille. Importez un fichier GEDCOM ou fusionnez des éléments depuis le tableau.",
-    "docsBadge": "{{count}} documents",
     "expandAll": "Tout développer",
     "collapseAll": "Tout réduire",
-    "ancestors": "Ascendants",
-    "descendants": "Descendants",
     "viewLandscape": "Ascendance",
     "viewPortrait": "Portrait",
     "viewFan": "Roue",
     "viewDescendants": "Descendants",
-    "viewInsights": "Statistiques",
-    "viewCustom": "Personnalisée",
     "filter": "Filtrer",
     "customPlace": "Lieu",
-    "customHighlighted": "{{count}} en évidence",
     "custom": {
-      "filters": "Filtres",
       "colorBy": "Colorer selon",
       "century": "{{c}}",
       "other": "Autre",
@@ -520,33 +506,11 @@
         "place": "Lieu de naissance"
       }
     },
-    "insights": {
-      "subtitle": "Statistiques sur l'ensemble de l'arbre",
-      "yearsUnit": "ans",
-      "totalPeople": "Total des personnes",
-      "families": "Familles",
-      "deceased": "Décédés",
-      "oldestAncestor": "Ascendant le plus ancien",
-      "longestLived": "Plus grande longévité",
-      "avgLifespan": "Longévité moyenne",
-      "mostChildren": "Le plus d'enfants",
-      "largestFamily": "Famille la plus nombreuse",
-      "commonSurname": "Nom de famille le plus fréquent",
-      "commonBirthPlace": "Lieu de naissance le plus fréquent",
-      "timeSpan": "Période couverte",
-      "youngestParent": "Parent le plus jeune",
-      "oldestParent": "Parent le plus âgé"
-    },
-    "viewHierarchy": "Hiérarchie",
-    "viewHorizontal": "Horizontale",
-    "viewVertical": "Descendante",
     "living": "Vivant(e)",
     "deceased": "Décédé(e)",
-    "home": "Réinitialiser",
-    "resetToRoot": "Revenir à la racine",
+    "resetToRoot": "Revenir à la personne de départ",
     "chooseRoot": "Personne racine",
     "generations": "générations",
-    "fanOptions": "Vue",
     "fanSweep": "Amplitude",
     "fanColors": "Couleurs",
     "fanColor_sex": "Sexe",
@@ -559,21 +523,19 @@
     "fontCat_serif": "Avec empattements",
     "fontCat_script": "Script",
     "fontCat_display": "Décorative",
-    "recenter": "Centrer ici",
     "collapse": "Réduire",
     "expandAncestors": "Afficher les ascendants",
     "expandDescendants": "Afficher les descendants",
     "expandSiblings": "Afficher les frères et sœurs",
     "kinStepSibling": "Mariage entre demi-frères et demi-sœurs",
     "kinConsanguineous": "Mariage consanguin",
-    "rendering": "Rendu…",
     "addParentFor": "Ajouter un parent à {{name}}",
     "addFather": "Ajouter le père",
     "addMother": "Ajouter la mère",
     "switchUnion": "Changer de conjoint",
     "paternalLine": "Lignée paternelle",
     "maternalLine": "Lignée maternelle",
-    "displaySettings": "Paramètres d'affichage",
+    "displaySettings": "Affichage",
     "colSpacing": "Espacement des générations",
     "rowSpacing": "Espacement des lignes",
     "accent": "Couleur d'accent",
@@ -595,52 +557,16 @@
     "labelStrong": "Renforcé",
     "saturation": "Saturation",
     "vintage": "Vintage (sépia)",
-    "kinCommonAncestor": "Ancêtre commun"
-  },
-  "map": {
-    "title": "Carte généalogique",
-    "subtitle": "Lieux de naissance, de décès et de mariage",
-    "empty": "Aucune donnée de lieu. Importez un GEDCOM contenant des coordonnées.",
-    "viewProfile": "Voir le profil",
-    "birth": "Naissance",
-    "death": "Décès",
-    "marriage": "Mariage",
-    "migration": "Migration",
-    "eventsHere": "{{count}} événements",
-    "allPeople": "Tout le monde ({{count}})",
-    "layerStreet": "Rues",
-    "layerVintage": "Vintage",
-    "layerDark": "Sombre",
-    "layerHistorical": "Historique (OHM)",
-    "filters": "Filtres",
-    "timeMachine": "Machine à remonter le temps",
-    "allSurnames": "Tous les noms de famille",
-    "nSurnames": "{{count}} noms de famille",
-    "clearSurnames": "Effacer le filtre",
-    "showingEvents": "{{count}} événements affichés",
-    "bordersAt": "Frontières en {{year}}",
-    "mapYear": "Année de la carte",
-    "searchPerson": "Rechercher une personne…",
-    "onlyPerson": "Affichage de {{name}} uniquement",
-    "clearPerson": "Afficher tout le monde",
-    "rangeIgnored": "Parcours de vie complet de la personne sélectionnée",
-    "base3d": "Ville 3D",
-    "baseFlat": "Plat",
-    "bloodlineOnly": "Lignée uniquement",
-    "bloodlineOnlyHint": "Uniquement les ascendants et descendants biologiques de la personne de départ (conjoints et leurs ascendants exclus)",
-    "baseHistorical": "Époque",
-    "baseHeatmap": "Carte de chaleur",
-    "histTitle": "Contexte historique",
-    "histWorld": "Événements mondiaux",
-    "histNearby": "À proximité",
-    "histLoading": "Chargement des événements…",
-    "histSource": "Source : Wikidata",
-    "resetView": "Réinitialiser la vue",
-    "families": "Familles",
-    "searchSurname": "Filtrer les noms de famille…",
-    "geocode": "Géocoder les lieux",
-    "geocoding": "Géocodage… {{done}}/{{total}}",
-    "offline": "Les tuiles de la carte n'ont pas pu être chargées — vérifiez votre connexion internet."
+    "kinCommonAncestor": "Ancêtre commun",
+    "viewWhole": "Arbre entier",
+    "resetLook": "Rétablir les valeurs par défaut",
+    "spacing": "Espacement",
+    "lines": "Lignes",
+    "swatchAuto": "Selon le thème",
+    "swatchAccent": "La couleur d'accent",
+    "centerHere": "Voir à partir d'ici",
+    "fewerGenerations": "Moins de générations",
+    "moreGenerations": "Plus de générations"
   },
   "topbar": {
     "import": "Importer",
@@ -656,50 +582,19 @@
   },
   "geo": {
     "searchHint": "La recherche du lieu se lance avec Entrée ou lorsque vous quittez le champ",
-    "pressEnter": "Appuyez sur Entrée pour rechercher",
     "searchBtn": "Rechercher le lieu"
   },
   "dashboard": {
-    "title": "Tableau de bord",
-    "subtitle": "Résumé de l'ensemble de votre arbre",
     "empty": "Aucune donnée statistique pour le moment",
-    "resetLayout": "Réinitialiser la disposition",
-    "dragHint": "Faire glisser pour réordonner",
-    "overview": "Vue d'ensemble",
-    "demographics": "Démographie",
-    "records": "Records",
     "topSurnames": "Noms de famille les plus fréquents",
     "topPlaces": "Lieux de naissance les plus fréquents",
-    "topOccupations": "Professions les plus fréquentes",
-    "timeline": "Naissances par siècle",
     "completeness": "Complétude des données",
     "kpiPeople": "Personnes",
     "kpiFamilies": "Familles",
-    "kpiLiving": "Vivants / total",
     "kpiTimeSpan": "Période couverte",
-    "marriagesN": "{{count}} mariages",
-    "yearsN": "{{count}} ans",
-    "avgLifespan": "Longévité moyenne",
     "avgChildren": "Nombre moyen d'enfants",
-    "male": "Hommes",
-    "female": "Femmes",
-    "unknownSex": "Sexe inconnu",
-    "living": "Vivants",
-    "deceased": "Décédés",
-    "livingPct": "{{pct}} % de vivants",
-    "field": {
-      "birthDate": "Date de naissance",
-      "birthPlace": "Lieu de naissance",
-      "deathInfo": "Informations de décès",
-      "photo": "Photo de profil",
-      "occupation": "Profession"
-    },
-    "deathsTimeline": "Décès par siècle",
-    "lifespanDist": "Répartition des longévités",
     "topGivenNames": "Prénoms les plus fréquents",
-    "topDeathPlaces": "Lieux de décès les plus fréquents",
     "religions": "Religions",
-    "settings": "Paramètres",
     "scope": {
       "all": "Tout le monde",
       "blood": "Lignée",
@@ -707,68 +602,23 @@
       "descendants": "Descendants"
     },
     "includeSpouses": "Conjoints",
-    "includeSpousesHint": "Inclure les conjoints dans les statistiques",
-    "subtitleScoped": "Filtré autour de {{name}}",
-    "peopleUnit": "personnes",
-    "excludedN": "{{count}} exclu(s)",
-    "spousesAddedN": "+{{count}} conjoint(s)",
-    "generations": "{{up}} génération(s) ascendante(s) / {{down}} descendante(s)",
-    "needRoot": "Choisir une personne de référence",
-    "scopeEmpty": "Aucune personne dans cette vue. Essayez une autre personne ou un autre périmètre.",
-    "widgets": "Statistiques affichées",
-    "itemsPerList": "Éléments par liste",
-    "noData": "aucune donnée",
-    "hideWidget": "Masquer",
-    "exportPdf": "Exporter en PDF",
-    "exporting": "Exportation…",
-    "exported": "Exporté : {{path}}",
-    "exportFailed": "Échec de l'exportation.",
-    "drill": {
-      "count": "{{count}} personnes",
-      "none": "Aucun résultat.",
-      "more": "…et {{count}} autres — affinez votre recherche.",
-      "missing": "manquantes",
-      "missingN": "{{count}} manquante(s)"
-    },
-    "report": {
-      "roster": "Liste complète",
-      "generatedBy": "Généré avec TreeMonk",
-      "fileName": "treemonk-apercu"
-    },
-    "tab_overview": "Vue d'ensemble",
-    "tab_population": "Population",
-    "tab_names": "Noms",
-    "tab_places": "Lieux",
-    "tab_life": "Vie",
-    "tab_migration": "Migrations",
-    "analyzed": "{{people}} personnes · {{families}} familles analysées",
-    "treeHealth": "Santé de l'arbre",
-    "quickWins": "Améliorations rapides",
+    "includeSpousesHint": "Compter aussi les conjoints entrés par mariage",
     "quickWinsHint": "Là où le gain sera le plus important",
-    "byCentury": "Par siècle",
     "births": "Naissances",
     "deaths": "Décès",
-    "genderSplit": "Répartition par sexe",
-    "ofTotal": "du total",
     "migrationTitle": "Routes migratoires",
     "migrationDesc": "Lieu de naissance → lieu de décès, routes les plus fréquentes",
-    "migrationNone": "Pas assez de données de lieux pour afficher les migrations",
-    "movesUnit": "{{count}} personnes",
-    "scopeAll": "Tout",
-    "scopeBlood": "Lignée",
-    "scopeAncestors": "Ascendants",
-    "scopeDescendants": "Descendants",
     "generationsLabel": "Générations",
-    "scopeNeedsRoot": "Une personne de départ est nécessaire (la racine de l'arbre, définie en haut)."
+    "scopeNeedsRoot": "Une personne de départ est nécessaire (la racine de l'arbre, définie en haut).",
+    "yearsN_one": "{{count, number}} an",
+    "yearsN_other": "{{count, number}} ans"
   },
   "update": {
-    "newVersion": "Nouvelle version",
     "available": "Nouvelle version disponible : v{{version}}",
     "checkNow": "Rechercher des mises à jour",
     "upToDate": "Vous utilisez la dernière version (v{{version}})",
     "dialogTitle": "Mise à jour disponible",
     "publishedOn": "Publiée le : {{date}}",
-    "notes": "Nouveautés",
     "installHint": "Lancez l'installeur téléchargé pour passer à la dernière version. Vos données sont conservées.",
     "viewOnGithub": "Voir sur GitHub",
     "download": "Télécharger la mise à jour",
@@ -776,7 +626,6 @@
   },
   "settings": {
     "subtitle": "Personnaliser l'application, gérer vos données et vos sauvegardes",
-    "appearance": "Apparence",
     "fontSize": "Taille du texte",
     "fontSizeDesc": "Ajuster la taille du texte de l'interface",
     "small": "Petite",
@@ -788,9 +637,6 @@
     "reduceEffectsDesc": "Désactiver le flou pour utiliser des surfaces opaques — bien moins de processeur sur les machines peu puissantes",
     "dateFormat": "Format des dates",
     "dateFormatDesc": "Affichage par défaut des dates",
-    "data": "Données",
-    "famous": "Personnes célèbres",
-    "famousDesc": "Ajouter vos propres personnes célèbres à la recherche (nom + année de naissance).",
     "backup": "Sauvegarde",
     "backupDesc": "Enregistrer la base de données et les médias dans un fichier .zip",
     "backupBtn": "Sauvegarder",
@@ -835,18 +681,15 @@
       "regenerated": "Nouveau token généré — l'ancien est maintenant invalide.",
       "error": "Échec de l'enregistrement du paramètre."
     },
-    "manualDesc": "Le manuel TreeMonk complet au format PDF, ouvert dans votre lecteur par défaut.",
+    "manualDesc": "Le guide complet avec des images, dans sa propre fenêtre.",
     "siteExport": "Exporter le site",
     "siteExportDesc": "Une page HTML navigable et consultable de tout l'arbre — un seul fichier à partager. Les personnes confidentielles sont exclues.",
-    "siteExportBtn": "Site HTML",
     "siteExportDone": "Site exporté : {{path}}",
     "csvImport": "Import CSV",
     "csvImportDesc": "Saisie groupée de personnes depuis un tableur (Excel/CSV). Les colonnes sont reconnues par leur en-tête : nom, prénom, sexe, date et lieu de naissance/décès, profession…",
-    "csvImportBtn": "Fichier CSV",
     "csvImported": "{{count}} personnes importées.",
     "indexExport": "Index des noms et des lieux",
     "indexExportDesc": "Index alphabétique imprimable des noms et des lieux (qui est né, marié ou décédé où) dans un fichier HTML.",
-    "indexExportBtn": "Index (HTML)",
     "sectionImportExport": "Import / Export",
     "sectionApi": "API locale",
     "sectionHelp": "Aide et retours",
@@ -854,8 +697,6 @@
     "fsSignedOutDesc": "Non connecté. Connectez-vous pour synchroniser et importer."
   },
   "board": {
-    "title": "Tableau d'enquête",
-    "subtitle": "Un canevas libre pour découvrir des liens",
     "wizard": {
       "v2": {
         "event": {
@@ -966,15 +807,9 @@
         },
         "ui": {
           "intro": "Élaborez un plan de recherche vérifiable à partir des données existantes.",
-          "setup": "Personne et objectif",
-          "review": "Examiner le plan",
           "person": "Personne de départ",
           "goal": "Que souhaitez-vous éclaircir ?",
           "searchPlaceholder": "Nom, variante du nom ou lieu de naissance…",
-          "noMatches": "Aucun résultat. Essayez un autre nom ou lieu.",
-          "results": "{{shown}} / {{total}} personnes",
-          "selectedPerson": "Sélectionné",
-          "recommended": "Point de départ suggéré",
           "selfHelp": "Complétez les informations manquantes ou vérifiez les actes de naissance, de mariage ou de décès.",
           "fatherHelp": "Identifiez le père ou vérifiez le lien enregistré.",
           "motherHelp": "Identifiez la mère ou vérifiez le lien enregistré.",
@@ -1005,10 +840,7 @@
           "expandGroup": "Détails : {{category}}",
           "restoreSelection": "Sélection suggérée",
           "create": "Ajouter l’enquête au tableau",
-          "saving": "Enregistrement de l’enquête…",
           "saveError": "Impossible d’enregistrer l’enquête. Votre plan a été conservé ; réessayez.",
-          "destination": "Destination : {{name}}",
-          "caseSummary": "La question, la personne de départ et les fiches sélectionnées ({{count}}) formeront un seul groupe.",
           "emptySelection": "La question et la personne de départ seront tout de même ajoutées au tableau.",
           "sourceScope": "À partir des sources et des journaux de recherche associés à la personne sélectionnée."
         },
@@ -1020,13 +852,6 @@
       },
       "button": "Assistant d'enquête",
       "title": "Assistant d'enquête",
-      "step": "Étape {{n}}/{{total}}",
-      "stepName": {
-        "1": "Choisir un objectif",
-        "2": "Choisir une personne"
-      },
-      "q1": "Que recherchez-vous ?",
-      "q2": "Quel document pourrait aider ?",
       "rel": {
         "father": "Père",
         "mother": "Mère",
@@ -1038,13 +863,6 @@
         "marriage": "Mariage",
         "death": "Décès / inhumation"
       },
-      "pickFor": {
-        "father": "De qui cherchez-vous le père ?",
-        "mother": "De qui cherchez-vous la mère ?",
-        "child": "De qui cherchez-vous l'enfant ?",
-        "spouse": "De qui cherchez-vous le conjoint ?"
-      },
-      "noPeople": "Aucune personne dans la base pour le moment.",
       "created": "Tableau d'enquête créé.",
       "zoneTitle": "Enquête : {{name}} — {{relation}}",
       "mystery": {
@@ -1053,18 +871,9 @@
         "child": "Qui était un enfant de {{name}} ?",
         "spouse": "Qui était le conjoint de {{name}} ?"
       },
-      "mysteryDesc": {
-        "father": "Le père de {{name}} est inconnu — reliez les preuves !",
-        "mother": "La mère de {{name}} est inconnue — reliez les preuves !",
-        "child": "Vous cherchez un enfant manquant de {{name}} — rassemblez les indices !",
-        "spouse": "Le conjoint de {{name}} est inconnu — rassemblez les indices !"
-      },
       "role": {
-        "knownParent": "Parent connu",
-        "sibling": "Frère ou sœur",
         "spouse": "Conjoint",
         "knownChild": "Enfant connu",
-        "sharedChild": "Enfant commun",
         "document": "Document",
         "priorResearch": "Recherche précédente"
       },
@@ -1073,25 +882,12 @@
         "born": "Né(e) : {{date}} · {{place}}",
         "died": "Décédé(e) : {{date}} · {{place}}",
         "marriage": "Mariage avec {{spouse}} : {{date}} · {{place}}"
-      },
-      "guide": {
-        "father": "Pour trouver le père, consultez l'acte de baptême de {{name}} ({{place}}, vers {{year}}) — le nom et la profession du père y figurent généralement. Comparez aussi les actes paroissiaux des frères et sœurs.",
-        "mother": "Pour trouver la mère, recherchez l'acte de baptême de {{name}} ({{place}}, vers {{year}}) ; son nom, souvent son nom de jeune fille, y apparaît. Les parrains et marraines peuvent aussi être une piste.",
-        "child": "Pour trouver les enfants de {{name}}, parcourez les registres de baptêmes près de {{place}} dans les années suivant le mariage, ainsi que les recensements et listes de foyers.",
-        "spouse": "Pour trouver le conjoint, recherchez l'acte de mariage ({{place}}, vers {{year}}) et les baptêmes des enfants — le nom de l'autre parent y apparaît.",
-        "findMarriage": "Aucun mariage enregistré entre {{spouse}} et {{name}} — trouvez d'abord le registre des mariages ({{place}}, vers {{year}}) ; il donne souvent les parents et le domicile précédent."
-      },
-      "records": {
-        "birth": "Registres : acte de baptême / naissance à {{place}} (vers {{year}}). Vérifiez le registre paroissial et l'état civil.",
-        "marriage": "Registre des mariages ({{place}}, vers {{year}}) : les témoins et les parents sont souvent indiqués. Cherchez dans les années précédant la naissance du premier enfant.",
-        "death": "Registre des décès et archives du cimetière de {{place}} (vers {{year}}). L'acte indique souvent l'âge et les parents."
       }
     },
     "modeFlat": "Plat",
     "modeCork": "Panneau de liège",
     "addNote": "Note",
     "addPerson": "Personne",
-    "addDocument": "Document",
     "addEvidence": "Preuve",
     "addMystery": "Mystère",
     "addZone": "Zone",
@@ -1099,22 +895,27 @@
     "noteePlaceholder": "Écrire une note…",
     "newPerson": "Nouvelle personne",
     "fit": "Ajuster la vue",
-    "clearHint": "Déposez des éléments ici et reliez-les",
-    "dropHint": "Déposez des images ou fichiers ici, ou collez une capture (Ctrl/Cmd+V)",
-    "deleteSelection": "Supprimer la sélection",
+    "dropHint": "Ajoutez un élément depuis la barre du haut, déposez des images ou des fichiers ici, ou collez une capture d'écran.",
     "certainty": "Certitude",
     "certVerified": "Preuve vérifiée",
     "certSuspicion": "Forte suspicion",
     "certTheory": "Théorie / rumeur",
     "edgeLabel": "Étiquette",
     "edgeLabelPlaceholder": "par ex. Même adresse…",
-    "empty": "Le tableau est vide — ajoutez un élément depuis la barre supérieure",
+    "empty": "Le tableau est encore vide",
     "unverified": "Non vérifié",
     "addMap": "Carte",
     "mapSearchPlaceholder": "Adresse ou lieu…",
     "clearThreads": "Supprimer tous les liens",
     "clearBoard": "Vider le tableau",
-    "clearBoardConfirm": "Supprimer toutes les cartes et tous les liens de ce tableau ? Cette action est irréversible."
+    "look": "Apparence du tableau",
+    "openHint": "Double-cliquez pour ouvrir",
+    "openPerson": "Ouvrir la fiche",
+    "openFile": "Ouvrir le fichier",
+    "openLink": "Ouvrir dans le navigateur",
+    "linkTitle": "Titre",
+    "removed": "Supprimé du tableau",
+    "noPlace": "Lieu introuvable. Essayez avec le nom de la commune."
   },
   "a11y": {
     "title": "Accessibilité",
@@ -1127,29 +928,8 @@
     "downloadDone": "{{ok}} téléchargée(s)",
     "downloadFailed": "{{n}} échec(s)"
   },
-  "chat": {
-    "title": "Échanger avec le développeur",
-    "subtitle": "Une question, un bug ou une idée ? Écrivez-nous !",
-    "online": "en ligne",
-    "offline": "hors ligne",
-    "placeholder": "Écrivez votre message…",
-    "send": "Envoyer",
-    "privacy": "Anonyme — seuls les mots saisis ici sont envoyés. Les données de l'arbre ne quittent jamais l'application.",
-    "emptyTitle": "Aucun message",
-    "emptyBody": "Envoyez-nous une question, un bug ou une idée — nous essayons de répondre rapidement !",
-    "consentTitle": "Notice de confidentialité",
-    "consentBody": "Avant d'écrire, voici comment le chat traite vos données :",
-    "consentPoint1": "Seuls vos messages sont envoyés — avec un identifiant anonyme et aléatoire (par installation) et le contexte technique (version de l'application, système, langue).",
-    "consentPoint2": "Les données du chat (vos messages et les éléments ci-dessus uniquement) sont stockées sur le serveur TreeMonk (treemonk.eu) afin que nous puissions répondre — aucun tiers.",
-    "consentPoint3": "L'identifiant n'est pas lié à votre identité et aucune donnée personnelle ou généalogique ne quitte l'application.",
-    "consentAccept": "Accepter et continuer",
-    "policyLink": "Politique de confidentialité complète",
-    "delete": "Supprimer la conversation",
-    "deleteConfirm": "Supprimer toute la conversation ? Elle sera supprimée du serveur et de votre appareil — cette action est irréversible."
-  },
   "todos": {
     "subtitle": "Tâches de recherche avec échéance, liées aux personnes",
-    "title": "Tâches",
     "new": "Nouvelle tâche",
     "newTitle": "Nouvelle tâche",
     "editTitle": "Modifier la tâche",
@@ -1157,42 +937,42 @@
     "filterOpen": "Ouvertes",
     "filterDone": "Terminées",
     "filterAll": "Toutes",
-    "empty": "Aucune tâche. Créez-en une et associez-y les personnes concernées.",
+    "empty": "Notez ce qu’il reste à demander, à chercher ou à vérifier, et liez les personnes concernées.",
     "personEmpty": "Aucune tâche n'est associée à cette personne.",
     "untitled": "Tâche sans titre",
     "overdue": "En retard",
     "markDone": "Marquer comme terminée",
     "markOpen": "Marquer comme ouverte",
-    "deleted": "« {{title}} » supprimée",
-    "deleteTitle": "Supprimer « {{title}} »",
-    "deleteConfirm": "Supprimer cette tâche ? Elle sera aussi dissociée de toutes les personnes.",
     "fieldTitle": "Titre",
     "fieldNote": "Note",
     "fieldPriority": "Priorité",
     "fieldDue": "Échéance",
     "fieldPeople": "Personnes associées",
     "titlePlaceholder": "Que faut-il faire ?",
-    "notePlaceholder": "Détails, référence, prochaine étape…",
-    "addPeople": "Ajouter des personnes",
-    "editPeople": "Modifier les personnes",
     "priority": {
       "low": "Basse",
       "normal": "Normale",
       "high": "Haute"
-    }
+    },
+    "group": {
+      "overdue": "En retard",
+      "soon": "Dans la semaine",
+      "later": "Plus tard",
+      "undated": "Sans échéance",
+      "done": "Terminé"
+    },
+    "noMatch": "Aucune tâche de ce genre",
+    "noneDone": "Rien de terminé pour l’instant",
+    "allDone": "Tout est fait",
+    "emptyTitle": "Aucune tâche pour l’instant"
   },
   "audit": {
-    "title": "Historique",
     "subtitle": "Chaque modification, dans l'ordre — et annulable.",
     "search": "Rechercher un nom, un lieu…",
     "all": "Tout",
-    "clear": "Effacer les filtres",
     "count": "{{count}} entrée(s)",
-    "loadMore": "Afficher plus",
-    "noMatches": "Aucune entrée ne correspond aux filtres.",
-    "refresh": "Actualiser",
-    "empty": "Aucune modification enregistrée.",
-    "open": "Ouvrir",
+    "noMatches": "Aucune entrée de ce genre",
+    "empty": "Aucune modification pour l’instant",
     "undo": "Annuler",
     "undone": "Annulée",
     "undoneToast": "Modification annulée.",
@@ -1253,35 +1033,27 @@
       "place": "Lieu",
       "value": "Valeur",
       "note": "Note",
-      "text": "Texte"
-    }
-  },
-  "famous": {
-    "title": "Parents célèbres",
-    "subtitle": "Personnes célèbres potentiellement présentes dans votre arbre",
-    "empty": "Aucune correspondance célèbre trouvée dans votre arbre.",
-    "disclaimer": "Il s'agit de correspondances POSSIBLES basées sur le nom et l'année de naissance — vérifiez le chemin de parenté pour confirmer l'identité.",
-    "wiki": "Wikipedia",
-    "howRelated": "Parenté",
-    "confirm": "Confirmer",
-    "reject": "Ce n'est pas cette personne",
-    "confirmed": "Confirmée",
-    "rejected": "Rejetée manuellement",
-    "addName": "Nom",
-    "addYear": "Année de naissance",
-    "customEmpty": "Aucune personne célèbre personnalisée.",
-    "tabMatches": "Correspondances",
-    "tabDatabase": "Base de données",
-    "dbSearch": "Rechercher dans la liste des personnes célèbres…",
-    "dbCount": "{{shown}} / {{total}} affichée(s)",
-    "dbCustomCount": "{{count}} personnalisée(s)",
-    "dbCustomTag": "Personnalisée",
-    "dbEmpty": "Aucune personne célèbre de ce nom dans la base."
+      "text": "Texte",
+      "illegitimate": "Né hors mariage",
+      "profile_photo_id": "Photo de profil",
+      "fs_id": "Identifiant FamilySearch",
+      "family_id": "Parents",
+      "marriage_order": "Rang du mariage",
+      "kind": "Genre",
+      "page": "Page",
+      "quality": "Fiabilité",
+      "author": "Auteur",
+      "publication": "Publication",
+      "record_date": "Date de l’acte",
+      "description": "Description"
+    },
+    "anyData": "Toutes les données",
+    "kindOfData": "Type de données",
+    "emptyNote": "Tout ce que vous modifiez dans l’arbre apparaît ici et peut être annulé d’ici."
   },
   "collapse": {
-    "title": "Implex généalogique",
     "subtitle": "Ancêtres apparaissant plusieurs fois — lorsque des lignées apparentées se sont mariées",
-    "pickPerson": "Rechercher une personne de départ…",
+    "pickPerson": "Les ancêtres de qui ?",
     "hint": "Choisissez une personne : son arbre d'ancêtres est parcouru par chaque chemin et tout ancêtre occupant plusieurs positions est listé.",
     "generations": "Générations",
     "positions": "Positions d'ancêtre",
@@ -1289,43 +1061,27 @@
     "implex": "Implex",
     "truncated": "L'arbre est très profond ou fortement imbriqué — une limite de sécurité a arrêté le parcours ; la liste reste exploitable.",
     "noAncestors": "Cette personne n'a pas de parents enregistrés.",
-    "none": "Aucun implexe — chaque ancêtre n'apparaît qu'une seule fois. 🎉",
+    "none": "Aucun implexe",
     "found_one": "{{count}} ancêtre répété",
     "found_other": "{{count}} ancêtres répétés",
-    "paths": "Chemins ({{n}})",
-    "genShort": "gén. {{n}}",
-    "sosaHint": "Position Ahnentafel (Sosa)",
     "legendFather": "Lignée paternelle",
     "legendMother": "Lignée maternelle",
     "pdfPaths": "Chemins",
     "pdfDone": "PDF enregistré : {{path}}",
-    "person": "Personne"
+    "person": "Personne",
+    "noneNote": "Chaque ancêtre connu n’occupe qu’une seule place dans l’ascendance.",
+    "times": "Fois",
+    "generation": "Génération",
+    "sosa": "Numéros Sosa"
   },
   "kinship": {
-    "title": "Recherche de parenté",
     "subtitle": "Comment deux personnes sont liées",
     "from": "Départ",
     "to": "Cible",
-    "find": "Trouver le chemin",
-    "pickPlaceholder": "Rechercher une personne…",
-    "intro": "Choisissez deux personnes et je vous montrerai leur lien de parenté — avec un faisceau lumineux le long de la connexion.",
-    "none": "Aucun lien connu entre ces deux personnes.",
-    "same": "C'est la même personne.",
-    "steps": "{{count}} étape(s) sur le chemin",
-    "typeToSearch": "Commencez à saisir pour rechercher…",
-    "noMatches": "Aucun résultat",
-    "more": "…et {{count}} autre(s) (affinez la recherche)",
-    "otherChildren": "Autres enfants ({{count}})",
+    "intro": "Vous verrez ici leur lien de parenté et par qui passe la ligne de l’une à l’autre.",
+    "none": "Aucun lien de parenté connu entre elles",
+    "same": "Deux fois la même personne",
     "family": "Membres de la famille ({{count}})",
-    "branchMore": "+{{count}} de plus",
-    "branchLess": "moins",
-    "parents": "Parents",
-    "children": "Enfants",
-    "rel": {
-      "parent": "parent de",
-      "child": "enfant de",
-      "spouse": "conjoint(e) de"
-    },
     "term": {
       "self": "Vous",
       "husband": "mari",
@@ -1379,21 +1135,78 @@
       "grandNiece": "petite-nièce",
       "grandNibling": "petit-neveu ou petite-nièce",
       "cousin": "cousin(e)",
+      "cousinDegree": "cousin(e) (degré {{degree}})",
       "cousinComplex": "cousin(e) (degré {{degree}}, {{removed}} génération(s) d'écart)"
     },
     "byMarriage": "par alliance",
-    "bloodTitle": "Liens de sang ({{count}})",
-    "bloodShortest": "Chemin le plus court",
-    "bloodChipHint": "Cliquez pour dessiner ce chemin de sang sur le canevas — jusqu'à l'ancêtre commun, puis jusqu'à l'autre personne.",
+    "bloodTitle": "Ancêtres communs ({{count}})",
+    "bloodShortest": "Ligne la plus courte",
+    "bloodChipHint": "Ancêtre commun : la ligne qui passe par lui. Les flèches indiquent de combien de générations il précède chacune des deux personnes.",
     "bloodTruncated": "Une partie de l'arbre a été coupée par la limite de sécurité — la liste peut être incomplète.",
-    "pdfDone": "PDF enregistré : {{path}}"
+    "pdfDone": "PDF enregistré : {{path}}",
+    "is": {
+      "self": "la même personne",
+      "husband": "mari",
+      "wife": "épouse",
+      "spouse": "conjoint(e)",
+      "byMarriage": "parenté par alliance",
+      "inLawWrap": "{{rel}} par alliance",
+      "spouseFather": "père du conjoint ou de la conjointe",
+      "spouseMother": "mère du conjoint ou de la conjointe",
+      "spouseParent": "parent du conjoint ou de la conjointe",
+      "spouseGrandfather": "grand-père du conjoint ou de la conjointe",
+      "spouseGrandmother": "grand-mère du conjoint ou de la conjointe",
+      "spouseGrandparent": "grand-parent du conjoint ou de la conjointe",
+      "spouseGreatGrandfather": "arrière-grand-père du conjoint ou de la conjointe",
+      "spouseGreatGrandmother": "arrière-grand-mère du conjoint ou de la conjointe",
+      "spouseGreatGrandparent": "arrière-grand-parent du conjoint ou de la conjointe",
+      "spouseAncestor": "ancêtre du conjoint ou de la conjointe ({{gen}}e gén.)",
+      "spouseSon": "fils du conjoint ou de la conjointe",
+      "spouseDaughter": "fille du conjoint ou de la conjointe",
+      "spouseChild": "enfant du conjoint ou de la conjointe",
+      "spouseDescendant": "descendant(e) du conjoint ou de la conjointe ({{gen}}e gén.)",
+      "father": "père",
+      "mother": "mère",
+      "parent": "parent",
+      "grandfather": "grand-père",
+      "grandmother": "grand-mère",
+      "grandparent": "grand-parent",
+      "greatGrandfather": "arrière-grand-père",
+      "greatGrandmother": "arrière-grand-mère",
+      "greatGrandparent": "arrière-grand-parent",
+      "ancestorDeep": "ancêtre à la {{gen}}e génération",
+      "son": "fils",
+      "daughter": "fille",
+      "child": "enfant",
+      "grandchild": "petit-enfant",
+      "greatGrandchild": "arrière-petit-enfant",
+      "descendantDeep": "descendant(e) à la {{gen}}e génération",
+      "brother": "frère",
+      "sister": "sœur",
+      "sibling": "frère ou sœur",
+      "uncle": "oncle",
+      "aunt": "tante",
+      "pibling": "oncle ou tante",
+      "greatUncle": "grand-oncle",
+      "greatAunt": "grand-tante",
+      "greatPibling": "grand-oncle ou grand-tante",
+      "nephew": "neveu",
+      "niece": "nièce",
+      "nibling": "neveu ou nièce",
+      "grandNephew": "petit-neveu",
+      "grandNiece": "petite-nièce",
+      "grandNibling": "petit-neveu ou petite-nièce",
+      "cousin": "cousin(e)",
+      "cousinDegree": "cousin(e) (degré {{degree}})",
+      "cousinComplex": "cousin(e) (degré {{degree}}, {{removed}} génération(s) d'écart)"
+    },
+    "steps_one": "{{count}} étape",
+    "steps_other": "{{count}} étapes",
+    "introTitle": "Choisissez deux personnes",
+    "noneNote": "D’après les données de l’arbre, aucune ligne ne les relie, pas même par un mariage."
   },
   "issues": {
-    "title": "Problèmes de données",
-    "subtitle": "Incohérences, doublons et harmonisation",
-    "duplicatesHint": "Probablement la même personne saisie deux fois.",
     "rescan": "Analyser à nouveau",
-    "scanDuplicates": "Rechercher les doublons",
     "duplicatesNone": "Aucun doublon trouvé.",
     "merge": "Fusionner",
     "notDuplicate": "Ce n'est pas un doublon",
@@ -1406,10 +1219,6 @@
     "mergeConfirm": "Fusionner",
     "mergePhoto": "Photo de profil",
     "mergeWarnParents": "Parents différents — la personne fusionnée pourrait avoir deux couples de parents.",
-    "inspect": "Examiner de plus près (famille)",
-    "relParents": "Parents",
-    "relSpouses": "Conjoint(e)",
-    "relChildren": "Enfants",
     "reason": {
       "name": "nom",
       "birthYear": "année de naissance",
@@ -1422,10 +1231,7 @@
     },
     "clean": "Aucun problème de données. Tout est cohérent !",
     "dismiss": "Faux positif",
-    "dismissHint": "Masquer définitivement — ce n'est pas une véritable erreur",
-    "dismissTitle": "Masquer l'anomalie",
-    "dismissConfirm": "Masquer définitivement",
-    "dismissBody": "Masquer cette anomalie ? Elle sera définitivement classée comme faux positif et n'apparaîtra plus dans l'analyse.",
+    "dismissHint": "Pas une véritable erreur : masquer",
     "rules": {
       "age120": "A vécu plus de 120 ans",
       "marriageAfterDeath": "Mariage après le décès",
@@ -1472,23 +1278,21 @@
       "deathDateOptional": "Date de décès (facultatif)",
       "markDeceasedBody": "Marquer {{name}} comme décédé(e) ? Vous pouvez ajouter une date de décès ou laisser le champ vide.",
       "swapParents": "Inverser les parents",
-      "moveParentSlot": "Déplacer vers le rôle correct",
-      "swapDone": "Parents inversés.",
-      "moveDone": "Déplacé vers le rôle correct."
+      "moveParentSlot": "Déplacer vers le rôle correct"
     },
     "hiddenEmpty": "Rien de masqué. Ce que vous écartez avec « Faux positif » ou le bouton de masquage se retrouve ici et peut être restauré.",
     "hiddenAnomalies": "Anomalies masquées",
     "hiddenMerges": "Non-doublons",
     "restore": "Restaurer",
     "restored": "Restauré — il réapparaîtra au prochain scan.",
-    "groupHidden": "Suggestion masquée — restaurable dans l’onglet Masqués.",
+    "groupHidden": "Masqué. À restaurer quand vous voulez dans l’onglet Masqués.",
     "nav": {
       "duplicates": "Doublons",
       "hidden": "Masqués",
       "overview": "Vue d’ensemble",
       "anomalies": "Incohérences",
       "cleanup": "Harmonisation",
-      "history": "Harmonisations"
+      "history": "Effectuées"
     },
     "kind": {
       "surname": "Noms",
@@ -1520,17 +1324,11 @@
       "allClean": "Tout est en ordre — rien à faire.",
       "found_one": "{{count}} point à examiner",
       "found_other": "{{count}} points à examiner",
-      "intro": "Choisis une rubrique ou lance l’assistant d’harmonisation — rien ne change sans ton accord, et tout peut être annulé.",
       "anomaliesBody": "Incohérences logiques et biologiques : dates, âges et rôles impossibles.",
       "duplicatesBody": "Personnes probablement saisies deux fois — à comparer côte à côte et fusionner.",
-      "cleanupTitle": "Harmonisation — la même chose, écrite de plusieurs façons",
       "cleanupBody": "Graphies et langues différentes pour les religions (r.k. = Catholique romaine), professions, noms et lieux. L’assistant te guide pas à pas : il montre ce qui change et qui est concerné, et n’écrit rien sans ton accord.",
-      "startWizard": "Lancer l’assistant",
-      "open": "Ouvrir",
       "suggestions_one": "{{count}} suggestion",
-      "suggestions_other": "{{count}} suggestions",
-      "historyBody_one": "{{count}} harmonisation jusqu’ici — annulable à tout moment",
-      "historyBody_other": "{{count}} harmonisations jusqu’ici — annulables à tout moment"
+      "suggestions_other": "{{count}} suggestions"
     },
     "cleanup": {
       "modeSuggest": "Suggestions",
@@ -1594,11 +1392,9 @@
       "noneBody": "Aucune graphie différente trouvée pour ce champ. Dans « Toutes les valeurs », tu peux tout harmoniser ou renommer à la main.",
       "searchValues": "Rechercher des valeurs…",
       "sortCount": "Fréquence",
-      "sortAlpha": "A–Z",
       "valuesCount_one": "{{count}} valeur distincte",
       "valuesCount_other": "{{count}} valeurs distinctes",
       "noValues": "Aucune valeur saisie pour ce champ.",
-      "tooMany": "Affichage des {{shown}} premières sur {{total}} — affine avec la recherche.",
       "selected_one": "{{count}} sélectionnée",
       "selected_other": "{{count}} sélectionnées",
       "clearSelection": "Effacer la sélection",
@@ -1614,7 +1410,7 @@
     "history": {
       "hint": "Harmonisations faites avec l’assistant. Chacune peut être annulée seule ; ce que tu as modifié à la main depuis n’est pas touché.",
       "openAudit": "Ouvrir l’historique",
-      "empty": "Aucune valeur harmonisée pour l’instant. Ce que tu harmonises avec l’assistant apparaît ici et peut être annulé.",
+      "empty": "Ce que tu harmonises avec l’assistant apparaît ici et peut être annulé.",
       "undo": "Annuler",
       "undone": "Annulée",
       "undoTitle": "Annuler l’harmonisation",
@@ -1622,7 +1418,8 @@
       "undoDone_one": "{{count}} champ restauré",
       "undoDone_other": "{{count}} champs restaurés",
       "undoSkipped_one": "{{count}} champ modifié depuis — laissé tel quel.",
-      "undoSkipped_other": "{{count}} champs modifiés depuis — laissés tels quels."
+      "undoSkipped_other": "{{count}} champs modifiés depuis — laissés tels quels.",
+      "none": "Rien d’harmonisé pour l’instant"
     },
     "field": {
       "surname": "nom de famille",
@@ -1639,20 +1436,17 @@
     }
   },
   "query": {
-    "title": "Constructeur de requêtes",
-    "subtitle": "Recherche avancée avec règles",
-    "and": "ET",
-    "or": "OU",
-    "where": "où",
-    "combinatorHint": "Combiner toutes les règles",
-    "addRule": "Règle",
-    "run": "Exécuter",
-    "save": "Enregistrer",
+    "subtitle": "Trouver des personnes selon vos propres critères",
+    "and": "tous les critères",
+    "or": "au moins un critère",
+    "combinatorHint": "Personnes qui remplissent",
+    "addRule": "Ajouter un critère",
+    "save": "Enregistrer la requête",
     "savePlaceholder": "Nom de la requête…",
     "savedToast": "« {{name}} » enregistrée",
-    "valuePlaceholder": "valeur…",
+    "valuePlaceholder": "valeur",
     "results": "{{count}} résultat(s)",
-    "noResults": "Aucun résultat",
+    "noResults": "Personne ne correspond dans l’arbre",
     "fields": {
       "surname": "Nom",
       "givenName": "Prénom",
@@ -1667,20 +1461,32 @@
     "ops": {
       "contains": "contient",
       "notContains": "ne contient pas",
-      "equals": "est égal à",
-      "notEquals": "est différent de",
+      "equals": "est exactement",
+      "notEquals": "n’est pas",
       "startsWith": "commence par",
-      "lt": "est inférieur à",
-      "gt": "est supérieur à",
-      "isEmpty": "est vide",
-      "notEmpty": "n'est pas vide"
-    }
+      "lt": "avant",
+      "gt": "après",
+      "isEmpty": "est absent",
+      "notEmpty": "est renseigné"
+    },
+    "removeRule": "Supprimer le critère",
+    "field": "Champ",
+    "condition": "Condition",
+    "year": "année",
+    "remove": "Supprimer la requête enregistrée",
+    "emptyTitle": "Qui cherchez-vous ?",
+    "emptyNote": "Complétez le critère ci-dessus et les personnes correspondantes apparaissent ici. Ou partez d’un exemple :",
+    "examples": {
+      "old": "Nés avant 1850",
+      "noBirthPlace": "Lieu de naissance manquant",
+      "noDeathYear": "Année de décès manquante"
+    },
+    "clear": "Effacer les conditions"
   },
   "person": {
     "treeShort": "Arbre",
     "mapShort": "Carte",
     "kinshipShort": "Parenté",
-    "printMenu": "Imprimer",
     "fsIdEdit": "Définir l'identifiant FamilySearch…",
     "identity": "Identité",
     "vitalEvents": "Événements de vie",
@@ -1720,13 +1526,8 @@
     "openProfileHint": "Page plein écran plus spacieuse",
     "searchFamilySearch": "Rechercher sur FamilySearch",
     "openFamilySearch": "Ouvrir sur FamilySearch",
-    "fsOpenShort": "Ouvrir sur FS",
-    "fsSearchShort": "Rechercher sur FS",
     "fsIdLabel": "Identifiant FamilySearch",
-    "syncFs": "Synchroniser depuis FamilySearch",
-    "fsDeepImport": "Importer en profondeur depuis ici",
     "howRelated": "Quel est le lien avec {{name}} ?",
-    "howRelatedGeneric": "Trouver le lien de parenté",
     "anomaliesTitle": "{{count}} problème(s) de données possible(s) pour cette personne",
     "overview": "Vue d'ensemble",
     "family": "Famille",
@@ -1738,14 +1539,8 @@
     "srcDoc": "Document",
     "srcImportFile": "Importer un fichier",
     "srcSearchPlaceholder": "Rechercher des sources…",
-    "srcDocSearchPlaceholder": "Rechercher des documents…",
     "srcNoneYet": "Aucune source dans l'arbre.",
-    "srcNoDocs": "Aucun document.",
     "srcNoMatch": "Aucun résultat.",
-    "openOnFs": "Ouvrir sur FamilySearch",
-    "reason": "Motif",
-    "addReason": "Ajouter un motif",
-    "reasonHint": "Note / source…",
     "spouses": "Conjoints",
     "children": "Enfants",
     "parents": "Parents",
@@ -1753,9 +1548,8 @@
     "halfSiblings": "Demi-frères et sœurs",
     "addChild": "Enfant",
     "addSpouse": "Conjoint(e)",
-    "noSources": "Aucune source enregistrée",
     "noFamily": "Aucune famille enregistrée",
-    "citations": "citations",
+    "citations": "Citations de sources",
     "sortBy": "Trier",
     "sortYearAsc": "Année ↑",
     "sortYearDesc": "Année ↓",
@@ -1776,19 +1570,11 @@
     "religion": "Religion",
     "occupation": "Profession",
     "notes": "Notes",
-    "gallery": "Galerie",
-    "details": "Détails",
-    "noDocuments": "Aucun document joint",
-    "addDocument": "Ajouter un document",
     "addLink": "Lien",
     "addFile": "Fichier",
     "sourcesDrop": "Déposez des fichiers ou images ici, ou utilisez Fichier / Lien pour joindre des sources",
-    "deleteConfirm": "Supprimer cette personne ?",
     "research": "Recherche",
     "aliases": "Aussi connu(e) sous",
-    "addAlias": "Ajouter un alias",
-    "from": "De",
-    "to": "À",
     "addOccupation": "Ajouter une profession",
     "dateHint": "AAAA-MM-JJ",
     "dateHintEu": "JJ.MM.AAAA",
@@ -1796,7 +1582,6 @@
     "addChildTitle": "Ajouter un enfant",
     "addSpouseTitle": "Ajouter un conjoint / une conjointe",
     "marriage": "Mariage",
-    "addMarriage": "Ajouter un mariage",
     "marriageOrderLabel": "Numéro du mariage",
     "marriageOrdinal_ordinal_one": "{{count}}er mariage",
     "marriageOrdinal_ordinal_two": "{{count}}e mariage",
@@ -1807,15 +1592,9 @@
     "editOccupation": "Modifier la profession",
     "fsIdPlaceholder": "par ex. LZ1B-2CD",
     "fsIdInvalid": "Format d'identifiant FamilySearch invalide (par ex. LZ1B-2CD).",
-    "fromOpt": "De (facultatif)",
-    "toOpt": "À (facultatif)",
     "name": "Nom",
     "illegitimate": "Enfant illégitime",
     "unlinkSpouse": "Dissocier le conjoint",
-    "unlinkSpouseTitle": "Dissocier {{name}} de ce mariage ?",
-    "unlinkSpouseBody": "Seul le lien de mariage sera supprimé — la personne ne sera PAS supprimée et pourra être associée à un autre mariage.",
-    "unlinkSpouseChildren": "Les {{count}} enfant(s) restent avec cette personne (famille monoparentale).",
-    "spouseUnlinked": "{{name}} a été dissocié(e) du mariage.",
     "verifiedOn": "Vérifié(e)",
     "markVerified": "Marquer comme vérifié(e)",
     "callName": "Prénom usuel",
@@ -1833,20 +1612,15 @@
     "givenChipEditDrag": "Cliquez pour modifier, faites glisser pour réordonner",
     "addFather": "Ajouter le père",
     "addMother": "Ajouter la mère",
-    "addParentPair": "Ajouter un couple de parents (par ex. adoptifs)",
-    "swapRoles": "Inverser les rôles (père ↔ mère)",
-    "roleMismatch": "Le rôle enregistré ne correspond pas au sexe de cette personne — utilisez ⇄ pour inverser.",
+    "addParentPair": "Autres parents, par exemple adoptifs",
+    "swapRoles": "Inverser les rôles",
+    "roleMismatch": "Le rôle enregistré ne correspond pas au sexe de la personne.",
     "rolesSwapped": "Rôles inversés.",
     "unlinkParents": "Dissocier des parents",
-    "unlinkParentsTitle": "Dissocier {{name}} de ce couple de parents ?",
-    "unlinkParentsBody": "Seul le lien enfant–parents sera supprimé — aucune personne ne sera supprimée.",
-    "moreNameFields": "Plus de champs de nom (patronyme, préfixe, suffixe)",
-    "moreData": "Plus de données",
+    "moreNameFields": "Plus de champs de nom",
     "srcYearInferred": "Cette année provient de l'événement associé — la source elle-même n'a pas de date.",
     "showOnMapHistorical": "Sur une carte historique",
     "showOnMapModern": "Sur une carte actuelle",
-    "factParticipants": "Personnes impliquées",
-    "addParticipant": "Ajouter une personne",
     "role": "Rôle",
     "roles": {
       "midwife": "sage-femme",
@@ -1859,13 +1633,19 @@
     "copyChristeningToBirth": "Utiliser la date et le lieu du baptême comme naissance",
     "onBoard": "Sur le tableau",
     "addToBoard": "Épingler au tableau",
-    "addedToBoard": "Épinglé au tableau d'enquête"
+    "addedToBoard": "Épinglé au tableau d'enquête",
+    "occupationHint": "Il peut y en avoir plusieurs, avec leurs dates.",
+    "editSource": "Modifier la source",
+    "marriageDetails": "Détails du mariage",
+    "parentsAndSiblings": "Parents, frères et sœurs",
+    "spousesAndChildren": "Conjoints et enfants",
+    "addChildElsewhere": "Enfant d’une autre union",
+    "source": "Source"
   },
   "research": {
     "history": "Historique des recherches",
     "add": "Consigner une session",
-    "save": "Enregistrer la recherche",
-    "empty": "Aucune recherche consignée. Notez vos recherches — même les impasses — pour ne jamais les répéter.",
+    "empty": "Notez où et ce que vous avez déjà cherché, impasses comprises, pour ne rien parcourir deux fois.",
     "title": "Titre",
     "date": "Date",
     "repository": "Dépôt / paroisse",
@@ -1873,10 +1653,13 @@
     "searched": "Ce qui a été recherché",
     "result": "Résultat",
     "detail": "Notes",
-    "negative": "Négatif",
+    "negative": "Rien trouvé",
     "positive": "Trouvé",
-    "inconclusive": "Non concluant",
-    "edit": "Modifier la recherche"
+    "inconclusive": "Incertain",
+    "edit": "Modifier la recherche",
+    "person": "Personne concernée",
+    "titleHint": "p. ex. le baptême de Jean Martin",
+    "deleted": "Note de recherche supprimée"
   },
   "events": {
     "title": "Événements",
@@ -1906,25 +1689,24 @@
     "fromBirth": "Depuis la naissance",
     "toDeath": "Jusqu'au décès",
     "familyTitle": "Événements familiaux",
-    "addTitle": "Nouvel événement"
+    "addTitle": "Nouvel événement",
+    "hint": "Résidence, service militaire, études et tout le reste d’une vie."
   },
   "timeline": {
     "title": "Chronologie",
     "age": "à {{n}} ans",
     "marriedTo": "Mariage avec {{name}}",
     "childBorn": "Enfant né : {{name}}",
-    "openHint": "Cliquez pour afficher la chronologie complète",
-    "openMore": "+{{count}} événement(s) — cliquez pour afficher la chronologie complète",
     "worldEvents": "Événements historiques",
-    "worldEventsHint": "Afficher les grands événements mondiaux pendant la vie de cette personne"
+    "worldEventsHint": "Afficher les grands événements mondiaux pendant la vie de cette personne",
+    "empty": "Dès qu’une date est connue, cette vie s’affiche ici.",
+    "openMore_one": "{{count}} autre événement",
+    "openMore_other": "{{count}} autres événements"
   },
   "documents": {
-    "loadingMore": "{{shown}} document(s) sur {{total}} — faites défiler pour en voir plus",
     "title": "Documents",
-    "subtitle": "Photos, actes et papiers",
     "import": "Importer",
-    "search": "Rechercher des documents…",
-    "results": "{{count}} document(s)",
+    "search": "Titre ou personne",
     "typeAll": "Tous",
     "typeImage": "Images",
     "typePdf": "PDF",
@@ -1935,12 +1717,10 @@
     "attachAll": "Tous",
     "attached": "Associés",
     "unattachedShort": "Non associés",
-    "sort": "Trier",
     "sortNewest": "Plus récents",
     "sortOldest": "Plus anciens",
     "sortDate": "Par date du document",
     "sortTitle": "Par titre (A–Z)",
-    "clear": "Effacer les filtres",
     "noMatch": "Aucun document ne correspond aux filtres.",
     "prev": "Précédent",
     "next": "Suivant",
@@ -1952,11 +1732,10 @@
     "tagRemove": "Supprimer l'étiquette",
     "openInBrowser": "Ouvrir dans le navigateur",
     "kind": "Type",
-    "viewer": "Visionneuse",
     "zoomIn": "Zoom avant",
     "zoomOut": "Zoom arrière",
     "reset": "Réinitialiser",
-    "empty": "Aucun document. Importez-en un pour commencer.",
+    "empty": "Aucun document pour l'instant",
     "unattached": "Non associé à une personne",
     "link": "Lien",
     "kinds": {
@@ -1967,14 +1746,18 @@
       "map": "Carte",
       "newspaper": "Journal",
       "other": "Autre"
-    }
+    },
+    "count_one": "{{count, number}} document",
+    "count_other": "{{count, number}} documents",
+    "foundOf_one": "{{found}} sur {{count, number}} document",
+    "foundOf_other": "{{found}} sur {{count, number}} documents",
+    "attachedTitle": "Associé à une personne",
+    "emptyHint": "Les photos, actes et papiers que vous importez ou associez à une personne sont rangés ici."
   },
   "gedcom": {
     "importing": "Import du GEDCOM…",
     "importingHint": "Les gros fichiers peuvent prendre un moment — veuillez patienter.",
     "importError": "Échec de l'import",
-    "import": "Importer un GEDCOM",
-    "export": "Exporter un GEDCOM",
     "exportTitle": "Exporter un GEDCOM",
     "exportSubtitle": "Choisissez les personnes et les données à inclure dans le fichier.",
     "exportRoot": "Personne de départ",
@@ -1985,13 +1768,8 @@
     "scopeBloodDesc": "Uniquement les liens de sang de la personne de départ.",
     "scopeAncestorsDesc": "La personne de départ et ses ancêtres.",
     "scopeDescendantsDesc": "La personne de départ et ses descendants.",
-    "exportIncludeSpousesHint": "Inclure aussi les conjoints ayant rejoint les familles sélectionnées.",
-    "exportCount": "{{count}} personne(s) seront exportées",
     "exportNeedRoot": "Choisissez une personne de départ",
     "exportBtn": "Exporter",
-    "dropHere": "Déposez un fichier .ged ici",
-    "imported": "{{people}} personne(s) et {{families}} famille(s) importée(s)",
-    "importedDetail": "Terminé : {{created}} nouvelle(s) · {{updated}} mise(s) à jour · {{families}} famille(s)",
     "exported": "Exporté vers {{path}}",
     "summaryTitle": "Import GEDCOM terminé",
     "summaryCreated": "nouvelle(s) personne(s)",
@@ -2008,7 +1786,9 @@
     "bundleMedia": "Paquet (.zip) avec les images et documents",
     "bundleMediaHint": "Le .ged et ses fichiers joints dans un seul zip — à emporter sur une autre machine ; l’import ouvre le zip directement.",
     "exportedMedia": "Exporté : {{path}} — {{count}} image(s)/document(s) placé(s) dans le dossier « media » à côté. Emportez ce dossier avec le fichier sur une autre machine !",
-    "exportedPackage": "Paquet exporté : {{path}} ({{count}} image(s)/document(s) dans le zip)"
+    "exportedPackage": "Paquet exporté : {{path}} ({{count}} image(s)/document(s) dans le zip)",
+    "exportCount_one": "{{count, number}} personne sera exportée",
+    "exportCount_other": "{{count, number}} personnes seront exportées"
   },
   "gedcomEnc": {
     "title": "Vérifier l’encodage des caractères",
@@ -2036,8 +1816,6 @@
     "cleanupDone": "{{count}} entrée(s) vide(s) supprimée(s).",
     "cleanupNone": "Aucune entrée vide à supprimer.",
     "title": "FamilySearch",
-    "desc": "Connectez-vous et synchronisez avec l'API officielle FamilySearch.",
-    "openBtn": "Ouvrir",
     "noClientId": "La clé développeur FamilySearch (AppKey) n'est pas encore configurée dans cette version.",
     "signInHelp": "La connexion se fait sur le site FamilySearch, dans votre navigateur système. TreeMonk ne voit jamais votre mot de passe.",
     "brand": {
@@ -2046,22 +1824,16 @@
       "galleryLink": "Voir notre fiche dans la galerie FamilySearch Solutions"
     },
     "signInBtn": "Se connecter avec FamilySearch",
-    "signedIn": "Connecté(e)",
     "loginFailed": "Échec de la connexion. Veuillez réessayer.",
     "connected": "Connecté à FamilySearch",
     "signOut": "Se déconnecter",
     "generations": "Ancêtres (vers le haut)",
-    "generationsHint": "Nombre de générations d'ancêtres à importer (8 maximum).",
     "importBtn": "Importer mon arbre",
-    "importing": "Import en cours…",
     "phaseAuth": "Connexion…",
-    "importDone": "Terminé : {{people}} personne(s) · {{families}} famille(s)",
     "importFailed": "Échec de l'import.",
     "signInFirst": "Connectez-vous d'abord à FamilySearch (Paramètres → FamilySearch).",
     "syncNotFound": "Cette personne n'a pas été trouvée sur FamilySearch.",
     "syncedChanged": "Actualisé depuis FamilySearch.",
-    "syncedNoChange": "Déjà à jour — aucune modification.",
-    "syncBtn": "Synchroniser depuis FamilySearch",
     "contributeBtn": "Contribuer à FamilySearch",
     "contributeFailed": "Échec de la contribution.",
     "contributed": "Ajouté à l'arbre FamilySearch (identifiant : {{fid}})",
@@ -2078,7 +1850,6 @@
     "noChanges": "Aucune différence — tout est à jour.",
     "empty": "(vide)",
     "applyPull": "Actualiser",
-    "applyPush": "Envoyer",
     "pushDone": "{{count}} fait(s) envoyé(s) vers FamilySearch.",
     "pushFailed": "Échec de l'envoi.",
     "pushTarget": "vers FamilySearch",
@@ -2112,7 +1883,6 @@
     "f_burialNote": "Note d'inhumation",
     "c_events": "Événements de vie",
     "descendGenerations": "Descendants (vers le bas)",
-    "generationsHint2": "Générations d'ancêtres (illimitées) et générations de descendants (enfants, petits-enfants…). Les deux sont récupérées par séries.",
     "updateAvailable": "Mise à jour FamilySearch disponible — cliquez pour les détails",
     "pushWarning": "Attention : FamilySearch est un arbre généalogique PARTAGÉ et collaboratif. Ces changements seront visibles par les autres chercheurs et peuvent écraser leur travail. Vous êtes responsable de ce que vous envoyez. Ne continuez que si vous êtes sûr(e) de vous ({{name}}).",
     "pushCount": "{{count}} modification(s) seront envoyées à FamilySearch :",
@@ -2133,7 +1903,6 @@
     "ch_couple": "Conjoint(e)",
     "ch_parentChild": "Parent/enfant",
     "ch_portrait": "Portrait",
-    "importBackground": "L'import continue en arrière-plan.",
     "chooseTree": "Quel arbre importer ?",
     "mainTree": "Arbre FamilySearch partagé (Family Tree)",
     "useManualInstead": "Utiliser plutôt le mode Manuel / GEDCOM",
@@ -2145,16 +1914,11 @@
     "ancExplain": "{{n}} génération(s) vers le haut : parents, grands-parents, arrière-grands-parents… et leurs conjoints.",
     "descExplain": "{{n}} génération(s) vers le bas : enfants, petits-enfants, arrière-petits-enfants… et leurs conjoints.",
     "alwaysIncluded": "La personne de départ, son ou ses mariages et ses enfants sont toujours inclus.",
-    "rootPerson": "Personne racine (facultatif)",
-    "rootPersonPlaceholder": "par ex. BM87-N5G (vide = automatique)",
-    "rootPersonHint": "L'arbre entier est importé — ce choix indique seulement la personne au centre de la vue arbre.",
-    "wholeTreeNote": "Pour un arbre personnel, L'ARBRE ENTIER est importé (chaque personne). La profondeur ne s'applique qu'à l'arbre partagé.",
     "maxPersons": "Nombre maximal de personnes",
     "depthWarning": "Cela peut représenter beaucoup de personnes ! L'import s'arrête à {{max}} — les ancêtres directs et leurs familles sont prioritaires.",
     "priorityNote": "Priorité : ancêtres directs → leurs enfants → descendants.",
     "dataResaleNotice": "La vente, la location ou la sous-licence à des tiers de données obtenues auprès de FamilySearch via ce logiciel est interdite.",
     "signInNow": "Se connecter à FamilySearch",
-    "signingIn": "Connexion…",
     "loginOk": "Connecté à FamilySearch.",
     "signedOutToast": "Déconnecté de FamilySearch.",
     "ascLabel": "Générations d'ancêtres",
@@ -2166,16 +1930,10 @@
     "sideHelp": "Frères et sœurs de vos ancêtres (1), leurs enfants (2), vos cousins (3)… 2 est un bon compromis : l'arbre paraît complet sans devenir incontrôlable. Au niveau 3, chaque niveau multiplie approximativement le nombre de personnes par trois.",
     "maxLabel": "Arrêt de sécurité : nombre maximal de personnes",
     "maxHelp": "L'import s'arrête ici même si l'arbre est plus grand. L'édition gratuite autorise jusqu'à {{max}} personnes.",
-    "estimate": "Estimation : environ {{people}} personne(s), en environ {{minutes}} minute(s).",
     "estimateNote": "Il s'agit seulement d'un ordre de grandeur — la forme réelle de votre arbre décidera du résultat.",
-    "warnSide2": "Au niveau 2, les cousins sont également inclus. La taille de l'import peut être multipliée plusieurs fois.",
     "warnSideMax": "C'est la valeur maximale autorisée. Dans un grand arbre, la limite de personnes sera vite atteinte et de nombreuses personnes sans lien direct avec vous seront importées. Ne choisissez cette option que si vous souhaitez réellement toute la famille étendue.",
     "warnOverCap": "Ces réglages dépassent la limite de {{max}} personnes. L'import s'arrêtera à cette limite — vos ancêtres directs et leurs familles sont prioritaires, les branches plus éloignées seront exclues.",
-    "warnLong": "Cet import sera long, environ {{minutes}} minute(s). Vous pouvez continuer à utiliser l'application, mais ne la fermez pas.",
-    "warnBackground": "L'import s'exécute en arrière-plan et l'arbre grandit progressivement. Vous pouvez l'arrêter à tout moment — tout ce qui a déjà été importé est conservé.",
-    "resetDefaults": "Revenir aux réglages recommandés",
     "probeBtn": "Tester la connexion",
-    "probeRunning": "Test en cours…",
     "probeOk": "La connexion fonctionne. Le test a réussi en {{seconds}} s après {{attempts}} tentative(s) — l'application respecte correctement la limitation de débit de FamilySearch. Rythme actuel : {{concurrency}} requête(s) parallèle(s), espacées de {{spacing}} ms.",
     "probeFail": "Le test a échoué (HTTP {{status}}). Vérifiez votre réseau ou déconnectez-vous puis reconnectez-vous.",
     "recommended": "Recommandé",
@@ -2196,21 +1954,11 @@
     "r_note": "Note",
     "r_source": "Source",
     "r_media": "Image (reste dans la bibliothèque de documents)",
-    "removedDone": "{{count}} éléments supprimés aussi ici."
-  },
-  "demo": {
-    "introTitle": "Bienvenue dans la démo TreeMonk !",
-    "introSubtitle": "Un aperçu directement dans votre navigateur",
-    "introBody": "Cette démo interactive utilise des données fictives. Découvrez ce que TreeMonk peut faire !",
-    "introSample": "Une famille fictive — les données ne concernent pas de vraies personnes.",
-    "introReadonly": "Lecture seule — rien ne peut être modifié, ajouté ou importé.",
-    "introExplore": "Explorez librement : arbre généalogique, carte, chronologie, tableau de bord.",
-    "introCta": "Commencer l'exploration",
-    "bannerLabel": "Démo",
-    "bannerNote": "lecture seule · données d'exemple",
-    "download": "Télécharger",
-    "readonlyToast": "La démo est en lecture seule — les données d'exemple ne peuvent pas être modifiées.",
-    "hide": "Masquer"
+    "removedDone": "{{count}} éléments supprimés aussi ici.",
+    "signInShort": "Se connecter",
+    "estimate_one": "Estimation : environ {{people}} personnes, à peu près {{count}} minute.",
+    "estimate_other": "Estimation : environ {{people}} personnes, à peu près {{count}} minutes.",
+    "warnLong": "Cet import sera long, environ {{count}} minutes. Vous pouvez continuer à utiliser l'application, mais ne la fermez pas."
   },
   "webLocal": {
     "bannerLabel": "Mode local",
@@ -2254,25 +2002,22 @@
     "portrait": "Portrait",
     "overlap": "Chevauchement",
     "cropMarks": "Traits de coupe",
-    "cropMarksOn": "Activés",
     "estSize": "Taille : {{w}}×{{h}} mm",
     "estTiles": "{{pages}} feuilles ({{cols}}×{{rows}})",
     "computing": "Calcul de la taille…",
     "done": "Exporté ({{pages}} pages) : {{path}}",
     "failed": "Échec de l'export : {{error}}",
-    "emptyTree": "Aucun arbre généalogique à exporter.",
     "living": "(vivant(e))",
     "deceased": "(décédé(e))",
     "male": "Homme",
     "female": "Femme",
     "unknown": "Inconnu(e)",
     "docsLegend": "Documents",
-    "background": "Arrière-plan"
+    "background": "Arrière-plan",
+    "treeAction": "Imprimer, image"
   },
   "changelog": {
-    "title": "Nouveautés",
     "subtitle": "Les changements de chaque version, récupérés automatiquement depuis GitHub",
-    "current": "Version actuelle : v{{version}}",
     "refresh": "Actualiser",
     "loading": "Chargement des versions…",
     "loadFailed": "Impossible de récupérer les versions (hors ligne ou GitHub indisponible).",
@@ -2287,53 +2032,19 @@
   "collaboration": {
     "title": "Collaboration"
   },
-  "tour": {
-    "title": "Mode visite",
-    "intro": "Un parcours guidé de la carte, avec le fond historique. Choisissez un itinéraire et une personne de départ.",
-    "patriline": {
-      "title": "Suivre la lignée — ligne paternelle",
-      "desc": "La chaîne des ancêtres de votre lignée paternelle, du plus ancien connu jusqu'à vous.",
-      "hint": "Nous parcourons la lignée paternelle de la personne de départ : de son plus ancien ancêtre masculin connu jusqu'à elle."
-    },
-    "moreSoon": "D'autres itinéraires arrivent bientôt (ligne maternelle, migrations, mariages…).",
-    "startPerson": "Personne de départ",
-    "searchPerson": "Rechercher une personne…",
-    "noPerson": "Aucune sélection",
-    "start": "Commencer la visite",
-    "you": "Vous",
-    "generationsBack_one": "{{count}} génération en arrière",
-    "generationsBack_other": "{{count}} générations en arrière",
-    "exit": "Fermer la visite",
-    "openProfile": "Ouvrir le profil",
-    "meanwhile": "Pendant ce temps dans le monde",
-    "loadingHistory": "Chargement des événements de l'époque…",
-    "childrenCount_one": "{{count}} enfant",
-    "childrenCount_other": "{{count}} enfants",
-    "prev": "Retour",
-    "next": "Suivant",
-    "finish": "Vous êtes arrivé(e)"
-  },
   "supportInvite": {
     "title": "Soutenir mon travail",
     "body": "TreeMonk est gratuit et le restera. Le soutien n'est ni obligatoire ni attendu — mais si vous en avez envie, une petite contribution aide au développement et aux tests. Je vous en remercie sincèrement !",
-    "method": "Revolut / virement bancaire",
-    "transferHint": "Le lien permet d'effectuer un virement ou de scanner le QR code.",
-    "anytime": "Vous pouvez contribuer à tout moment : le bouton ❤ en haut de la barre latérale gauche.",
+    "anytime": "Vous pourrez aussi le faire plus tard : avec « Soutenir », en bas du menu de gauche.",
     "ok": "D'accord, merci !"
-  },
-  "fsAnnounce": {
-    "title": "La nouvelle connexion FamilySearch arrive",
-    "body": "Nous travaillons sur la nouvelle connexion à l'API FamilySearch, afin que vous puissiez accéder à votre arbre en toute sécurité grâce à la page de connexion FamilySearch.",
-    "body2": "L'intégration est en développement et arrivera bientôt. En attendant, l'import/export GEDCOM et toutes les fonctionnalités existantes restent disponibles.",
-    "ok": "Compris"
   },
   "start": {
     "title": "Comment souhaitez-vous commencer votre arbre ?",
-    "intro": "Choisissez comment construire votre base. Vous pourrez changer d'option plus tard.",
+    "intro": "Un arbre est soit relié à FamilySearch, soit construit à la main et à partir de fichiers GEDCOM.",
     "fsTitle": "Commencer avec FamilySearch",
     "fsDesc": "Connectez-vous sur la page FamilySearch, puis importez votre arbre avec tout son contenu : photos, notes et sources. Les fonctions de synchronisation seront activées.",
     "manualTitle": "Manuel / GEDCOM",
-    "manualDesc": "Commencez avec un arbre vide ou importez un fichier GEDCOM. Les fonctions FamilySearch pourront être activées plus tard dans les paramètres.",
+    "manualDesc": "Commencez avec un arbre vide ou importez un fichier GEDCOM. Pour FamilySearch, vous pourrez créer un autre arbre à tout moment.",
     "confirmIntro": "Confirmez votre choix — il détermine le fonctionnement de cet arbre.",
     "back": "Retour",
     "confirmBtn": "Confirmer",
@@ -2346,9 +2057,7 @@
     "mP2": "Tout fonctionne localement : arbres, tableau d'enquête, cartes et statistiques.",
     "mP3": "L'import et l'export GEDCOM sont disponibles à tout moment.",
     "mP4": "Vos données restent uniquement sur votre machine.",
-    "mRestriction": "Important : en mode Manuel/GEDCOM, les fonctions FamilySearch (connexion, import, synchronisation) ne sont PAS disponibles. Le mode ne pourra ensuite être changé qu'avec un nouvel arbre ou après effacement de la base.",
-    "comingSoon": "Bientôt disponible",
-    "fsComingDesc": "L'intégration FamilySearch arrive bientôt. Pour l'instant, commencez avec le mode Manuel / GEDCOM."
+    "mRestriction": "Important : en mode Manuel/GEDCOM, les fonctions FamilySearch (connexion, import, synchronisation) ne sont PAS disponibles. Le mode ne pourra ensuite être changé qu'avec un nouvel arbre ou après effacement de la base."
   },
   "reimport": {
     "title": "FamilySearch – un nouvel arbre est nécessaire",
@@ -2364,7 +2073,6 @@
     "scanning": "Analyse",
     "done": "Terminé",
     "running": "S'exécute aussi en arrière-plan…",
-    "minimize": "Réduire (continue en arrière-plan)",
     "changedCount": "{{count}} modifiée(s)",
     "deletedCount": "{{count}} supprimée(s)/fusionnée(s)",
     "deletedTag": "supprimée sur FS",
@@ -2373,11 +2081,8 @@
     "content": "{{count}} contenu(s)",
     "allUpToDate": "Tout est à jour — aucune modification sur FamilySearch.",
     "stop": "Arrêter",
-    "allScanned": "Toutes les personnes ont été vérifiées.",
-    "pillScanning": "Analyse FS : {{pct}} %",
     "pillDone": "Reste : {{count}}",
     "finish": "Fermer",
-    "pillOpen": "Cliquer pour ouvrir",
     "removed": "{{count}} supprimés",
     "openProfile": "Fiche",
     "openProfileHint": "La fiche complète de la personne — la liste attend en bas à gauche",
@@ -2385,7 +2090,6 @@
     "synced": "Actualisé",
     "dismiss": "Abandonner la liste",
     "keepHint": "La liste reste après la fermeture : rouvrez-la en bas à gauche à tout moment, jusqu’à ce que vous l’abandonniez.",
-    "pillBack": "Retour à la liste",
     "sortLabel": "Tri",
     "sort_most": "Le plus de modifications d’abord",
     "sort_least": "Le moins de modifications d’abord",
@@ -2402,16 +2106,15 @@
     "showDone": "Afficher",
     "allDone": "Vous avez traité tous les résultats.",
     "totalChanges": "{{count}} modifications au total",
-    "pillAllDone": "Tout est traité"
+    "pillAllDone": "Tout est traité",
+    "pillTitle": "Changements FamilySearch"
   },
   "fsImport": {
     "growing": "Votre arbre s'agrandit…",
     "enriching": "Téléchargement des photos, notes et sources…",
     "stop": "Arrêter",
-    "done": "{{people}} personne(s) · {{families}} famille(s) importée(s)",
-    "hint": "L'import s'exécute en arrière-plan — observez votre arbre grandir.",
-    "open": "Ouvrir",
-    "minimize": "Réduire"
+    "done": "{{people, number}} personnes · {{families, number}} familles",
+    "finished": "Importation terminée"
   },
   "fsExpand": {
     "btn": "Importer l'entourage",
@@ -2433,11 +2136,11 @@
   },
   "researchView": {
     "subtitle": "Les notes de recherche de toutes les personnes, au même endroit",
-    "title": "Notes de recherche",
     "count": "{{count}} entrée(s)",
     "all": "Toutes",
     "general": "Général (sans personne précise)",
-    "empty": "Aucune note de recherche. Ajoutez-en dans l'onglet « Recherche » d'une personne."
+    "noMatch": "Aucune note de ce genre",
+    "emptyTitle": "Aucune note de recherche pour l’instant"
   },
   "atlas": {
     "flat": "Plat",
@@ -2451,7 +2154,6 @@
     "time": "Période",
     "allTime": "Toutes les périodes",
     "journey": "Parcours de vie",
-    "searchPerson": "Rechercher une personne…",
     "journeyOf": "{{count}} étape(s)",
     "noPlaces": "Aucun lieu géocodé pour cette personne.",
     "emptyTitle": "Rien à afficher pour le moment",
@@ -2476,7 +2178,9 @@
         "fm": "Lignée de la grand-mère paternelle",
         "mf": "Lignée du grand-père maternel",
         "mm": "Lignée de la grand-mère maternelle"
-      }
+      },
+      "play": "Lecture",
+      "pause": "Pause"
     },
     "base": {
       "auto": "Auto",
@@ -2493,21 +2197,20 @@
       "burial": "Inhumation",
       "other": "Autre"
     },
-    "controls": "Contrôles"
+    "controls": "Contrôles",
+    "pickJourney": "Parcours d'une personne",
+    "north": "Nord en haut",
+    "showAll": "Afficher tous les lieux"
   },
   "plugins": {
     "title": "Plugins",
-    "sidebarSection": "Plugins",
     "sandboxBadge": "Panneau isolé — API locale uniquement",
     "reload": "Recharger",
     "panelUnavailable": "Le panneau du plugin est indisponible (plugin désactivé ou absent).",
-    "install": "Installer un plugin",
-    "installed": "« {{name}} » installé. Activez-le avec l'interrupteur.",
-    "installError": "Échec de l'installation : {{error}}",
     "remove": "Supprimer le plugin",
     "removeConfirm": "Supprimer le plugin « {{name}} » ? Ses fichiers seront définitivement supprimés.",
-    "removed": "« {{name}} » supprimé.",
-    "none": "Aucun plugin installé. Les plugins sont des panneaux isolés qui accèdent à vos données uniquement via l'API locale, avec leurs propres permissions.",
+    "none": "Aucun plugin installé",
+    "noneNote": "Les plugins sont des panneaux isolés qui accèdent à vos données uniquement via l'API locale, avec leurs propres permissions.",
     "securityNote": "Les plugins s'exécutent dans un environnement isolé : ils peuvent uniquement se connecter à l'API locale avec leur propre jeton limité — aucun accès réseau externe, vos données ne peuvent donc pas quitter cette machine. Après l'installation, activez un plugin si vous acceptez les permissions affichées.",
     "scope": {
       "read": "lecture",
@@ -2520,8 +2223,6 @@
     "flyoutEmpty": "Aucun plugin actif",
     "manageDesc": "Activez les plugins installés, vérifiez leurs permissions et supprimez-les.",
     "wizard": {
-      "title": "Ajouter un plugin",
-      "step1Intro": "Avant l'installation, voici ce qu'il faut savoir :",
       "reqSandbox": "Les plugins s'exécutent dans un panneau isolé : ils accèdent uniquement à l'API locale avec leur propre jeton limité — aucun réseau externe, vos données ne peuvent donc pas quitter cette machine.",
       "reqLangs": "Un plugin valide fournit sa description et ses entrées de menu en hongrois, anglais et allemand. Le français, l'italien, l'espagnol, le russe, le polonais et le portugais sont pris en charge lorsqu'ils sont fournis.",
       "reqTheme": "Il doit suivre les thèmes clair ET sombre — automatiquement avec le kit de styles officiel.",
@@ -2534,10 +2235,7 @@
       "successBody": "Vérifiez les permissions demandées avant de l'activer. L'activation les accorde — vous pouvez les révoquer à tout moment en désactivant le plugin.",
       "enableNow": "Activer maintenant",
       "later": "Plus tard",
-      "enabled": "« {{name}} » activé — retrouvez-le dans le menu Plugins.",
-      "next": "Suivant",
-      "back": "Retour",
-      "cancel": "Annuler"
+      "enabled": "« {{name}} » activé — retrouvez-le dans le menu Plugins."
     },
     "menuGuide": "Créer un plugin",
     "copyForLlm": "Copier pour une IA",
@@ -2555,7 +2253,7 @@
     "birthDate": "Date de naissance",
     "birthPlace": "Lieu de naissance",
     "create": "Créer",
-    "doneTitle": "La première personne est enregistrée ! 🎉",
+    "doneTitle": "La première personne est enregistrée",
     "doneBody": "L'arbre se construit maintenant autour d'elle : ajoutez ses parents, un conjoint ou des enfants depuis sa fiche ou son profil — ou avec les boutons + de la vue arbre.",
     "openProfile": "Ouvrir le profil",
     "finish": "Terminé",
@@ -2564,331 +2262,359 @@
     "cancel": "Annuler"
   },
   "help": {
-    "title": "Manuel",
     "openManual": "Manuel",
-    "open": "Aide",
+    "general": "Généralités",
+    "person": "Profil d’une personne",
     "sections": {
       "general": {
-        "title": "Général",
-        "intro": "Les principales zones de TreeMonk et les commandes disponibles partout. La barre latérale gauche permet de changer de vue ; la barre supérieure contient les actions globales et les paramètres.",
+        "intro": "À gauche se trouvent les pages du programme, en haut les outils qui fonctionnent partout.",
         "blocks": [
           {
-            "h": "Navigation",
-            "p": "Chaque vue est une icône dans la barre latérale gauche : tableau d'enquête, arbre généalogique, carte, personnes, documents, problèmes de données, requêtes et paramètres en bas. Survolez une icône pour voir son nom. À gauche de la barre supérieure se trouve le sélecteur d'arbre : vous pouvez conserver plusieurs arbres généalogiques complètement séparés et passer de l'un à l'autre à tout moment."
+            "h": "Arbres",
+            "p": "Cliquez sur le nom de l’arbre en haut à gauche pour en commencer un nouveau, passer à un autre, le renommer ou le supprimer. Les arbres sont totalement indépendants les uns des autres."
           },
           {
-            "h": "Import et export",
-            "p": "La barre supérieure permet d'importer et d'exporter des fichiers GEDCOM, le format standard d'échange entre logiciels de généalogie. Les fonctions plus avancées — sauvegarde et restauration — se trouvent dans les paramètres. À l’export GEDCOM, les images et documents vont dans un dossier « media » à côté du .ged — ou demandez un paquet .zip unique, que l’import ouvre directement ; c’est le moyen le plus simple de déplacer un arbre vers une autre machine."
+            "h": "Personne de départ",
+            "p": "À côté figure la personne de départ, le plus souvent vous-même. L’arbre commence par elle, la page Parenté compare avec elle, et les filtres Lignée, Ascendants et Descendants partent d’elle."
           },
           {
-            "h": "Apparence et langue",
-            "p": "Dans la barre supérieure, l'icône soleil/lune bascule entre les thèmes clair et sombre ; le sélecteur voisin permet de choisir la langue de l'interface (hongrois, anglais, allemand, français, italien, espagnol, russe, polonais ou portugais)."
+            "h": "Rechercher",
+            "p": "La recherche en haut trouve des personnes et des documents. Ctrl+K (⌘K sur Mac) propose pages, actions et personnes dans une seule liste."
           },
           {
-            "h": "Raccourcis",
-            "p": "Ctrl/Cmd + K ouvre la palette de commandes pour accéder instantanément à une vue, une action ou une personne. F1 — ou le bouton ? dans la barre supérieure — ouvre ce manuel à tout moment."
-          }
-        ]
-      },
-      "board": {
-        "title": "Tableau d'enquête",
-        "intro": "Un canevas infini et zoomable où vous disposez librement vos indices — notes, personnes, documents et images — et les reliez par des fils. C'est un espace de réflexion et de découverte ; lorsqu'un lien est certain, le bouton « Fusionner avec l'arbre » le transfère dans la base permanente.",
-        "blocks": [
-          {
-            "h": "Ajouter des éléments",
-            "p": "Insérez un nouvel élément avec les boutons de la barre d'outils : note, personne, mystère (personne inconnue), preuve/image, lien et zone. L'élément apparaît au centre du canevas ; faites-le glisser pour le placer. Vous pouvez aussi déposer des fichiers depuis votre gestionnaire et coller une image du presse-papiers avec Ctrl/Cmd + V."
+            "h": "Profils ouverts",
+            "p": "Le profil complet d’une personne s’ouvre dans un onglet sous la barre supérieure et y reste jusqu’à ce que vous le fermiez : vous pouvez ainsi travailler sur plusieurs personnes à la fois."
           },
           {
-            "h": "Déplacer et regrouper",
-            "p": "Déplacez un élément par simple glisser-déposer. Une zone est un cadre translucide qui regroupe des éléments liés ; lorsque vous déplacez la zone, les éléments qu'elle contient se déplacent avec elle."
+            "h": "Annuler",
+            "p": "Après une suppression ou un détachement, le message affiché dans le coin contient un bouton d’annulation. Plus tard, vous pouvez faire de même sur la page Historique."
           },
           {
-            "h": "Relier",
-            "p": "Pour relier deux éléments, placez la souris sur le bord d'une carte : un point de connexion apparaît. Faites-le glisser vers une autre carte pour dessiner un fil entre les deux indices."
-          },
-          {
-            "h": "Modifier",
-            "p": "Cliquez avec le bouton DROIT sur un élément pour ouvrir son menu contextuel : modification, taille (S/M/L), couleur (pour les notes) et suppression. Double-cliquez pour renommer rapidement une note, un mystère ou une zone ; sur une personne, cela ouvre le profil, et sur un document ou une image, le fichier dans l'application par défaut."
-          },
-          {
-            "h": "Configurer les fils",
-            "p": "Cliquez sur un fil pour ouvrir son menu et définir la certitude du lien — vérifié, suspicion ou théorie — également visible dans le style de la ligne. Vous pouvez lui donner une étiquette et une couleur, ou le supprimer."
-          },
-          {
-            "h": "Mise en évidence et vues",
-            "p": "Lorsque vous cliquez sur une carte, les éléments directement reliés restent mis en évidence tandis que les autres s'estompent. Cliquez dans un espace vide pour effacer la sélection. Faites défiler pour zoomer, faites glisser un espace vide pour vous déplacer et utilisez la mini-carte en bas à droite pour vous orienter. La barre d'outils permet de passer du panneau de liège à la vue plate, d'organiser automatiquement le tableau et les onglets du haut de créer, renommer ou supprimer plusieurs tableaux séparés."
-          },
-          {
-            "h": "Raccourcis",
-            "p": "Suppr. ou Retour arrière supprime l'élément ou le fil sélectionné. Ctrl/Cmd + V colle une image du presse-papiers comme preuve."
-          }
-        ]
-      },
-      "tree": {
-        "title": "Arbre généalogique",
-        "intro": "Une vue d'ensemble des membres vérifiés dans trois présentations : arbre (ancêtres de côté), éventail (ancêtres en cercle) et hiérarchie (arbre descendant). Changez de présentation en haut à gauche.",
-        "blocks": [
-          {
-            "h": "Se repérer",
-            "p": "Cliquez sur une personne pour ouvrir son profil. Faites glisser un espace vide pour vous déplacer, faites défiler pour zoomer et double-cliquez pour réinitialiser la vue. Le bouton « Réinitialiser à la racine » en bas à droite revient à la personne de départ."
-          },
-          {
-            "h": "Développer et réduire (arbre)",
-            "p": "La petite flèche sur le bord d'une carte ouvre ou réduit une génération : les ancêtres partent vers la droite et les descendants vers la gauche. En haut au centre, « Tout développer » et « Tout réduire » agissent sur l'arbre entier, tandis que « Ligne paternelle » et « Ligne maternelle » développent une seule lignée directe."
-          },
-          {
-            "h": "Ajouter des proches",
-            "p": "Les boutons + des cartes permettent d'ajouter un père, une mère, un conjoint ou un enfant directement dans l'arbre. S'il existe plusieurs mariages, l'icône ⚭ permet de passer de l'un à l'autre ; cliquez sur la ligne « Enfants (n) » pour ouvrir la liste."
-          },
-          {
-            "h": "Éventail et hiérarchie",
-            "p": "Dans l'éventail, cliquez sur le disque central ou un secteur pour recentrer l'arbre ; survolez-le pour voir le nom et les années, et utilisez +/- pour choisir le nombre de générations. Dans la hiérarchie, la flèche sous une carte développe ou réduit ses enfants immédiats."
-          },
-          {
-            "h": "Personnaliser l'apparence",
-            "p": "Le panneau de paramètres en haut à droite permet d'ajuster l'espacement des générations, la couleur d'accent, l'épaisseur et l'opacité des lignes, l'arrière-plan, le contraste et la luminosité. Chaque réglage est enregistré automatiquement ; le bouton ↺ réinitialise le panneau et ▴ le réduit."
-          },
-          {
-            "h": "Imprimer et exporter",
-            "p": "L'icône d'imprimante transforme l'arbre en image : choisissez la présentation arbre ou éventail, le format SVG ou PDF, puis une feuille géante ou plusieurs tuiles A4 à A0 à assembler — même un arbre mural est possible."
-          }
-        ]
-      },
-      "dashboard": {
-        "title": "Tableau de bord",
-        "intro": "Une page récapitulative autonome dans la barre latérale gauche. Elle présente sous forme de widgets les statistiques calculées sur toute la base et s'actualise automatiquement.",
-        "blocks": [
-          {
-            "h": "Contenu",
-            "p": "Chiffres clés (personnes, familles, proportion de personnes vivantes, période couverte), répartitions par sexe et statut, records (ancêtre le plus ancien, vie la plus longue, famille la plus nombreuse, parent le plus jeune ou le plus âgé), noms, lieux et professions les plus courants, naissances par siècle et complétude des données."
-          },
-          {
-            "h": "Widgets réorganisables",
-            "p": "Faites glisser une section par sa poignée (⋮⋮) pour la réordonner ; la disposition est mémorisée. Le bouton « Réinitialiser la disposition » restaure l'ordre par défaut. Seuls les widgets ayant des données pertinentes sont affichés."
-          },
-          {
-            "h": "Fiches cliquables",
-            "p": "Lorsqu'une carte nomme une personne précise (par exemple l'ancêtre le plus ancien ou la personne ayant vécu le plus longtemps), cliquez dessus pour ouvrir son profil."
-          }
-        ]
-      },
-      "map": {
-        "title": "Carte",
-        "intro": "Une vue géographique des événements de vie — naissances, mariages et décès — avec une machine à remonter le temps intégrée. La couleur d'un marqueur indique le type d'événement : naissance verte, mariage indigo, décès rouge.",
-        "blocks": [
-          {
-            "h": "Se déplacer sur la carte",
-            "p": "Faites glisser pour vous déplacer et faites défiler pour zoomer ; dans la vue 3D, vous pouvez aussi incliner et faire pivoter la carte. Le bouton boussole en haut à droite réinitialise la vue. En haut, choisissez entre les fonds 3D et plat."
-          },
-          {
-            "h": "Marqueurs et regroupements",
-            "p": "Cliquez sur un marqueur pour ouvrir le profil de la personne ; survolez-le pour voir le nom, le lieu et l'année. Les événements proches sont regroupés dans une bulle numérotée ; cliquez dessus pour zoomer et les séparer."
-          },
-          {
-            "h": "Rechercher et mettre en évidence",
-            "p": "Saisissez un nom dans la recherche du panneau gauche pour choisir une personne : la carte se place sur ses événements et les met en évidence par un halo doré. Le X de la recherche efface la sélection."
-          },
-          {
-            "h": "Filtres et machine à remonter le temps",
-            "p": "Les filtres d'événements (naissance/mariage/décès) activent ou désactivent chaque type et servent aussi de légende. Les deux poignées du curseur temporel définissent une période ; les pastilles de noms filtrent les événements d'une famille."
-          },
-          {
-            "h": "Migration et géocodage",
-            "p": "L'option « Migration » relie les événements d'une personne par des arcs animés dans l'ordre chronologique. Si des lieux importés n'ont pas encore de coordonnées, « Géocoder les lieux » recherche leur position pour les afficher comme marqueurs."
-          },
-          {
-            "h": "Gérer les lieux",
-            "p": "Le bouton « Gérer les lieux » ouvre le répertoire géographique : chaque lieu connu peut avoir un type, un lieu parent et un identifiant GOV. La chaîne hiérarchique apparaît dans l'éditeur ; les noms stockés sur les personnes restent inchangés. Le bouton de standardisation des paramètres réduit les noms complexes à une forme localité–département–pays."
-          }
-        ]
-      },
-      "people": {
-        "title": "Personnes",
-        "intro": "Parcourez et recherchez toutes les personnes enregistrées, et créez-en de nouvelles.",
-        "blocks": [
-          {
-            "h": "Parcourir et rechercher",
-            "p": "Les personnes sont affichées sous forme de cartes que vous pouvez faire défiler. Saisissez un nom dans la recherche ; les alias et variantes de nom sont également pris en compte."
-          },
-          {
-            "h": "Ouvrir et créer",
-            "p": "Cliquez sur une carte pour ouvrir le profil détaillé. Le bouton d'ajout en haut crée une personne vide dont vous pourrez ensuite renseigner les détails dans le profil."
-          }
-        ]
-      },
-      "families": {
-        "title": "Familles",
-        "intro": "Tous les couples de l'arbre — avec leur mariage, leurs enfants et la fin de leur union — réunis en un seul endroit, sous quatre vues.",
-        "blocks": [
-          {
-            "h": "Quatre vues",
-            "p": "Les cartes présentent chaque couple avec portraits, date et lieu du mariage, enfants et durée de l'union. Le tableau regroupe les mêmes informations en colonnes triables (cliquez sur un en-tête). La chronologie dessine chaque union comme une barre allant du mariage au divorce ou au décès du premier conjoint, la naissance de chaque enfant formant un point ; une barre en pointillés signifie que le début a été estimé d'après le premier enfant. L'analyse résume les mariages par décennie et par mois, la taille des familles, les âges au mariage, les records et les couples apparentés."
-          },
-          {
-            "h": "Recherche et filtres",
-            "p": "La recherche retrouve les couples par l'un des conjoints, par leurs enfants ou par le lieu du mariage ; un texte entre guillemets est cherché à l'identique. Les boutons de portée limitent la liste à votre lignée, à vos ancêtres ou à vos descendants ; filtrez aussi par type d'union, par enfants, par année ou lieu de mariage — et, sous Caractéristiques, par couples divorcés, remariages, conjoints apparentés ou données manquantes (pas de date ou de lieu de mariage, conjoint inconnu)."
-          },
-          {
-            "h": "Le panneau de la famille",
-            "p": "Un clic sur une famille ouvre son panneau : les deux conjoints avec leur âge au mariage, la durée du mariage, l'écart d'âge, le délai avant le premier enfant, les petits-enfants, les événements familiaux, les notes et tous les enfants. Les noms ouvrent la personne ; les boutons montrent la famille dans l'arbre, impriment une fiche famille ou ouvrent la vue Parenté pour le couple."
-          },
-          {
-            "h": "Couples apparentés",
-            "p": "TreeMonk vérifie si le mari et l'épouse descendent d'un ancêtre commun sur huit générations, en ne comptant que les parents biologiques : l'adoption, l'accueil et les liens de beaux-parents ne rendent jamais apparentés par le sang. Ces couples portent un badge ambre ; le panneau nomme l'ancêtre commun le plus proche et la vue Parenté montre le chemin complet."
-          }
-        ]
-      },
-      "documents": {
-        "title": "Documents",
-        "intro": "Un espace unique pour vos documents généalogiques — photos, actes, PDF et liens web.",
-        "blocks": [
-          {
-            "h": "Consulter",
-            "p": "Les documents apparaissent sous forme de vignettes ; un clic ouvre une visionneuse grand format où vous pouvez zoomer et vous déplacer. Les boutons permettent aussi d'agrandir, réduire ou ajuster l'image à la fenêtre."
-          },
-          {
-            "h": "Importer et supprimer",
-            "p": "Le bouton Importer ajoute des fichiers à la collection. Survolez une carte de document pour faire apparaître la corbeille et le supprimer."
+            "h": "Aide",
+            "p": "F1 ouvre l’aide de la page où vous vous trouvez."
           }
         ]
       },
       "person": {
-        "title": "Panneau de profil",
-        "intro": "Toutes les données d'une personne sur quatre onglets : Vue d'ensemble, Famille, Sources et Recherche. Le panneau coulisse depuis la droite ; fermez-le avec le X dans l'en-tête et utilisez « Arbre de la personne » pour la voir dans l'arbre.",
+        "intro": "Tout sur une personne en quatre onglets : Vue d’ensemble, Famille, Sources et Recherche. Elle s’ouvre dans un petit volet latéral ou en profil complet.",
         "blocks": [
           {
-            "h": "Données de base (Vue d'ensemble)",
-            "p": "Modifiez ici le nom, le sexe, les dates et lieux de naissance, baptême et décès, la religion et les notes. La case « Décédé(e) » permet de marquer une personne comme décédée sans date. Vous pouvez ajouter plusieurs professions avec une période de début et de fin. Les champs sont enregistrés dès que vous les quittez. Pour modifier la photo, survolez l'avatar et cliquez sur l'appareil photo. Vous pouvez aussi ajouter des variantes de nom ; le bouton de suppression se trouve en bas."
+            "h": "Modifier",
+            "p": "Cliquez dans un champ et écrivez : la modification s’enregistre toute seule. Les événements, les métiers et les sources se modifient dans leur propre fenêtre."
           },
           {
-            "h": "Recherche de parenté",
-            "p": "Le bouton « Quel est le lien avec… » en haut de la vue d'ensemble ouvre la recherche de parenté entre la personne racine et cette personne."
+            "h": "Noms",
+            "p": "Plusieurs prénoms sont possibles ; faites-les glisser pour les ordonner. Le prénom usuel est celui par lequel on appelait la personne ; nom de mariage, nom de naissance et surnom vont sous « Aussi connu(e) sous »."
+          },
+          {
+            "h": "Dates",
+            "p": "Les dates incertaines sont acceptées : « vers 1850 », « avant 1850 », « entre 1850 et 1860 ». (J) indique le calendrier julien, par exemple « 1700-02-11 (J) »."
           },
           {
             "h": "Famille",
-            "p": "L'onglet Famille affiche les parents, conjoints et enfants ; cliquez sur un nom pour ouvrir son profil. Vous pouvez ajouter un conjoint ou un enfant et, sur la ligne du cœur sous un conjoint, définir ou modifier la date et le lieu du mariage."
+            "p": "Dans l’onglet Famille, vous ajoutez parents, conjoints et enfants et signalez une adoption ou des parents nourriciers. Une personne peut avoir plusieurs couples de parents."
           },
           {
             "h": "Sources",
-            "p": "Dans l'onglet Sources, joignez des liens web et des fichiers à la personne (vous pouvez aussi déposer des fichiers dans la zone prévue). Cliquez sur une vignette pour ouvrir le document ou survolez-la pour la dissocier. Les citations importées apparaissent également ici et leur texte peut être copié."
+            "p": "Joignez un acte, une image ou un lien, et citez la source d’une donnée précise : d’où vous la tenez et si elle est fiable."
           },
           {
-            "h": "Recherche",
-            "p": "L'onglet Recherche conserve un journal : pour chaque entrée, indiquez un titre, une date, l'archive consultée et le résultat (négatif, trouvé ou non concluant). Vous gardez ainsi la trace des recherches déjà effectuées, y compris celles qui n'ont rien donné."
+            "h": "Notes vocales",
+            "p": "Dans l’onglet Vue d’ensemble, vous pouvez enregistrer ce que vous savez de la personne ou les souvenirs d’un proche."
           },
           {
-            "h": "Noms et variantes",
-            "p": "Le champ des prénoms accepte tous les prénoms séparés par des espaces ; le champ Prénom usuel indique celui utilisé par la personne et l'affiche entre guillemets dans l'en-tête. Les variantes peuvent préciser un nom marital, de naissance, un surnom ou un nom religieux. Les champs plus rares de préfixe et suffixe s'ouvrent avec « Plus de champs de nom »."
+            "h": "Actions",
+            "p": "Le menu à trois points contient les fiches imprimables de la personne et de la famille, le tableau d’enquête et la suppression. Le bouton « Vérifié(e) » indique que vous avez contrôlé les données."
           },
           {
-            "h": "Témoins, parrains et participants",
-            "p": "Les parrains et marraines ainsi que les témoins de baptême se gèrent dans l'onglet Famille en référençant des personnes existantes. Les témoins de mariage se trouvent sur la fiche du mariage. Tout événement peut aussi lister des participants avec un rôle libre (prêtre, sage-femme, officier d'état civil…) ; ouvrez l'événement pour les ajouter. Le profil du participant affiche un bloc « Participations »."
-          },
-          {
-            "h": "Parents, adoption et types de relation",
-            "p": "Dans l'onglet Famille, ajoutez un parent manquant ou un second couple de parents — par exemple des parents adoptifs à côté des parents biologiques. La relation enfant–parent se définit POUR CHAQUE PARENT (biologique, adoptif, famille d'accueil, par alliance) via le crayon à côté de la ligne de l'enfant. La relation du couple se définit dans l'éditeur du mariage : mariage, partenaires, aucune relation ou autre."
-          },
-          {
-            "h": "Dates incertaines",
-            "p": "Les champs de date comprennent les qualificatifs « vers 1850 », « avant 1850 », « après 1850 » et « entre 1850 et 1860 ». Ils sont stockés dans un format standard, affichés dans votre langue, triés correctement et exportés en GEDCOM. Les dates du calendrier julien utilisent « (J) », et les doubles années la forme « 1699/1700 »."
-          },
-          {
-            "h": "Autres faits et indicateurs",
-            "p": "Le bloc Autres faits conserve des informations libres (taille, haplogroupe ADN, numéro de matricule…). L'indicateur mort-né marque automatiquement la personne comme décédée ; l'indicateur confidentiel l'exclut de l'export du site et la marque comme confidentielle dans le GEDCOM."
+            "h": "Personnes confidentielles",
+            "p": "Une personne marquée comme confidentielle est toujours absente du site exporté, et du fichier GEDCOM si vous le demandez à l’exportation."
           }
         ]
       },
-      "famous": {
-        "title": "Parents célèbres",
-        "intro": "Analyse tout votre arbre et signale les personnes qui ressemblent à une figure historique connue, selon le nom et l'année de naissance.",
+      "dashboard": {
+        "intro": "L’arbre en chiffres. Cliquez sur la plupart des nombres, des barres et des noms pour voir qui se trouve derrière.",
         "blocks": [
           {
-            "h": "Fonctionnement",
-            "p": "Les personnes de votre arbre sont comparées hors ligne à un jeu de données librement licencié de personnes célèbres, issu du projet Pantheon. Les correspondances sont classées selon la notoriété."
+            "h": "Six parties",
+            "p": "Aperçu, Ascendants, Population, Noms, Lieux et Métiers. La partie Ascendants montre aussi quelle branche mérite d’être poursuivie."
           },
           {
-            "h": "Toujours vérifier !",
-            "p": "Il s'agit de correspondances POSSIBLES : un nom commun peut être une coïncidence. Utilisez « Wikipedia » pour ouvrir l'article de la personne suspectée et « Parenté » pour voir précisément le lien avec vous. Confirmez avec la coche verte ou rejetez avec la croix rouge."
+            "h": "De qui s’agit-il ?",
+            "p": "Choisissez tout le monde, ou seulement la lignée, les ascendants ou les descendants de la personne de départ. La Lignée ne compte que les parents par le sang ; l’interrupteur Conjoints y ajoute les personnes entrées par mariage."
           },
           {
-            "h": "Gérer la base des personnes célèbres",
-            "p": "L'onglet « Base de données » permet de parcourir la liste complète, de rechercher, d'ajouter vos propres personnes célèbres (nom, année de naissance et profession ou URL facultative) et de supprimer vos ajouts. Les entrées ajoutées sont intégrées à la détection."
+            "h": "Que manque-t-il ?",
+            "p": "L’Aperçu montre si les données sont complètes et à qui il manque quelque chose. Le poids de chaque donnée se règle dans les paramètres, sous « Données et sauvegarde »."
           }
         ]
       },
-      "kinship": {
-        "title": "Recherche de parenté",
-        "intro": "Montre comment deux personnes de l'arbre sont liées. C'est utile dans un arbre vaste lorsque vous ne savez pas comment une personne est apparentée à vous ou à une autre personne.",
+      "tree": {
+        "intro": "La famille dessinée, en cinq vues : Ascendance, Portrait, Roue, Descendants et Arbre entier.",
         "blocks": [
           {
-            "h": "Choisir deux personnes",
-            "p": "Choisissez le Départ et la Cible en haut. Saisissez du texte pour rechercher — même avec plus de 100 000 personnes — et chaque résultat affiche des détails (années, lieu de naissance) pour distinguer les homonymes. Le Départ est initialisé avec la personne racine."
+            "h": "Se repérer",
+            "p": "Faites glisser pour déplacer le dessin, utilisez la molette pour zoomer. Un clic sur une personne affiche ses données sur le côté ; la mire de sa carte montre l’arbre de son point de vue."
           },
           {
-            "h": "Le chemin",
-            "p": "Cliquez sur « Trouver le chemin » : l'application recherche la chaîne de parenté la plus courte (liens parent/enfant/conjoint) et la dessine avec les mêmes cartes et le même canevas que l'arbre. Un faisceau lumineux parcourt la connexion ; chaque lien indique la relation (↑ parent de, ↓ enfant de, ↔ conjoint de). Cliquez sur une carte pour ouvrir le profil."
+            "h": "Déplier et replier",
+            "p": "La flèche au bord d’une carte ouvre ou ferme une génération. « Tout développer », « Tout réduire », « Lignée paternelle » et « Lignée maternelle » agissent plus largement."
           },
           {
-            "h": "Depuis un profil",
-            "p": "Sur la fiche d'une personne, le bouton « Quel est le lien avec… » ouvre cette vue en un clic, avec les deux extrémités préremplies et la recherche déjà exécutée."
+            "h": "Nouveaux proches",
+            "p": "Les boutons plus des cartes ajoutent un parent, un conjoint ou un enfant exactement à sa place."
           },
           {
-            "h": "La parenté sur chaque carte",
-            "p": "Chaque carte du chemin porte en haut une étiquette indiquant le lien avec le Départ — grand-père, cousin(e), arrière-petit-enfant ou « par alliance » pour les liens indirects. Vous savez ainsi immédiatement qui est qui."
+            "h": "Filtrer et Affichage",
+            "p": "Filtrer met en évidence les personnes qui correspondent et peut les marquer d’une couleur. Affichage règle les distances, les lignes, les cartes et les couleurs."
+          },
+          {
+            "h": "Imprimer",
+            "p": "Le bouton d’impression crée un fichier PDF ou SVG, sur une grande feuille ou sur des pages à assembler."
+          }
+        ]
+      },
+      "people": {
+        "intro": "Toutes les personnes de l’arbre. Un clic sur une carte affiche ses données sur le côté.",
+        "blocks": [
+          {
+            "h": "Rechercher",
+            "p": "La recherche connaît aussi les variantes de nom et ne tient compte ni des accents ni des majuscules."
+          },
+          {
+            "h": "Filtres",
+            "p": "Filtrez par sexe, année de naissance, données vérifiées ou manquantes, ou par lignée, ascendants et descendants de la personne de départ. La liste se trie par nom et par naissance."
+          },
+          {
+            "h": "Nouvelle personne",
+            "p": "Vous pouvez aussi ajouter quelqu’un dont la parenté est encore inconnue. Pendant la saisie, le programme propose les noms déjà présents dans l’arbre."
+          }
+        ]
+      },
+      "families": {
+        "intro": "Tous les couples et parents : qui avec qui, quand, où, et leurs enfants.",
+        "blocks": [
+          {
+            "h": "Quatre vues",
+            "p": "Les Cartes montrent des portraits, le Tableau des colonnes à trier, la Chronologie la durée de chaque relation. L’Analyse résume : nombre d’enfants, âge au mariage, records."
+          },
+          {
+            "h": "Filtres",
+            "p": "Cherchez un nom ou un lieu, et filtrez par type de relation, enfants, année de mariage et particularités, par exemple les divorces ou les dates manquantes."
+          },
+          {
+            "h": "Une famille",
+            "p": "Un clic sur une famille ouvre son volet : durée, différence d’âge, événements, enfants et petits-enfants. De là, vous passez à l’arbre, à la page Parenté ou à la fiche famille imprimable."
+          },
+          {
+            "h": "Couples apparentés",
+            "p": "Le programme signale les époux qui ont un ancêtre commun en moins de huit générations. Seuls les parents biologiques comptent."
+          }
+        ]
+      },
+      "documents": {
+        "intro": "Photos, actes, documents et liens réunis au même endroit.",
+        "blocks": [
+          {
+            "h": "Nouveau document",
+            "p": "Ajoutez des fichiers avec le bouton Importer ou dans l’onglet Sources d’une personne. Un document peut appartenir à plusieurs personnes."
+          },
+          {
+            "h": "Consulter",
+            "p": "Un clic ouvre la visionneuse : la molette zoome, les flèches changent de page. Sur une photo, vous pouvez indiquer qui se trouve où."
+          },
+          {
+            "h": "Rechercher",
+            "p": "Cherchez un titre ou une personne, et filtrez par type ou selon que le document appartient à quelqu’un."
+          }
+        ]
+      },
+      "templates": {
+        "intro": "Des arbres décoratifs à imprimer, avec leur illustration.",
+        "blocks": [
+          {
+            "h": "Comment faire",
+            "p": "Choisissez un modèle et une personne de départ, puis le nombre de générations, le titre, la police et le format du papier. L’aperçu montre aussitôt le résultat."
+          },
+          {
+            "h": "Enregistrer",
+            "p": "Imprimez, ou enregistrez en PDF ou en PNG. Avec beaucoup de générations, il faut un papier plus grand pour que les noms restent lisibles."
+          }
+        ]
+      },
+      "map": {
+        "intro": "Où la famille est née, s’est mariée et est morte, sur une carte.",
+        "blocks": [
+          {
+            "h": "Couches",
+            "p": "Dans le volet Contrôles, choisissez une carte plane ou en 3D et activez les marqueurs, la carte de chaleur et les trajets de migration. Vous y limitez aussi les événements, la période et les personnes."
+          },
+          {
+            "h": "Lieux",
+            "p": "Un clic sur un marqueur montre qui est lié au lieu. Le programme cherche lui-même les coordonnées des lieux importés."
+          },
+          {
+            "h": "Parcours de vie et Migration",
+            "p": "Le Parcours de vie visite dans l’ordre les lieux d’une vie. La Migration montre comment les ancêtres se sont déplacés de génération en génération, et où les côtés paternel et maternel se sont croisés."
+          },
+          {
+            "h": "Gérer les lieux",
+            "p": "Un lieu y reçoit son type, le lieu dont il dépend (village, district, comté, pays) et un identifiant GOV. Les noms de lieux saisis chez les personnes ne changent pas."
+          }
+        ]
+      },
+      "calendar": {
+        "intro": "Les anniversaires de la famille, mois par mois.",
+        "blocks": [
+          {
+            "h": "Un jour",
+            "p": "Cliquez sur un jour pour voir de qui c’est l’anniversaire, et le combientième ; un clic sur le nom ouvre les données de la personne."
+          },
+          {
+            "h": "Que voit-on ?",
+            "p": "Naissances, mariages et décès s’activent séparément, et vous pouvez vous limiter aux personnes autour de la personne de départ. Les événements dont on ne connaît que le mois ont leur propre liste."
           }
         ]
       },
       "issues": {
-        "title": "Problèmes de données",
-        "intro": "Cette vue analyse automatiquement la base et rassemble les erreurs probables — dates illogiques ou relations manquantes — afin de les corriger rapidement.",
+        "intro": "Le programme examine l’arbre et rassemble ce qui semble faux, saisi deux fois ou écrit de plusieurs façons.",
         "blocks": [
           {
-            "h": "Vérifier et corriger",
-            "p": "Lancez l'analyse à tout moment avec le bouton correspondant. Chaque problème liste les personnes concernées ; cliquez sur un nom pour ouvrir directement son profil et corriger le problème. Les mêmes alertes apparaissent en haut de l'onglet Vue d'ensemble d'une personne (le « ! » dans l'arbre)."
+            "h": "Incohérences",
+            "p": "Dates, âges et rôles impossibles. « Faux positif » masque ce qui est en fait correct ; l’onglet Masqués permet de le rétablir."
           },
           {
-            "h": "Masquer un faux positif",
-            "p": "Si un signalement n'est pas une erreur, le bouton « Faux positif » le masque définitivement après confirmation. L'anomalie ne réapparaîtra plus dans l'analyse ; les personnes et les données restent inchangées."
+            "h": "Doublons",
+            "p": "Voyez deux personnes côte à côte et fusionnez-les. Relations, sources et images sont conservées, et la fusion peut être annulée."
+          },
+          {
+            "h": "Harmonisation",
+            "p": "Ramène à une seule forme les différentes graphies d’une religion, d’un métier, d’un nom ou d’un lieu. Ce qui va changer est toujours montré avant ; l’onglet Harmonisations permet d’annuler."
           }
         ]
       },
       "query": {
-        "title": "Requêtes",
-        "intro": "Un outil de recherche puissant qui filtre les personnes recherchées selon des conditions.",
+        "intro": "Trouver des personnes selon vos propres conditions.",
         "blocks": [
           {
-            "h": "Construire des règles",
-            "p": "Construisez la recherche avec des lignes de règles : chaque ligne comprend un champ (nom, lieu de naissance, année de naissance…), un opérateur (contient, est égal à, inférieur à…) et une valeur. Ajoutez plusieurs règles ; le bouton ET/OU décide si toutes les conditions ou une seule doivent correspondre."
+            "h": "Conditions",
+            "p": "Une condition se compose d’une donnée, d’une comparaison et d’une valeur. S’il y en a plusieurs, vous décidez si toutes doivent être remplies ou si une seule suffit."
           },
           {
-            "h": "Exécuter et consulter les résultats",
-            "p": "Lancez la recherche avec le bouton Exécuter ou en appuyant sur Entrée dans le champ de valeur. Les résultats apparaissent dans un tableau ; cliquez sur une ligne pour ouvrir le profil."
+            "h": "Résultats",
+            "p": "Ils apparaissent aussitôt ; un clic sur l’en-tête d’une colonne les trie. Un clic sur une ligne affiche les données de la personne."
+          },
+          {
+            "h": "Enregistrer",
+            "p": "Enregistrez sous un nom ce qui resservira ; un clic suffira ensuite pour l’ouvrir."
+          }
+        ]
+      },
+      "kinship": {
+        "intro": "Quel lien de parenté unit deux personnes, et par qui passe la ligne de l’une à l’autre.",
+        "blocks": [
+          {
+            "h": "Deux personnes",
+            "p": "Choisissez Départ et Cible, et leur parenté apparaît aussitôt. Le bouton Parenté d’un profil ouvre cette page déjà remplie."
+          },
+          {
+            "h": "Plusieurs ancêtres communs",
+            "p": "S’ils sont parents de plusieurs façons, choisissez par quel ancêtre commun le dessin doit passer. On voit aussi quand seul un mariage les relie."
+          },
+          {
+            "h": "PDF",
+            "p": "Le résultat peut être enregistré en PDF avec le dessin."
+          }
+        ]
+      },
+      "collapse": {
+        "intro": "Qui apparaît plusieurs fois parmi les ancêtres d’une même personne. Cela arrive quand des branches parentes se sont mariées entre elles.",
+        "blocks": [
+          {
+            "h": "Implexe",
+            "p": "Il indique de combien de pour cent le nombre d’ancêtres différents est inférieur au nombre de places dans l’ascendance."
+          },
+          {
+            "h": "Le dessin",
+            "p": "Choisissez un ancêtre pour voir par quels chemins on arrive à lui. Un tronçon commun n’est dessiné qu’une fois."
+          }
+        ]
+      },
+      "board": {
+        "intro": "Un espace libre pour les indices : notes, personnes, images et liens, reliés entre eux.",
+        "blocks": [
+          {
+            "h": "Cartes",
+            "p": "La barre du haut ajoute note, personne, mystère, preuve, lien, carte ou zone. Vous pouvez aussi déposer ici images et fichiers ; Ctrl+V colle une capture d’écran."
+          },
+          {
+            "h": "Fils",
+            "p": "Faites glisser le point au bord d’une carte vers une autre carte. Un clic sur le fil règle son degré de certitude, son étiquette et sa couleur."
+          },
+          {
+            "h": "Le menu d’une carte",
+            "p": "Un clic droit permet de modifier, redimensionner, recolorer ou supprimer une carte. La touche Suppr supprime aussi ; les deux peuvent être annulés."
+          },
+          {
+            "h": "Tableaux",
+            "p": "Cliquez sur le nom du tableau pour en commencer un autre ou en changer. L’Organisation magique range les cartes, et l’Assistant d’enquête construit un tableau entier à partir d’une personne."
+          }
+        ]
+      },
+      "research": {
+        "intro": "Où vous avez déjà cherché, et quoi. Notez aussi les impasses, pour ne rien dépouiller deux fois.",
+        "blocks": [
+          {
+            "h": "Une note",
+            "p": "Indiquez les archives ou la paroisse, ce que vous avez dépouillé, la période et le résultat. Elle peut concerner une personne, et figure alors aussi dans son profil, ou être générale."
+          }
+        ]
+      },
+      "todos": {
+        "intro": "Ce qu’il reste à commander, à trouver ou à demander.",
+        "blocks": [
+          {
+            "h": "Une tâche",
+            "p": "Donnez-lui une échéance, une priorité et les personnes concernées ; elle figure aussi dans leur profil. Les tâches en retard sont signalées."
+          }
+        ]
+      },
+      "audit": {
+        "intro": "Toutes les modifications dans l’ordre : quoi, quand et chez qui.",
+        "blocks": [
+          {
+            "h": "Annuler",
+            "p": "Chaque entrée peut être annulée séparément. Le programme prévient si des modifications ultérieures sont touchées."
+          }
+        ]
+      },
+      "plugins": {
+        "intro": "Des extensions qui ajoutent leurs propres pages au programme.",
+        "blocks": [
+          {
+            "h": "Installer",
+            "p": "Choisissez le fichier .zip de l’extension, regardez les droits qu’elle demande et activez-la. Désactivée, elle n’a accès à rien."
+          },
+          {
+            "h": "Sécurité",
+            "p": "Une extension est isolée : elle n’atteint que votre arbre, avec les droits accordés, et jamais Internet."
           }
         ]
       },
       "settings": {
-        "title": "Paramètres",
-        "intro": "L'endroit central pour personnaliser l'interface et gérer vos données.",
+        "intro": "Apparence, sauvegarde, import et export, son et tout ce qui concerne le programme.",
         "blocks": [
           {
+            "h": "Sauvegarde",
+            "p": "Enregistre tous les arbres avec leurs images dans un seul fichier .zip. Si vous changez d’ordinateur, restaurez-le là-bas."
+          },
+          {
+            "h": "Import et export",
+            "p": "Fichiers GEDCOM dans les deux sens, tableaux CSV en entrée, site consultable ou index des noms et des lieux en sortie. Un fichier GEDCOM peut être réuni avec les images dans un .zip."
+          },
+          {
             "h": "Apparence",
-            "p": "Définissez la taille du texte, activez ou désactivez les animations et choisissez le format d'affichage des dates."
-          },
-          {
-            "h": "Données et sauvegarde",
-            "p": "Créez ici une sauvegarde complète de la base et des images jointes dans un seul fichier que vous pourrez restaurer plus tard. Vous pouvez aussi importer et exporter au format GEDCOM. Pour changer de machine, la sauvegarde est la voie la plus complète (tous les arbres, notes et images dans un seul fichier) ; avec GEDCOM, les images voyagent dans le paquet .zip ou dans le dossier « media » à côté du .ged."
-          },
-          {
-            "h": "Effacer les données",
-            "p": "Une action destructive permet de supprimer DÉFINITIVEMENT toutes les données pour repartir de zéro. Elle est irréversible et demande donc une confirmation explicite."
-          },
-          {
-            "h": "Export du site",
-            "p": "L'arbre entier peut être exporté dans un fichier HTML consultable et interrogeable, ouvrable dans n'importe quel navigateur et partageable. Les pages des personnes sont liées entre elles et les personnes confidentielles sont exclues."
-          },
-          {
-            "h": "Import CSV, index et export protégé",
-            "p": "L'import CSV crée des personnes en masse depuis un tableur ; les colonnes sont reconnues par leurs en-têtes (nom, prénom, sexe, données de naissance ou de décès…). L'index des noms et des lieux produit des listes alphabétiques imprimables dans un fichier HTML. L'export GEDCOM permet d'exclure entièrement les personnes confidentielles ou d'anonymiser les personnes vivantes en conservant leur place dans la structure. "
+            "p": "Taille du texte, format des dates, animations et effet de verre. Le mode clair ou sombre et la langue se changent dans la barre supérieure."
           }
         ]
       }
@@ -2935,7 +2661,6 @@
     "smallText": "Certains textes ont nécessité des caractères plus petits. Vérifie-les en zoomant et choisis un papier plus grand pour l’impression.",
     "outputError": "L’enregistrement ou l’impression a échoué.",
     "imageError": "L’image du modèle ou la police n’a pas pu être chargée.",
-    "retry": "Réessayer",
     "searchDesigns": "Rechercher un modèle…",
     "noDesigns": "Aucun modèle correspondant.",
     "designCount": "{{count}} modèles",
@@ -2969,7 +2694,6 @@
   "whole": {
     "name": "Arbre généalogique complet",
     "summary": "{{people}} personnes · {{families}} familles · {{groups}} groupes distincts",
-    "intro": "Toutes les personnes et relations enregistrées, sans limite de générations. Molette : zoom ; glisser : déplacer ; double-clic sur une personne : profil.",
     "legend": "Carte : personne · Jonction : famille · Pointillés : adoption, accueil ou lien avec un beau-parent",
     "group": "Groupe {{n}} · {{count}} personnes",
     "childLink": "Relation parent-enfant",
@@ -2977,7 +2701,6 @@
     "family": "Famille",
     "vertical": "De haut en bas",
     "horizontal": "De gauche à droite",
-    "search": "Trouver une personne…",
     "dataWarning": "Les données contiennent des références manquantes ou une boucle de filiation. Toutes les personnes existantes sont affichées ; consultez les anomalies de données.",
     "failed": "La mise en page a échoué.",
     "loading": "Mise en page de l’arbre complet…",
@@ -3002,7 +2725,9 @@
     "compactLegend": "Carte : personne · Nœud numéroté : famille · Flèche : enfant · Pointillés : adoption, accueil ou lien de beau-parent",
     "columns": "Colonnes",
     "layout": "Disposition",
-    "columnHint": "Moins de colonnes : textes plus grands, rouleau plus long. Cette vue suit les liens familiaux, sans rangées par génération."
+    "columnHint": "Moins de colonnes : textes plus grands, rouleau plus long. Cette vue suit les liens familiaux, sans rangées par génération.",
+    "find": "Trouver une personne",
+    "hint": "Molette : zoom. Glisser : déplacer. Double-clic sur une personne : sa fiche."
   },
   "voice": {
     "title": "Notes vocales",
@@ -3047,12 +2772,123 @@
     "systemDefault": "Par défaut du système",
     "deviceN": "Périphérique {{n}}",
     "refreshDevices": "Actualiser la liste",
-    "testMic": "Tester le microphone",
+    "testMic": "Test du microphone",
     "testMicStop": "Arrêter le test",
     "testMicHint": "Parlez : la barre doit suivre votre voix.",
     "speaker": "Haut-parleur",
     "speakerDesc": "Les enregistrements sont lus ici.",
     "speakerUnsupported": "Dans ce navigateur, les enregistrements sont lus sur le haut-parleur par défaut du système.",
-    "testSpeaker": "Tester le haut-parleur"
+    "testSpeaker": "Test du haut-parleur",
+    "try": "Essayer"
+  },
+  "stats": {
+    "nPeople_one": "{{count, number}} personne",
+    "nPeople_other": "{{count, number}} personnes",
+    "nMen_one": "{{count, number}} homme",
+    "nMen_other": "{{count, number}} hommes",
+    "nWomen_one": "{{count, number}} femme",
+    "nWomen_other": "{{count, number}} femmes",
+    "nUnknownSex_one": "{{count, number}} de sexe inconnu",
+    "nUnknownSex_other": "{{count, number}} de sexe inconnu",
+    "nFamilies_one": "{{count, number}} famille",
+    "nFamilies_other": "{{count, number}} familles",
+    "nGenerations_one": "{{count, number}} génération",
+    "nGenerations_other": "{{count, number}} générations",
+    "countFamilies_one": "{{count, number}} couple",
+    "countFamilies_other": "{{count, number}} couples",
+    "showMore_one": "{{count, number}} de plus",
+    "showMore_other": "{{count, number}} de plus",
+    "showAll_one": "Afficher",
+    "showAll_other": "Tout ({{count, number}})",
+    "andMore_one": "et {{count, number}} autre",
+    "andMore_other": "et {{count, number}} autres",
+    "sections": "Parties des statistiques",
+    "tab": {
+      "overview": "Aperçu",
+      "ancestors": "Ascendants",
+      "population": "Population",
+      "names": "Noms",
+      "places": "Lieux",
+      "occupations": "Métiers"
+    },
+    "nobody": "Personne dans ce cercle.",
+    "ageAtDeath": "Âge au décès",
+    "diedAged": "Décédés entre {{from}} et {{to}} ans",
+    "missingField": "Manque : {{field}}",
+    "field": {
+      "name": "nom",
+      "sex": "sexe",
+      "birthDate": "date de naissance",
+      "birthPlace": "lieu de naissance",
+      "deathDate": "date de décès",
+      "deathPlace": "lieu de décès",
+      "marriageDate": "date du mariage",
+      "marriagePlace": "lieu du mariage",
+      "occupation": "métier",
+      "photo": "photo",
+      "source": "source"
+    },
+    "ancestorsOf": "Ascendants de {{name}}",
+    "generation": {
+      "1": "Parents",
+      "2": "Grands-parents",
+      "3": "Arrière-grands-parents"
+    },
+    "generationN": "Génération {{n}}",
+    "openEnds": "Où continuer",
+    "openEndsNote": "Les ascendants les plus proches dont un parent reste à trouver.",
+    "missingFather": "père inconnu",
+    "missingMother": "mère inconnue",
+    "missingBoth": "parents inconnus",
+    "birthsDeaths": "Naissances et décès",
+    "bornBetween": "Nés en {{period}}",
+    "diedBetween": "Décédés en {{period}}",
+    "marriedBetween": "Mariés en {{period}}",
+    "months": "Les mois de l’année",
+    "lifespans": "Combien de temps ils ont vécu",
+    "lifespansOpen": "Ceux nés en {{year}} ou après peuvent être encore en vie ; ils ne figurent donc pas ici.",
+    "median": "Âge médian",
+    "halfLived": "la moitié a vécu jusque-là",
+    "middleHalf": "la moitié centrale",
+    "weddingAges": "À quel âge ils se mariaient",
+    "weddingAgesFound": "La moitié des hommes étaient mariés à {{husband}} ans, la moitié des femmes à {{wife}} ans.",
+    "husbands": "hommes",
+    "wives": "femmes",
+    "couples": "Couples",
+    "people": "Personnes",
+    "surnames": "Noms de famille",
+    "menNames": "Prénoms masculins",
+    "womenNames": "Prénoms féminins",
+    "givenNote": "Prénom usuel, à défaut le premier.",
+    "records": "Records",
+    "record": {
+      "earliestBirth": "Naissance la plus ancienne",
+      "longestLife": "Vie la plus longue",
+      "mostChildren": "Le plus d’enfants",
+      "youngestParent": "Parent le plus jeune",
+      "oldestParent": "Parent le plus âgé",
+      "longestMarriage": "Mariage le plus long",
+      "widestAgeGap": "Plus grand écart d’âge",
+      "latestBirth": "Naissance la plus récente"
+    },
+    "missingN": "{{count, number}} manquants",
+    "missingN_one": "{{count, number}} manquant",
+    "longestLine": "sur la plus longue lignée",
+    "childrenPerFamily": "{{children}} enfants en moyenne",
+    "knownAncestors": "Ancêtres connus",
+    "openLines": "Lignées ouvertes",
+    "openLinesNote": "au moins un parent manque",
+    "implexNote": "{{people}} ancêtres pour {{places}} places",
+    "livedOnAverage": "ont vécu {{count}} ans en moyenne",
+    "byGeneration": "Ancêtres par génération",
+    "byGenerationNote": "Combien sont connus sur ceux qui sont possibles.",
+    "weddings": "Mariages",
+    "alive": "Vivants",
+    "dead": "Défunts",
+    "noData": "Pas encore de données.",
+    "surnameYears": "Avec l’année de naissance du premier et du dernier porteur.",
+    "occupations": "De quoi ils vivaient",
+    "birthPlaces": "Lieux de naissance",
+    "deathPlaces": "Lieux de décès"
   }
 }

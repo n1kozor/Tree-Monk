@@ -1,5 +1,6 @@
 import { AppSettings, Occupations, People } from './repo'
-import type { Person, PersonQuery, QueryRule, SavedQuery } from '@shared/types'
+import { isComplete } from '@shared/queryRules'
+import type { Person, PersonQuery, QueryField, QueryRule, SavedQuery } from '@shared/types'
 
 // ---- Saved queries (persisted as a JSON blob in settings; no schema change) ----
 
@@ -47,116 +48,60 @@ export function removeSavedQuery(id: string): SavedQuery[] {
   return writeSaved(listSavedQueries().filter((q) => q.id !== id))
 }
 
-function yearOf(date: string | null): number | null {
-  if (!date) return null
-  const m = date.match(/\b(\d{4})\b/)
-  return m ? Number(m[1]) : null
+const yearOf = (date: string | null): string => date?.match(/\b\d{4}\b/)?.[0] ?? ''
+
+/** A person's values for a field; only of occupations there can be several. */
+function valuesOf(p: Person, field: QueryField, occupations: ReadonlyMap<string, string[]>): string[] {
+  const values =
+    field === 'occupation'
+      ? (occupations.get(p.id) ?? [])
+      : [field === 'birthYear' ? yearOf(p.birthDate) : field === 'deathYear' ? yearOf(p.deathDate) : p[field]]
+  return values.filter((v): v is string => !!v)
 }
 
-function fieldValue(p: Person, field: QueryRule['field']): string | number | null {
-  switch (field) {
-    case 'givenName':
-      return p.givenName
-    case 'patronymic':
-      return p.patronymic ?? null
-    case 'surname':
-      return p.surname
-    case 'sex':
-      return p.sex
-    case 'birthPlace':
-      return p.birthPlace
-    case 'deathPlace':
-      return p.deathPlace
-    case 'birthYear':
-      return yearOf(p.birthDate)
-    case 'deathYear':
-      return yearOf(p.deathDate)
-    default:
-      return null
-  }
-}
+/** Parts of a value are found without the right accents or capitals, as in every other
+ *  search. "Equals" minds the accents: it tells spellings apart. */
+const plain = (text: string): string =>
+  text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
 
-/** Occupation is multi-valued (a person may hold several) — match against the set of titles. */
-function matchOccupation(titles: string[], rule: QueryRule): boolean {
-  switch (rule.operator) {
+function matches(values: readonly string[], { operator, value }: QueryRule): boolean {
+  const asked = value.trim()
+  const some = (test: (value: string) => boolean): boolean => values.some(test)
+  switch (operator) {
     case 'isEmpty':
-      return titles.length === 0
+      return !values.length
     case 'notEmpty':
-      return titles.length > 0
-  }
-  const needle = rule.value.trim().toLowerCase()
-  const lower = titles.map((t) => t.toLowerCase())
-  switch (rule.operator) {
+      return values.length > 0
     case 'contains':
-      return lower.some((s) => s.includes(needle))
-    case 'notContains':
-      // True when NONE of the titles contain the needle (incl. no occupations).
-      return !lower.some((s) => s.includes(needle))
-    case 'equals':
-      return lower.some((s) => s === needle)
+      return some((v) => plain(v).includes(plain(asked)))
     case 'startsWith':
-      return lower.some((s) => s.startsWith(needle))
-    case 'notEquals':
-      return !lower.some((s) => s === needle)
-    default:
-      return false
-  }
-}
-
-function matchRule(p: Person, rule: QueryRule, occupationTitles: string[]): boolean {
-  if (rule.field === 'occupation') return matchOccupation(occupationTitles, rule)
-  const raw = fieldValue(p, rule.field)
-  const v = rule.value.trim()
-  switch (rule.operator) {
-    case 'isEmpty':
-      return raw === null || raw === undefined || raw === ''
-    case 'notEmpty':
-      return !(raw === null || raw === undefined || raw === '')
-  }
-  // "does not contain" is vacuously true for an empty/missing field (it holds no
-  // value, so it certainly doesn't contain the needle).
-  if (rule.operator === 'notContains' && (raw === null || raw === undefined || String(raw) === '')) {
-    return true
-  }
-  if (raw === null || raw === undefined) return false
-  const s = String(raw).toLowerCase()
-  const needle = v.toLowerCase()
-  switch (rule.operator) {
-    case 'contains':
-      return s.includes(needle)
-    case 'notContains':
-      return !s.includes(needle)
+      return some((v) => plain(v).startsWith(plain(asked)))
     case 'equals':
-      return s === needle
-    case 'notEquals':
-      return s !== needle
-    case 'startsWith':
-      return s.startsWith(needle)
+      return some((v) => v.toLowerCase() === asked.toLowerCase())
     case 'lt':
-      return Number(raw) < Number(v)
+      return some((v) => Number(v) < Number(asked))
     case 'gt':
-      return Number(raw) > Number(v)
-    default:
-      return false
+      return some((v) => Number(v) > Number(asked))
+    // What is not known contains nothing; but whether it differs is not known either.
+    case 'notContains':
+      return !some((v) => plain(v).includes(plain(asked)))
+    case 'notEquals':
+      return values.length > 0 && !some((v) => v.toLowerCase() === asked.toLowerCase())
   }
 }
 
-/** Runs a rule-based query against all people (robust to free-form dates). */
-export function runPersonQuery(query: PersonQuery): Person[] {
-  const rules = query.rules.filter((r) => r.operator === 'isEmpty' || r.operator === 'notEmpty' || r.value.trim() !== '')
-  if (rules.length === 0) return []
-  const people = People.list()
-  // Occupation titles per person (occupations live in their own table now).
-  const titlesByPerson = new Map<string, string[]>()
-  for (const o of Occupations.all()) {
-    if (!o.title) continue
-    const arr = titlesByPerson.get(o.personId) ?? []
-    arr.push(o.title)
-    titlesByPerson.set(o.personId, arr)
-  }
-  return people.filter((p) => {
-    const titles = titlesByPerson.get(p.id) ?? []
-    const results = rules.map((r) => matchRule(p, r, titles))
-    return query.combinator === 'AND' ? results.every(Boolean) : results.some(Boolean)
+/** The people for whom all of the rules hold, or any of them. */
+export function runPersonQuery({ combinator, rules }: PersonQuery): Person[] {
+  const asked = rules.filter(isComplete)
+  if (!asked.length) return []
+  const occupations = new Map<string, string[]>()
+  for (const { personId, title } of Occupations.all())
+    if (title) occupations.set(personId, [...(occupations.get(personId) ?? []), title])
+  return People.list().filter((p) => {
+    const holds = (rule: QueryRule): boolean => matches(valuesOf(p, rule.field, occupations), rule)
+    return combinator === 'AND' ? asked.every(holds) : asked.some(holds)
   })
 }

@@ -1,324 +1,164 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AnimatePresence, motion } from 'framer-motion'
-import { Bookmark, BookmarkPlus, Check, Play, Plus, X } from 'lucide-react'
+import { Bookmark, Filter, Plus, Search } from 'lucide-react'
 import { toast } from 'sonner'
+import { isComplete } from '@shared/queryRules'
+import type { Person, PersonQuery, QueryRule, SavedQuery } from '@shared/types'
+import { toastUndo } from '@/lib/toastUndo'
+import { EmptyState } from '@/components/common/EmptyState'
+import { Page, PageFill, PageHeader, PageToolbar } from '@/components/layout/Page'
 import { Button } from '@/components/ui/button'
-import { Page, PageHeader, PageToolbar } from '@/components/layout/Page'
-import { Input } from '@/components/ui/input'
-import { ScrollArea } from '@/components/ui/scroll-area'
-import { cn } from '@/lib/utils'
-import { PersonAvatar } from '@/components/common/PersonAvatar'
+import { Card } from '@/components/ui/card'
+import { Chip } from '@/components/ui/chip'
+import { Segmented } from '@/components/ui/segmented'
 import { useAppStore } from '@/store/useAppStore'
-import { fullName, yearOf } from '@/lib/utils'
-import type {
-  Person,
-  PersonQuery,
-  QueryField,
-  QueryOperator,
-  QueryRule,
-  SavedQuery
-} from '@shared/types'
+import { QueryResults } from './QueryResults'
+import { RuleRow } from './RuleRow'
+import { SaveQuery } from './SaveQuery'
 
-const FIELDS: QueryField[] = [
-  'surname',
-  'givenName',
-  'patronymic',
-  'sex',
-  'birthPlace',
-  'deathPlace',
-  'occupation',
-  'birthYear',
-  'deathYear'
+const NEW: PersonQuery = { combinator: 'AND', rules: [{ field: 'surname', operator: 'contains', value: '' }] }
+
+const NEXT_RULE: QueryRule = { field: 'birthYear', operator: 'lt', value: '' }
+
+/** To begin with, for those who do not know what to ask. */
+const EXAMPLES: readonly { id: string; rule: QueryRule }[] = [
+  { id: 'old', rule: { field: 'birthYear', operator: 'lt', value: '1850' } },
+  { id: 'noBirthPlace', rule: { field: 'birthPlace', operator: 'isEmpty', value: '' } },
+  { id: 'noDeathYear', rule: { field: 'deathYear', operator: 'isEmpty', value: '' } }
 ]
-const OPERATORS: QueryOperator[] = [
-  'contains',
-  'notContains',
-  'equals',
-  'notEquals',
-  'startsWith',
-  'lt',
-  'gt',
-  'isEmpty',
-  'notEmpty'
-]
-const NO_VALUE: QueryOperator[] = ['isEmpty', 'notEmpty']
 
-const selectCls =
-  'h-9 rounded-xl border border-input bg-background/40 px-2 text-sm outline-none backdrop-blur-sm focus:ring-1 focus:ring-ring'
-
+/** Finds people by rules of one's own; the list follows the rules as they are written. */
 export function QueryView(): JSX.Element {
   const { t } = useTranslation()
-  const selectPerson = useAppStore((s) => s.selectPerson)
-  const [combinator, setCombinator] = useState<'AND' | 'OR'>('AND')
-  const [rules, setRules] = useState<QueryRule[]>([
-    { field: 'surname', operator: 'contains', value: '' }
-  ])
+  const people = useAppStore((s) => s.people)
+  const [query, setQuery] = useState(NEW)
   const [results, setResults] = useState<Person[] | null>(null)
-
-  // Saved queries (named, reusable). `activeId` highlights the loaded one; any
-  // manual edit detaches from it so the chip no longer looks "current".
   const [saved, setSaved] = useState<SavedQuery[]>([])
-  const [activeId, setActiveId] = useState<string | null>(null)
-  const [naming, setNaming] = useState(false)
-  const [draftName, setDraftName] = useState('')
+  /** The saved query that is shown, until something is changed about it. */
+  const [open, setOpen] = useState<SavedQuery | null>(null)
 
+  useEffect(() => void window.api.query.listSaved().then(setSaved), [])
+
+  const { rules, combinator } = query
+  const asked = useMemo(() => rules.some(isComplete), [rules])
   useEffect(() => {
-    void window.api.query.listSaved().then(setSaved)
-  }, [])
+    let current = true
+    const timer = setTimeout(() => {
+      if (!asked) setResults(null)
+      else void window.api.query.run(query).then((found) => current && setResults(found))
+    }, 200)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [query, asked, people])
 
-  const detach = (): void => setActiveId(null)
-  const update = (i: number, patch: Partial<QueryRule>): void => {
-    setRules((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)))
-    detach()
+  const change = (part: Partial<PersonQuery>): void => {
+    setQuery({ ...query, ...part })
+    setOpen(null)
   }
-  const addRule = (): void => {
-    setRules((rs) => [...rs, { field: 'birthYear', operator: 'lt', value: '' }])
-    detach()
+  const changeRule = (i: number, rule: QueryRule): void => change({ rules: rules.map((r, j) => (j === i ? rule : r)) })
+  const show = (entry: SavedQuery): void => {
+    setQuery(entry.query)
+    setOpen(entry)
   }
-  const removeRule = (i: number): void => {
-    setRules((rs) => rs.filter((_, j) => j !== i))
-    detach()
-  }
-  const pickCombinator = (c: 'AND' | 'OR'): void => {
-    setCombinator(c)
-    detach()
-  }
-
-  const runQuery = async (q: PersonQuery): Promise<void> =>
-    setResults(await window.api.query.run(q))
-  const run = (): Promise<void> => runQuery({ combinator, rules })
-
-  const loadSaved = (q: SavedQuery): void => {
-    setCombinator(q.query.combinator)
-    setRules(q.query.rules.map((r) => ({ ...r })))
-    setActiveId(q.id)
-    void runQuery(q.query)
-  }
-
-  const startSave = (): void => {
-    setDraftName(saved.find((s) => s.id === activeId)?.name ?? '')
-    setNaming(true)
-  }
-  const confirmSave = async (): Promise<void> => {
-    const name = draftName.trim()
-    if (!name) return
-    const list = await window.api.query.save(name, { combinator, rules })
+  const save = async (name: string): Promise<void> => {
+    const list = await window.api.query.save(name, query)
     setSaved(list)
-    setActiveId(list.find((s) => s.name.trim().toLowerCase() === name.toLowerCase())?.id ?? null)
-    setNaming(false)
-    setDraftName('')
+    setOpen(list.find((s) => s.name.trim().toLowerCase() === name.toLowerCase()) ?? null)
     toast.success(t('query.savedToast', { name }))
   }
-  const deleteSaved = async (id: string, e: React.MouseEvent): Promise<void> => {
-    e.stopPropagation()
-    const list = await window.api.query.remove(id)
-    setSaved(list)
-    if (activeId === id) setActiveId(null)
+  const remove = async (entry: SavedQuery): Promise<void> => {
+    setSaved(await window.api.query.remove(entry.id))
+    if (open?.id === entry.id) setOpen(null)
+    toastUndo(t('common.deleted', { name: entry.name }), () =>
+      void window.api.query.save(entry.name, entry.query).then(setSaved)
+    )
   }
 
   return (
     <Page>
-      <PageHeader view="query" subtitle={t('query.subtitle')} />
-      {/* Builder */}
-      <PageToolbar>
-        {/* Saved-query chips */}
-        {saved.length > 0 && (
-          <div className="mb-3 flex items-start gap-2">
-            <Bookmark className="mt-1.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-            <div className="flex flex-wrap gap-1.5">
-              <AnimatePresence initial={false}>
-                {saved.map((q) => (
-                  <motion.button
-                    key={q.id}
-                    layout
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.8 }}
-                    transition={{ duration: 0.15 }}
-                    onClick={() => loadSaved(q)}
-                    title={q.name}
-                    className={cn(
-                      'group flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
-                      activeId === q.id
-                        ? 'border-primary/40 bg-primary/15 text-primary shadow-[inset_0_1px_0_hsl(var(--glass-highlight)/0.4)] ring-1 ring-primary/20'
-                        : 'border-border/40 bg-secondary/40 backdrop-blur-sm hover:bg-accent'
-                    )}
-                  >
-                    <Bookmark className={cn('h-3 w-3 shrink-0', activeId === q.id && 'fill-current')} />
-                    <span className="max-w-[180px] truncate">{q.name}</span>
-                    <span
-                      role="button"
-                      tabIndex={-1}
-                      onClick={(e) => deleteSaved(q.id, e)}
-                      title={t('common.delete')}
-                      className="-mr-1 ml-0.5 rounded-full p-0.5 opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"
-                    >
-                      <X className="h-3 w-3" />
-                    </span>
-                  </motion.button>
-                ))}
-              </AnimatePresence>
-            </div>
-          </div>
-        )}
-
-        <div className="mb-3 flex items-center gap-2">
-          <div className="flex items-center gap-1 rounded-xl bg-secondary/40 p-0.5 backdrop-blur-sm">
-            {(['AND', 'OR'] as const).map((c) => (
-              <button
-                key={c}
-                onClick={() => pickCombinator(c)}
-                className={cn(
-                  'rounded-lg px-3 py-1 text-xs font-semibold transition-colors',
-                  combinator === c
-                    ? 'bg-background text-foreground shadow-[inset_0_1px_0_hsl(var(--glass-highlight)/0.4)] ring-1 ring-primary/20'
-                    : 'text-muted-foreground hover:text-foreground'
-                )}
+      <PageHeader
+        view="query"
+        subtitle={results ? t('query.results', { count: results.length }) : t('query.subtitle')}
+        actions={<SaveQuery name={open?.name} disabled={!asked} onSave={save} />}
+      />
+      {saved.length > 0 && (
+        <PageToolbar>
+          <div className="flex flex-wrap gap-1.5">
+            {saved.map((entry) => (
+              <Chip
+                key={entry.id}
+                chosen={open?.id === entry.id}
+                onClick={() => show(entry)}
+                onRemove={() => void remove(entry)}
+                removeLabel={`${t('query.remove')}: ${entry.name}`}
               >
-                {t(`query.${c.toLowerCase()}`)}
-              </button>
+                <Bookmark />
+                <span className="max-w-56 truncate">{entry.name}</span>
+              </Chip>
             ))}
           </div>
-          <span className="text-xs text-muted-foreground">{t('query.combinatorHint')}</span>
-        </div>
+        </PageToolbar>
+      )}
 
-        <div className="space-y-2">
-          {rules.map((rule, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <span className="w-10 text-right text-[11px] font-medium uppercase text-muted-foreground">
-                {i === 0 ? t('query.where') : t(`query.${combinator.toLowerCase()}`)}
-              </span>
-              <select
-                value={rule.field}
-                onChange={(e) => update(i, { field: e.target.value as QueryField })}
-                className={selectCls}
-              >
-                {FIELDS.map((f) => (
-                  <option key={f} value={f}>
-                    {t(`query.fields.${f}`)}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={rule.operator}
-                onChange={(e) => update(i, { operator: e.target.value as QueryOperator })}
-                className={selectCls}
-              >
-                {OPERATORS.map((o) => (
-                  <option key={o} value={o}>
-                    {t(`query.ops.${o}`)}
-                  </option>
-                ))}
-              </select>
-              {!NO_VALUE.includes(rule.operator) && (
-                <Input
-                  value={rule.value}
-                  onChange={(e) => update(i, { value: e.target.value })}
-                  placeholder={t('query.valuePlaceholder')}
-                  className="max-w-[200px]"
-                  onKeyDown={(e) => e.key === 'Enter' && run()}
-                />
-              )}
-              <button
-                onClick={() => removeRule(i)}
-                className="flex h-7 w-7 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-destructive"
-              >
-                <X className="h-4 w-4" />
-              </button>
+      <PageFill>
+        <Card className="mb-4 shrink-0 space-y-2 p-4">
+          {rules.length > 1 && (
+            <div className="flex flex-wrap items-center gap-2.5 pb-1">
+              <span className="text-[13px]">{t('query.combinatorHint')}</span>
+              <Segmented
+                size="sm"
+                value={combinator}
+                onChange={(how) => change({ combinator: how })}
+                options={[
+                  { value: 'AND', label: t('query.and') },
+                  { value: 'OR', label: t('query.or') }
+                ]}
+              />
             </div>
+          )}
+          {rules.map((rule, i) => (
+            <RuleRow
+              key={i}
+              rule={rule}
+              onChange={(next) => changeRule(i, next)}
+              onRemove={
+                rules.length > 1 ? () => change({ rules: rules.filter((_, j) => j !== i) }) : undefined
+              }
+            />
           ))}
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={addRule}>
-            <Plus className="h-3.5 w-3.5" />
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-1 text-primary hover:text-primary"
+            onClick={() => change({ rules: [...rules, NEXT_RULE] })}
+          >
+            <Plus />
             {t('query.addRule')}
           </Button>
-          <Button size="sm" className="gap-1.5" onClick={run}>
-            <Play className="h-3.5 w-3.5" />
-            {t('query.run')}
-          </Button>
+        </Card>
 
-          {/* Save current query (inline name entry) */}
-          {naming ? (
-            <div className="flex items-center gap-1">
-              <Input
-                autoFocus
-                value={draftName}
-                onChange={(e) => setDraftName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') void confirmSave()
-                  if (e.key === 'Escape') setNaming(false)
-                }}
-                placeholder={t('query.savePlaceholder')}
-                className="h-8 w-48"
-              />
-              <Button size="sm" className="h-8 gap-1.5 px-2.5" onClick={confirmSave} disabled={!draftName.trim()}>
-                <Check className="h-3.5 w-3.5" />
-              </Button>
-              <button
-                onClick={() => setNaming(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          ) : (
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={startSave}>
-              <BookmarkPlus className="h-3.5 w-3.5" />
-              {t('query.save')}
+        {results?.length ? (
+          <QueryResults people={results} />
+        ) : results ? (
+          <EmptyState icon={Search} title={t('query.noResults')}>
+            <Button variant="outline" onClick={() => change(NEW)}>
+              {t('query.clear')}
             </Button>
-          )}
-        </div>
-      </PageToolbar>
-
-      {/* Results */}
-      {results !== null && (
-        <>
-          <div className="flex items-center gap-2 border-b border-border/40 px-6 py-2 text-xs text-muted-foreground">
-            {t('query.results', { count: results.length })}
-          </div>
-          <ScrollArea className="flex-1">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-card/95 text-left text-xs text-muted-foreground backdrop-blur">
-                <tr className="border-b border-border/40">
-                  <th className="px-4 py-2 font-medium">{t('query.fields.surname')}</th>
-                  <th className="px-2 py-2 font-medium">{t('person.sex')}</th>
-                  <th className="px-2 py-2 font-medium">{t('person.birth')}</th>
-                  <th className="px-2 py-2 font-medium">{t('person.death')}</th>
-                  <th className="px-2 py-2 font-medium">{t('person.place')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {results.map((p) => (
-                  <tr
-                    key={p.id}
-                    onClick={() => selectPerson(p.id)}
-                    className="cursor-pointer border-b border-border/50 hover:bg-accent"
-                  >
-                    <td className="px-4 py-1.5">
-                      <div className="flex items-center gap-2">
-                        <PersonAvatar personId={p.id} name={fullName(p)} sex={p.sex} className="h-7 w-7 text-[10px]" />
-                        <span className="font-medium">{fullName(p)}</span>
-                      </div>
-                    </td>
-                    <td className="px-2 py-1.5 text-muted-foreground">{p.sex}</td>
-                    <td className="px-2 py-1.5 text-muted-foreground">
-                      {yearOf(p.birthDate)} {p.birthPlace ? `· ${p.birthPlace}` : ''}
-                    </td>
-                    <td className="px-2 py-1.5 text-muted-foreground">{yearOf(p.deathDate)}</td>
-                    <td className="px-2 py-1.5 text-muted-foreground">{p.birthPlace ?? '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {results.length === 0 && (
-              <p className="py-8 text-center text-sm text-muted-foreground">{t('query.noResults')}</p>
-            )}
-          </ScrollArea>
-        </>
-      )}
+          </EmptyState>
+        ) : (
+          !asked && (
+            <EmptyState icon={Filter} title={t('query.emptyTitle')} note={t('query.emptyNote')}>
+              {EXAMPLES.map(({ id, rule }) => (
+                <Button key={id} variant="outline" onClick={() => change({ rules: [rule] })}>
+                  {t(`query.examples.${id}`)}
+                </Button>
+              ))}
+            </EmptyState>
+          )
+        )}
+      </PageFill>
     </Page>
   )
 }

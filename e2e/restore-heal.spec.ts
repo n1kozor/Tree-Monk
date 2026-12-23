@@ -1,7 +1,8 @@
-import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'fs'
+import { expect, test, type ElectronApplication } from '@playwright/test'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
+import { launchApp } from './helpers'
 
 /**
  * Simulates a backup restored on ANOTHER machine: the data folder holds the
@@ -17,10 +18,11 @@ const BASE = `http://127.0.0.1:${PORT}`
 const AUTH = { Authorization: `Bearer ${TOKEN}` }
 
 let app: ElectronApplication
+let userDataDir: string
 let dataDir: string
 
 test.beforeAll(async () => {
-  const userDataDir = mkdtempSync(join(tmpdir(), 'treemonk-heal-e2e-'))
+  userDataDir = mkdtempSync(join(tmpdir(), 'treemonk-heal-e2e-'))
   dataDir = join(userDataDir, 'data')
   mkdirSync(dataDir, { recursive: true })
   // The restored database is HERE (an empty file is a valid new SQLite db)…
@@ -42,17 +44,10 @@ test.beforeAll(async () => {
     'utf-8'
   )
 
-  app = await electron.launch({
-    args: ['out/main/index.js', `--user-data-dir=${userDataDir}`],
-    env: {
-      ...process.env,
-      TREEMONK_API: '1',
-      TREEMONK_API_PORT: String(PORT),
-      TREEMONK_API_TOKEN: TOKEN
-    }
-  })
-  const window = await app.firstWindow()
-  await window.waitForLoadState('domcontentloaded')
+  ;({ app } = await launchApp({
+    dataDir: userDataDir,
+    env: { TREEMONK_API: '1', TREEMONK_API_PORT: String(PORT), TREEMONK_API_TOKEN: TOKEN }
+  }))
   await expect(async () => {
     const r = await fetch(`${BASE}/api/v1/ping`)
     expect(r.ok).toBe(true)
@@ -60,7 +55,8 @@ test.beforeAll(async () => {
 })
 
 test.afterAll(async () => {
-  await app.close()
+  await app?.close()
+  rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 })
 
 test('boots on a foreign-path registry and heals it to the local file', async () => {

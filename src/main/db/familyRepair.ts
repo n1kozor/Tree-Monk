@@ -1,13 +1,17 @@
 import type Database from 'better-sqlite3'
 
+/** What belongs to a person or to a family without a foreign key saying so: the
+ *  columns `owner_type` and `owner_id` do. */
+export const OWNED = ['events', 'citations', 'note_links', 'witnesses'] as const
+
 /**
  * Heal tangled marriage records left behind by merges and deletes.
  *
  * Three safe passes:
  *  1. **De-duplicate the same couple** — when several `families` rows share the
  *     exact same husband_id + wife_id (e.g. after merging two men who were both
- *     linked to the same wife), fold their children and marriage facts into the
- *     single best row and drop the extras.
+ *     linked to the same wife), fold their children, marriage facts, sources and
+ *     witnesses into the single best row and drop the extras.
  *  2. **Drop redundant partner-less families WITH children** — a one-parent
  *     family whose EVERY child also belongs to another family of that same
  *     parent. Left behind when a spouse is deleted and then re-created (the kids
@@ -45,12 +49,19 @@ export function repairFamilies(db: Database.Database, scopePartnerId?: string): 
   for (const d of dupes) {
     const rows = db
       .prepare(
-        `SELECT f.id AS id, f.marriage_date AS md, f.marriage_place AS mp,
+        `SELECT f.id AS id, f.marriage_date AS md, f.marriage_place AS mp, f.marriage_order AS mo, f.notes AS notes,
                 (SELECT COUNT(*) FROM family_children fc WHERE fc.family_id = f.id) AS kids
            FROM families f
           WHERE f.husband_id = ? AND f.wife_id = ?`
       )
-      .all(d.h, d.w) as { id: string; md: string | null; mp: string | null; kids: number }[]
+      .all(d.h, d.w) as {
+      id: string
+      md: string | null
+      mp: string | null
+      mo: number | null
+      notes: string | null
+      kids: number
+    }[]
     // Keeper = the row carrying the most (children first, then marriage detail).
     rows.sort(
       (a, b) =>
@@ -58,17 +69,24 @@ export function repairFamilies(db: Database.Database, scopePartnerId?: string): 
         (b.md ? 1 : 0) + (b.mp ? 1 : 0) - ((a.md ? 1 : 0) + (a.mp ? 1 : 0))
     )
     const keep = rows[0]
+    const notes = [...new Set(rows.map((r) => r.notes).filter(Boolean))].join('\n\n') || null
     for (const r of rows.slice(1)) {
       // Move children onto the keeper (ignore any that would collide), then fill
       // in any marriage fact the keeper is missing, then drop the duplicate.
       db.prepare('UPDATE OR IGNORE family_children SET family_id = ? WHERE family_id = ?').run(keep.id, r.id)
       db.prepare('DELETE FROM family_children WHERE family_id = ?').run(r.id)
+      for (const table of OWNED) {
+        db.prepare(`UPDATE OR IGNORE ${table} SET owner_id = ? WHERE owner_type = 'family' AND owner_id = ?`).run(keep.id, r.id)
+        db.prepare(`DELETE FROM ${table} WHERE owner_type = 'family' AND owner_id = ?`).run(r.id)
+      }
       db.prepare(
         `UPDATE families
             SET marriage_date  = COALESCE(NULLIF(marriage_date, ''), ?),
-                marriage_place = COALESCE(NULLIF(marriage_place, ''), ?)
+                marriage_place = COALESCE(NULLIF(marriage_place, ''), ?),
+                marriage_order = COALESCE(marriage_order, ?),
+                notes          = ?
           WHERE id = ?`
-      ).run(r.md, r.mp, keep.id)
+      ).run(r.md, r.mp, r.mo, notes, keep.id)
       db.prepare('DELETE FROM families WHERE id = ?').run(r.id)
       removed++
     }

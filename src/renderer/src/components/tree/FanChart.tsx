@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { TreeNodeDatum } from '@shared/types'
 import { canonicalCountryName } from '@shared/placeNormalize'
 import type { FanColorMode, FanSweep } from '@/store/usePedigreeSettings'
+import { CANVAS_INSET } from '@/components/layout/Canvas'
 import { formatName } from '@/lib/utils'
 import { chartFontFamily, ensureChartFont } from '@/lib/chartFonts'
 
@@ -158,6 +159,7 @@ function FanChartImpl({
   showYears = true,
   accent = '#16c2ad',
   font = 'system',
+  refit = 0,
   onSelect
 }: {
   data: TreeNodeDatum
@@ -168,6 +170,8 @@ function FanChartImpl({
   accent?: string
   /** Chart label font — a key from lib/chartFonts (`'system'` = default). */
   font?: string
+  /** Another number brings the whole fan back into view. */
+  refit?: number
   onSelect: (personId: string) => void
 }): JSX.Element {
   // Re-renders on language switch; Hungarian writes the family name first.
@@ -507,21 +511,23 @@ function FanChartImpl({
       ctx.lineWidth = Math.min(2.5, 2 / s)
       ctx.stroke()
 
-      const rootName = formatName(data.given, data.surname) || data.name
+      // Family and given name on a line each, as everywhere, and as large as the disc allows.
+      const names = [data.surname, data.given].filter((name): name is string => !!name)
+      if (!huFirst) names.reverse()
+      if (!names.length) names.push(data.name)
       const rootYears = [data.birthYear, data.deathYear].filter(Boolean).join('–')
       ctx.font = `600 12px ${fontFamily}`
-      const nameW = ctx.measureText(rootName).width
-      const fsRoot = Math.min(14, ((R0 * 1.7) / Math.max(1, nameW)) * 12)
+      const widest = Math.max(1, ...names.map((text) => ctx.measureText(text).width))
+      const lines = rootYears ? [...names, rootYears] : names
+      const fs = Math.min(15 / s, ((R0 * 1.55) / widest) * 12, (R0 * 1.15) / lines.length)
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.fillStyle = fg
-      ctx.font = `600 ${fsRoot}px ${fontFamily}`
-      ctx.fillText(rootName, 0, rootYears ? -8 : 0)
-      if (rootYears) {
-        ctx.font = `${Math.max(9, fsRoot * 0.75)}px ${fontFamily}`
-        ctx.fillStyle = mutedFg
-        ctx.fillText(rootYears, 0, 10)
-      }
+      lines.forEach((text, i) => {
+        const isName = i < names.length
+        ctx.font = `${isName ? 600 : 400} ${isName ? fs : fs * 0.8}px ${fontFamily}`
+        ctx.fillStyle = isName ? fg : mutedFg
+        ctx.fillText(text, 0, (i - (lines.length - 1) / 2) * fs * 1.3)
+      })
     }
   }
 
@@ -541,12 +547,12 @@ function FanChartImpl({
     const cw = wrap.clientWidth
     const ch = wrap.clientHeight
     if (!cw || !ch) return
-    const pad = 48
-    const s = Math.min(3, Math.max(0.02, Math.min((cw - pad * 2) / bounds.w, (ch - pad * 2) / bounds.h)))
+    const free = ch - CANVAS_INSET.top - CANVAS_INSET.bottom
+    const s = Math.min(3, Math.max(0.02, Math.min((cw - 48) / bounds.w, free / bounds.h)))
     cam.current = {
       s,
       x: cw / 2 - (bounds.x + bounds.w / 2) * s,
-      y: ch / 2 - (bounds.y + bounds.h / 2) * s
+      y: CANVAS_INSET.top + free / 2 - (bounds.y + bounds.h / 2) * s
     }
     scheduleDraw()
   }, [bounds, scheduleDraw])
@@ -564,7 +570,7 @@ function FanChartImpl({
         canvas.width = w
         canvas.height = h
       }
-      const key = `${data.personId ?? ''}|${generations}|${sweep}`
+      const key = `${data.personId ?? ''}|${generations}|${sweep}|${refit}`
       if (fittedKey.current !== key && wrap.clientWidth > 0) {
         fittedKey.current = key
         fit()
@@ -576,7 +582,7 @@ function FanChartImpl({
     const ro = new ResizeObserver(sync)
     ro.observe(wrap)
     return () => ro.disconnect()
-  }, [data, generations, sweep, fit, scheduleDraw])
+  }, [data, generations, sweep, refit, fit, scheduleDraw])
 
   // Settings / data changes → drop the cached batch paths and repaint.
   useEffect(() => {

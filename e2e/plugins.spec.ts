@@ -1,12 +1,13 @@
-import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'fs'
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
+import { launchApp } from './helpers'
 
 /**
  * Boots the app with the example plugin pre-installed + enabled, then checks
  * the two halves of the plugin system:
- *  - the API enforces the plugin token's scopes (read yes; write/docs/MCP no)
+ *  - the API enforces the plugin token's scopes (read yes; write/docs no)
  *  - the sidebar shows the plugin's menu entry and the sandboxed panel loads
  *    real data through the local API.
  */
@@ -18,9 +19,10 @@ const AUTH = { Authorization: `Bearer ${PLUGIN_TOKEN}` }
 
 let app: ElectronApplication
 let window: Page
+let userDataDir: string
 
 test.beforeAll(async () => {
-  const userDataDir = mkdtempSync(join(tmpdir(), 'treemonk-plugins-e2e-'))
+  userDataDir = mkdtempSync(join(tmpdir(), 'treemonk-plugins-e2e-'))
   const pluginsDir = join(userDataDir, 'plugins')
   mkdirSync(join(pluginsDir, 'longevity-top'), { recursive: true })
   // Tests run from the repo root (same convention as the 'out/main/index.js' arg).
@@ -32,21 +34,12 @@ test.beforeAll(async () => {
     JSON.stringify({ 'longevity-top': { enabled: true, token: PLUGIN_TOKEN } }, null, 2)
   )
 
-  app = await electron.launch({
-    args: ['out/main/index.js', `--user-data-dir=${userDataDir}`],
+  ;({ app, window } = await launchApp({
+    dataDir: userDataDir,
     // NOTE: the API toggle is OFF — the server must run anyway because a
     // plugin is enabled (that used to be the api.enabled-only condition).
-    env: { ...process.env, TREEMONK_API_PORT: String(PORT) }
-  })
-  window = await app.firstWindow()
-  await window.waitForLoadState('domcontentloaded')
-  // Skip the first-launch mode chooser (it blocks clicks on a fresh profile).
-  await window.evaluate(() => {
-    localStorage.setItem('tm_start_choice', '1')
-    localStorage.setItem('tm_fs_mode', '0')
-  })
-  await window.reload()
-  await window.waitForLoadState('domcontentloaded')
+    env: { TREEMONK_API_PORT: String(PORT) }
+  }))
   await expect(async () => {
     const r = await fetch(`${BASE}/api/v1/ping`)
     expect(r.ok).toBe(true)
@@ -55,9 +48,10 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await app?.close()
+  rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 })
 
-test('plugin token: read allowed, write/documents/mcp denied', async () => {
+test('plugin token: read allowed, write/documents denied', async () => {
   const people = await fetch(`${BASE}/api/v1/people`, { headers: AUTH })
   expect(people.status).toBe(200)
 
@@ -70,13 +64,6 @@ test('plugin token: read allowed, write/documents/mcp denied', async () => {
 
   const file = await fetch(`${BASE}/api/v1/documents/whatever/file`, { headers: AUTH })
   expect(file.status).toBe(403) // 'documents' scope was not granted
-
-  const mcp = await fetch(`${BASE}/mcp`, {
-    method: 'POST',
-    headers: { ...AUTH, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} })
-  })
-  expect(mcp.status).toBe(403) // MCP is never plugin-accessible
 
   const bogus = await fetch(`${BASE}/api/v1/people`, { headers: { Authorization: 'Bearer plg_wrong' } })
   expect(bogus.status).toBe(401)

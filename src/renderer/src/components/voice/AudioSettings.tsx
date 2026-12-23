@@ -1,64 +1,36 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { AudioLines, Headphones, Mic, RefreshCw, Volume2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { CircleAlert, Loader2, Mic, RefreshCw, ShieldCheck, Volume2, X } from 'lucide-react'
+import { SettingRow, SettingsCard } from '@/components/settings/SettingRow'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { Notice } from '@/components/ui/notice'
+import { Select } from '@/components/ui/select'
+import { isWeb } from '@/lib/demo'
 import {
   applyOutput,
   canPickOutput,
   canRecord,
   chimeBlob,
-  isBrowserBuild,
   listAudioDevices,
   micErrorKind,
   openMic,
   watchLevel,
+  type AudioDevice,
   type AudioDevices,
   type MicErrorKind
 } from '@/lib/voice/audio'
 import { useVoicePrefs } from '@/lib/voice/prefs'
 import type { MicAccess } from '@shared/types'
 
-const selectCls =
-  'h-9 w-full rounded-xl border border-input bg-background/40 px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40'
-
-function Card({
-  icon: Icon,
-  title,
-  desc,
-  children
-}: {
-  icon: typeof Mic
-  title: string
-  desc?: string
-  children: React.ReactNode
-}): JSX.Element {
-  return (
-    <section className="overflow-hidden rounded-2xl border border-border bg-card">
-      <div className="flex items-start gap-2.5 border-b border-border/60 bg-muted/30 px-4 py-3">
-        <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-primary/10">
-          <Icon className="h-4 w-4 text-primary" />
-        </div>
-        <div className="min-w-0">
-          <h3 className="text-sm font-semibold leading-7">{title}</h3>
-          {desc && <p className="-mt-0.5 text-xs text-muted-foreground">{desc}</p>}
-        </div>
-      </div>
-      <div className="space-y-4 p-4">{children}</div>
-    </section>
-  )
-}
-
 /**
- * Settings → Sound: microphone and speaker choice (with live test) and the OS
- * microphone permission. Device access is requested automatically when the
- * page opens.
+ * The microphone and the speaker of the voice notes, each with a way to try it, and
+ * the permission to use the microphone, which is asked for as this page opens.
  */
 export function AudioSettings(): JSX.Element {
   const { t } = useTranslation()
   const prefs = useVoicePrefs()
-
   const [devices, setDevices] = useState<AudioDevices>({ inputs: [], outputs: [], labelled: false })
   const [access, setAccess] = useState<MicAccess>('unknown')
   const [micError, setMicError] = useState<MicErrorKind | null>(null)
@@ -72,17 +44,16 @@ export function AudioSettings(): JSX.Element {
     }
   }, [])
 
-  /** Asks for the microphone (OS prompt on macOS, browser prompt on the web)
-   *  — this is also what makes the device names visible. */
+  /** Asks for the microphone (the system's question on macOS, the browser's on the
+   *  web) — this is also what makes the names of the devices visible. */
   const askAccess = useCallback(async (): Promise<void> => {
     if (!canRecord()) return setMicError('unsupported')
     setAsking(true)
     setMicError(null)
     try {
-      const a = await window.api.voice.micAccess()
-      if (a === 'not-determined') await window.api.voice.requestMic()
-      const s = await openMic('')
-      s.getTracks().forEach((tr) => tr.stop())
+      if ((await window.api.voice.micAccess()) === 'not-determined') await window.api.voice.requestMic()
+      const stream = await openMic('')
+      stream.getTracks().forEach((track) => track.stop())
     } catch (err) {
       setMicError(micErrorKind(err))
     } finally {
@@ -94,205 +65,182 @@ export function AudioSettings(): JSX.Element {
 
   useEffect(() => {
     void (async () => {
-      setAccess(await window.api.voice.micAccess())
-      const d = await listAudioDevices().catch(() => null)
-      if (d) setDevices(d)
-      // Ask right away when nothing has been granted yet (device names are
-      // hidden until then); never re-prompt after an explicit "no".
-      const a = await window.api.voice.micAccess()
-      if ((!d || !d.labelled) && a !== 'denied' && a !== 'restricted') await askAccess()
+      const found = await listAudioDevices().catch(() => null)
+      if (found) setDevices(found)
+      const now = await window.api.voice.micAccess()
+      setAccess(now)
+      // Ask right away when nothing has been granted yet; never again after a "no".
+      if (!found?.labelled && now !== 'denied' && now !== 'restricted') await askAccess()
     })()
-    const md = navigator.mediaDevices
+    const media = navigator.mediaDevices
     const onChange = (): void => void reloadDevices()
-    md?.addEventListener?.('devicechange', onChange)
-    return () => md?.removeEventListener?.('devicechange', onChange)
+    media?.addEventListener?.('devicechange', onChange)
+    return () => media?.removeEventListener?.('devicechange', onChange)
   }, [askAccess, reloadDevices])
 
-  /* ── Microphone test ── */
-  const [testing, setTesting] = useState(false)
-  const [level, setLevel] = useState(0)
-  const testStop = useRef<(() => void) | null>(null)
+  /** How loud the microphone is right now, while it is being tried. */
+  const [level, setLevel] = useState<number | null>(null)
+  const stopListening = useRef<(() => void) | null>(null)
 
   const stopTest = (): void => {
-    testStop.current?.()
-    testStop.current = null
-    setTesting(false)
-    setLevel(0)
+    stopListening.current?.()
+    stopListening.current = null
+    setLevel(null)
   }
   const startTest = async (): Promise<void> => {
     setMicError(null)
     try {
-      const s = await openMic(prefs.inputId)
+      const stream = await openMic(prefs.inputId)
       let last = 0
-      const stopLevel = watchLevel(s, (v) => {
+      const stopLevel = watchLevel(stream, (loudness) => {
         const now = performance.now()
-        if (now - last > 60) {
-          last = now
-          setLevel(v)
-        }
+        if (now - last < 60) return
+        last = now
+        setLevel(loudness)
       })
-      testStop.current = () => {
+      stopListening.current = () => {
         stopLevel()
-        s.getTracks().forEach((tr) => tr.stop())
+        stream.getTracks().forEach((track) => track.stop())
       }
-      setTesting(true)
+      setLevel(0)
       void reloadDevices()
     } catch (err) {
       setMicError(micErrorKind(err))
     }
   }
-  useEffect(() => () => testStop.current?.(), [])
-  // Switching device while testing → restart on the new one.
+  useEffect(() => () => stopListening.current?.(), [])
+  // Another microphone chosen during the test: go on with that one.
   useEffect(() => {
-    if (!testStop.current) return
+    if (!stopListening.current) return
     stopTest()
     void startTest()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefs.inputId])
 
-  /* ── Speaker test ── */
   const testSpeaker = async (): Promise<void> => {
     const url = URL.createObjectURL(chimeBlob())
-    const el = new Audio(url)
-    el.onended = (): void => URL.revokeObjectURL(url)
-    await applyOutput(el, prefs.outputId)
+    const sound = new Audio(url)
+    sound.onended = (): void => URL.revokeObjectURL(url)
+    await applyOutput(sound, prefs.outputId)
     try {
-      await el.play()
+      await sound.play()
     } catch {
       URL.revokeObjectURL(url)
       toast.error(t('voice.playError'))
     }
   }
 
-  const accessLabel: Record<MicAccess, string> = {
-    granted: t('voice.permGranted'),
-    denied: t('voice.permDenied'),
-    restricted: t('voice.permDenied'),
-    'not-determined': t('voice.permAsk'),
-    unknown: devices.labelled ? t('voice.permGranted') : t('voice.permUnknown')
-  }
+  const choices = (list: AudioDevice[]): { value: string; label: string }[] => [
+    { value: '', label: t('voice.systemDefault') },
+    ...list.map((d, i) => ({ value: d.id, label: d.label || t('voice.deviceN', { n: i + 1 }) }))
+  ]
+  // A device that is not plugged in now: the system's own takes over.
+  const chosen = (list: AudioDevice[], id: string): string => (list.some((d) => d.id === id) ? id : '')
+
   const blocked = access === 'denied' || access === 'restricted' || micError === 'denied'
+  const allowed = access === 'granted' || devices.labelled
+  const testing = level !== null
+  const permission = blocked
+    ? 'voice.permDenied'
+    : allowed
+      ? 'voice.permGranted'
+      : access === 'not-determined'
+        ? 'voice.permAsk'
+        : 'voice.permUnknown'
 
   return (
-    <div className="space-y-5" data-testid="audio-settings">
-      {/* ── Microphone ── */}
-      <Card icon={Mic} title={t('voice.mic')} desc={t('voice.micDesc')}>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium',
-              blocked
-                ? 'bg-destructive/10 text-destructive'
-                : access === 'granted' || devices.labelled
-                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                  : 'bg-muted text-muted-foreground'
+    <div className="space-y-4" data-testid="audio-settings">
+      <SettingsCard
+        icon={Mic}
+        title={t('voice.mic')}
+        note={t('voice.micDesc')}
+        aside={
+          <>
+            <Badge tone={blocked ? 'danger' : allowed ? 'brand' : 'quiet'}>
+              {t('voice.permission')}: {t(permission)}
+            </Badge>
+            {!blocked && !devices.labelled && (
+              <Button size="sm" variant="outline" busy={asking} onClick={() => void askAccess()}>
+                {t('voice.allowMic')}
+              </Button>
             )}
-          >
-            {blocked ? <CircleAlert className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}
-            {t('voice.permission')}: {blocked ? t('voice.permDenied') : accessLabel[access]}
-          </span>
-          {!blocked && !devices.labelled && (
-            <Button size="sm" variant="outline" className="h-7 gap-1.5 text-xs" disabled={asking} onClick={() => void askAccess()}>
-              {asking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Mic className="h-3.5 w-3.5" />}
-              {t('voice.allowMic')}
-            </Button>
-          )}
-          {blocked && !isBrowserBuild() && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 text-xs"
-              onClick={() =>
-                void window.api.voice.openMicSettings().then((ok) => {
-                  if (!ok) toast(t('voice.mic_deniedManual'))
-                })
-              }
-            >
-              {t('voice.openSystemSettings')}
-            </Button>
-          )}
-        </div>
-        {micError && micError !== 'denied' && (
-          <p className="rounded-lg bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-300">
-            {t(`voice.mic_${micError}`)}
-          </p>
-        )}
-        {blocked && (
-          <p className="text-xs text-muted-foreground">
-            {t(isBrowserBuild() ? 'voice.mic_deniedBrowser' : 'voice.mic_denied')}
-          </p>
-        )}
-
-        <div className="flex items-end gap-2">
-          <label className="min-w-0 flex-1 space-y-1.5">
-            <span className="text-xs font-medium text-muted-foreground">{t('voice.inputDevice')}</span>
-            <select
-              className={selectCls}
-              value={devices.inputs.some((d) => d.id === prefs.inputId) ? prefs.inputId : ''}
-              onChange={(e) => prefs.update({ inputId: e.target.value })}
-              data-testid="voice-input-select"
-            >
-              <option value="">{t('voice.systemDefault')}</option>
-              {devices.inputs.map((d, i) => (
-                <option key={d.id} value={d.id}>
-                  {d.label || t('voice.deviceN', { n: i + 1 })}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Button size="icon" variant="ghost" className="h-9 w-9" title={t('voice.refreshDevices')} onClick={() => void reloadDevices()}>
-            <RefreshCw className="h-4 w-4" />
-          </Button>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Button
-            size="sm"
-            variant={testing ? 'secondary' : 'outline'}
-            className="h-8 shrink-0 gap-1.5 text-xs"
-            disabled={blocked}
-            onClick={() => (testing ? stopTest() : void startTest())}
-          >
-            {testing ? <X className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-            {testing ? t('voice.testMicStop') : t('voice.testMic')}
-          </Button>
-          <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden>
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-lime-400 to-amber-400 transition-[width] duration-75"
-              style={{ width: `${Math.round(level * 100)}%` }}
-            />
+          </>
+        }
+      >
+        {(blocked || micError) && (
+          <div className="px-5 pb-3 pt-1">
+            <Notice>
+              {t(blocked ? (isWeb() ? 'voice.mic_deniedBrowser' : 'voice.mic_denied') : `voice.mic_${micError}`)}
+              {blocked && !isWeb() && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-2 flex"
+                  onClick={() =>
+                    void window.api.voice.openMicSettings().then((ok) => {
+                      if (!ok) toast(t('voice.mic_deniedManual'))
+                    })
+                  }
+                >
+                  {t('voice.openSystemSettings')}
+                </Button>
+              )}
+            </Notice>
           </div>
-        </div>
-        {testing && <p className="text-xs text-muted-foreground">{t('voice.testMicHint')}</p>}
-      </Card>
-
-      {/* ── Speaker ── */}
-      <Card icon={Volume2} title={t('voice.speaker')} desc={t('voice.speakerDesc')}>
-        {canPickOutput() ? (
-          <label className="block space-y-1.5">
-            <span className="text-xs font-medium text-muted-foreground">{t('voice.outputDevice')}</span>
-            <select
-              className={selectCls}
-              value={devices.outputs.some((d) => d.id === prefs.outputId) ? prefs.outputId : ''}
-              onChange={(e) => prefs.update({ outputId: e.target.value })}
-              data-testid="voice-output-select"
-            >
-              <option value="">{t('voice.systemDefault')}</option>
-              {devices.outputs.map((d, i) => (
-                <option key={d.id} value={d.id}>
-                  {d.label || t('voice.deviceN', { n: i + 1 })}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          <p className="text-xs text-muted-foreground">{t('voice.speakerUnsupported')}</p>
         )}
-        <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" onClick={() => void testSpeaker()}>
-          <Volume2 className="h-3.5 w-3.5" />
-          {t('voice.testSpeaker')}
-        </Button>
-      </Card>
+        <SettingRow icon={Mic} title={t('voice.inputDevice')}>
+          <Button size="icon" variant="ghost" title={t('voice.refreshDevices')} onClick={() => void reloadDevices()}>
+            <RefreshCw />
+          </Button>
+          <Select
+            label={t('voice.inputDevice')}
+            value={chosen(devices.inputs, prefs.inputId)}
+            options={choices(devices.inputs)}
+            onChange={(inputId) => prefs.update({ inputId })}
+            align="end"
+            className="w-60 xl:w-80"
+            data-testid="voice-input-select"
+          />
+        </SettingRow>
+        <SettingRow icon={AudioLines} title={t('voice.testMic')} note={t('voice.testMicHint')}>
+          {testing && (
+            <div className="mr-2 h-2 w-32 overflow-hidden rounded-full bg-muted xl:w-48" aria-hidden>
+              <div
+                className="h-full rounded-full bg-primary transition-[width] duration-75"
+                style={{ width: `${Math.round(level * 100)}%` }}
+              />
+            </div>
+          )}
+          <Button variant="outline" disabled={blocked} onClick={() => (testing ? stopTest() : void startTest())}>
+            {t(testing ? 'voice.testMicStop' : 'voice.try')}
+          </Button>
+        </SettingRow>
+      </SettingsCard>
+
+      <SettingsCard icon={Volume2} title={t('voice.speaker')} note={t('voice.speakerDesc')}>
+        <SettingRow
+          icon={Headphones}
+          title={t('voice.outputDevice')}
+          note={canPickOutput() ? undefined : t('voice.speakerUnsupported')}
+        >
+          {canPickOutput() && (
+            <Select
+              label={t('voice.outputDevice')}
+              value={chosen(devices.outputs, prefs.outputId)}
+              options={choices(devices.outputs)}
+              onChange={(outputId) => prefs.update({ outputId })}
+              align="end"
+              className="w-60 xl:w-80"
+              data-testid="voice-output-select"
+            />
+          )}
+        </SettingRow>
+        <SettingRow icon={Volume2} title={t('voice.testSpeaker')}>
+          <Button variant="outline" onClick={() => void testSpeaker()}>
+            {t('voice.try')}
+          </Button>
+        </SettingRow>
+      </SettingsCard>
     </div>
   )
 }

@@ -1,951 +1,368 @@
-import { useEffect, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { ArrowLeftRight, Heart, Link2, Pencil, Plus, Unlink2, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeftRight, Baby, Unlink2, Check, Heart, Pencil, UserPlus, Users } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { DateInput } from '@/components/common/DateInput'
-import { useDatePlaceholder } from '@/hooks/useDateFormat'
-import { PlaceInput } from '@/components/common/PlaceInput'
-import { PersonAvatar } from '@/components/common/PersonAvatar'
-import { ConfirmDialog, toastUndo } from '@/components/common/ConfirmDialog'
-import { cn, fullName, yearOf } from '@/lib/utils'
-import { dateSortKey } from '@/lib/dates'
+import type { Family, Person, Sex } from '@shared/types'
+import { EventDot } from '@/components/common/EventDot'
+import { PersonRow } from '@/components/common/PersonRow'
+import { kindIcon } from '@/components/families/parts'
+import { AddRelativeDialog } from '@/components/person/AddRelativeDialog'
+import { ChildRelationDialog, MarriageDialog } from '@/components/person/FamilyDialogs'
+import { Members } from '@/components/person/Members'
+import { FamilyEvents } from '@/components/person/PersonEvents'
+import { AddButton } from '@/components/ui/add-button'
+import { Badge } from '@/components/ui/badge'
+import { SectionCard } from '@/components/ui/card'
+import { FadeOut } from '@/components/ui/dialog'
+import { ListRow } from '@/components/ui/list-row'
+import { MoreMenu, type MoreItem } from '@/components/ui/more-menu'
+import { Notice } from '@/components/ui/notice'
+import { useDateFormat } from '@/hooks/useDateFormat'
+import { useWitnesses } from '@/hooks/useMemberGroups'
+import { closeFamily, type Union } from '@/lib/closeFamily'
+import { EVENTS } from '@/lib/eventLook'
+import {
+  childPlace,
+  leaveFamily,
+  parentPlace,
+  partnerPlace,
+  swapRoles,
+  type OpenPlace
+} from '@/lib/familyEdits'
+import { familyKind } from '@/lib/familyStats'
 import { useAppStore } from '@/store/useAppStore'
-import { RelativeDialog, type MarriageDraft, type RelativeDraft } from './RelativeDialog'
-import { PersonWitnesses } from './PersonWitnesses'
-import { FamilyEvents } from './PersonEvents'
-import type { ChildRelation, Family, Person, Sex } from '@shared/types'
+import { fullName } from '@/lib/utils'
 
-function PersonRow({ p, onClick }: { p: Person; onClick: () => void }): JSX.Element {
+/** Somebody can have been adopted, too; but not over and over. */
+const MOST_PARENT_PAIRS = 3
+
+const PARENTS = [
+  { side: 'husbandId', role: 'relation.father', add: 'person.addFather' },
+  { side: 'wifeId', role: 'relation.mother', add: 'person.addMother' }
+] as const
+
+/** What the dialogs and menus of the rows below ask for. */
+interface Actions {
+  open: (personId: string) => void
+  add: (place: OpenPlace) => void
+  relate: (family: Family, child: Person) => void
+  edit: (family: Family) => void
+}
+
+function Group({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }): JSX.Element {
   return (
-    <button
-      onClick={onClick}
-      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent"
-    >
-      <PersonAvatar personId={p.id} name={fullName(p)} sex={p.sex} className="h-7 w-7 text-[10px]" />
-      <div className="min-w-0">
-        <p className="truncate text-sm font-medium">{fullName(p)}</p>
-        <p className="text-[11px] text-muted-foreground">
-          {yearOf(p.birthDate)}
-          {p.deathDate ? `–${yearOf(p.deathDate)}` : ''}
-        </p>
-      </div>
-    </button>
+    <section>
+      <header className="flex min-h-8 items-center gap-2 pl-3 pr-2">
+        <h4 className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">{title}</h4>
+        {aside}
+      </header>
+      {children}
+    </section>
   )
 }
 
-/** Child↔ONE-parent relationship type (PEDI / _FREL/_MREL): birth (default) /
- *  adopted / foster / step. Quiet when birth; amber when it carries information. */
-function RelationSelect({
+/** A place in the family that nobody has taken yet. */
+function EmptyPlace({ onClick, children }: { onClick: () => void; children: ReactNode }): JSX.Element {
+  return (
+    <ListRow onClick={onClick} className="py-1.5 text-muted-foreground hover:text-foreground">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-dashed border-muted-foreground/50">
+        <Plus className="h-4 w-4" />
+      </span>
+      {children}
+    </ListRow>
+  )
+}
+
+/** Says so when a father is a woman or a mother a man, if changing places would help. */
+function RolesNotice({ family }: { family: Family }): JSX.Element | null {
+  const { t } = useTranslation()
+  const peopleById = useAppStore((s) => s.peopleById)
+  const contradicts = (id: string | null, sex: Sex): boolean => {
+    const recorded = peopleById.get(id ?? '')?.sex ?? 'U'
+    return recorded !== 'U' && recorded !== sex
+  }
+  const wrong = contradicts(family.husbandId, 'M') || contradicts(family.wifeId, 'F')
+  if (!wrong || contradicts(family.husbandId, 'F') || contradicts(family.wifeId, 'M')) return null
+  return (
+    <Notice className="mx-3 my-1.5">
+      {t('person.roleMismatch')}{' '}
+      <button type="button" onClick={() => void swapRoles(family)} className="font-semibold underline underline-offset-2">
+        {t('person.swapRoles')}
+      </button>
+    </Notice>
+  )
+}
+
+/** What can be done about somebody being the child of a couple. */
+function useChildItems(actions: Actions): (family: Family, child: Person) => (MoreItem | false)[] {
+  const { t } = useTranslation()
+  return (family, child) => [
+    !!(family.husbandId || family.wifeId) && {
+      icon: Link2,
+      label: t('childRelation.title'),
+      onClick: () => actions.relate(family, child)
+    },
+    { icon: Unlink2, label: t('person.unlinkParents'), onClick: () => leaveFamily(family, child.id) }
+  ]
+}
+
+const swapItem = (label: string, family: Family): MoreItem => ({
+  icon: ArrowLeftRight,
+  label,
+  onClick: () => swapRoles(family)
+})
+
+function Parents({
+  person,
   family,
-  childId,
-  side
+  title,
+  actions
 }: {
-  family: Family
-  childId: string
-  side: 'father' | 'mother'
+  person: Person
+  /** None while nobody is known. */
+  family?: Family
+  title: string
+  actions: Actions
 }): JSX.Element {
   const { t } = useTranslation()
-  const refreshFamilies = useAppStore((s) => s.refreshFamilies)
-  const value = family.childRelations?.[childId]?.[side] ?? ''
-  const parentLabel = t(side === 'father' ? 'relation.father' : 'relation.mother')
+  const peopleById = useAppStore((s) => s.peopleById)
+  const childItems = useChildItems(actions)
   return (
-    <label
-      className="flex shrink-0 items-center gap-0.5"
-      onClick={(e) => e.stopPropagation()}
-      title={`${t('childRelation.title')} — ${parentLabel}`}
+    <Group
+      title={title}
+      aside={
+        family && (
+          <MoreMenu
+            items={[
+              !!(family.husbandId || family.wifeId) && swapItem(t('person.swapRoles'), family),
+              ...childItems(family, person)
+            ]}
+          />
+        )
+      }
     >
-      <span className="text-[10px] font-semibold uppercase text-muted-foreground">{parentLabel}</span>
-      <select
-        value={value}
-        onChange={async (e) => {
-          await window.api.families.setChildRelation(
-            family.id,
-            childId,
-            side,
-            (e.target.value || null) as ChildRelation | null
+      {PARENTS.map(({ side, role, add }) => {
+        const parent = peopleById.get(family?.[side] ?? '')
+        if (!parent)
+          return (
+            <EmptyPlace key={side} onClick={() => actions.add(parentPlace(person.id, side, family?.id))}>
+              {t(add)}
+            </EmptyPlace>
           )
-          await refreshFamilies()
-        }}
-        className={cn(
-          'h-7 rounded-md border bg-background px-1.5 text-[11px] outline-none focus:border-primary',
-          value
-            ? 'border-amber-500/60 font-medium text-amber-600 dark:text-amber-400'
-            : 'border-border text-foreground'
-        )}
+        const relation = family?.childRelations?.[person.id]?.[side === 'husbandId' ? 'father' : 'mother']
+        return (
+          <PersonRow key={side} person={parent} note={t(role)} onOpen={() => actions.open(parent.id)}>
+            {relation && <Badge tone="time">{t(`parentRelation.${relation}`)}</Badge>}
+          </PersonRow>
+        )
+      })}
+      {family && <RolesNotice family={family} />}
+    </Group>
+  )
+}
+
+/** Whether a child is theirs in another way than by birth, and whose. */
+function ChildBadges({ family, child }: { family: Family; child: Person }): JSX.Element | null {
+  const { t } = useTranslation()
+  const { father, mother } = family.childRelations?.[child.id] ?? {}
+  if (father && father === mother) return <Badge tone="time">{t(`childRelation.${father}`)}</Badge>
+  return (
+    <>
+      {father && <Badge tone="time">{`${t('relation.father')}: ${t(`parentRelation.${father}`)}`}</Badge>}
+      {mother && <Badge tone="time">{`${t('relation.mother')}: ${t(`parentRelation.${mother}`)}`}</Badge>}
+    </>
+  )
+}
+
+function Couple({ person, union, actions }: { person: Person; union: Union; actions: Actions }): JSX.Element {
+  const { t } = useTranslation()
+  const formatDate = useDateFormat()
+  const childItems = useChildItems(actions)
+  const { family, partner, children } = union
+  const witnesses = useWitnesses('family', family.id)
+  const ordinal =
+    family.marriageOrder && t('person.marriageOrdinal', { count: family.marriageOrder, ordinal: true })
+  const facts = [
+    family.relationship ? t(`relationship.${family.relationship}`) : !ordinal && t('relationship.married'),
+    ordinal,
+    family.marriageDate ? formatDate(family.marriageDate) : !family.marriagePlace && t('families.noDate'),
+    family.marriagePlace
+  ]
+  return (
+    <div>
+      {partner ? (
+        <PersonRow
+          person={partner}
+          note={t(family.husbandId === partner.id ? 'relation.husband' : 'relation.wife')}
+          onOpen={() => actions.open(partner.id)}
+        >
+          <MoreMenu
+            items={[
+              { icon: Pencil, label: t('person.marriageDetails'), onClick: () => actions.edit(family) },
+              swapItem(t('person.swapRoles'), family),
+              { icon: Unlink2, label: t('person.unlinkSpouse'), onClick: () => leaveFamily(family, partner.id) }
+            ]}
+          />
+        </PersonRow>
+      ) : (
+        <EmptyPlace onClick={() => actions.add(partnerPlace(person, family))}>{t('person.addSpouse')}</EmptyPlace>
+      )}
+      <RolesNotice family={family} />
+
+      <ListRow onClick={() => actions.edit(family)} title={t('person.marriageDetails')} className="group items-start py-1.5">
+        <span className="grid w-9 shrink-0 place-items-center">
+          <EventDot
+            icon={kindIcon(family.relationship)}
+            color={familyKind(family) === 'other' ? EVENTS.death.color : EVENTS.marriage.color}
+          />
+        </span>
+        <span className="min-w-0 flex-1 pt-1 leading-5">
+          {facts.filter(Boolean).join(' · ')}
+          {family.notes && (
+            <span className="block whitespace-pre-wrap text-xs leading-5 text-muted-foreground">{family.notes}</span>
+          )}
+        </span>
+        <Pencil className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
+      </ListRow>
+      <div className="flex flex-wrap gap-y-1.5 pl-[3.75rem] pr-2">
+        <Members group={witnesses} />
+        <FamilyEvents familyId={family.id} />
+      </div>
+
+      <Group
+        title={children.length ? `${t('person.children')} · ${children.length}` : t('families.noChildren')}
+        aside={
+          <AddButton onClick={() => actions.add(childPlace(person, family))}>{t('person.addChild')}</AddButton>
+        }
       >
-        {/* PARENT-perspective labels — the select sits next to "Apa"/"Anya",
-            so the father is the ADOPTIVE one, not the adopted one. */}
-        <option value="">{t('parentRelation.birth')}</option>
-        <option value="adopted">{t('parentRelation.adopted')}</option>
-        <option value="foster">{t('parentRelation.foster')}</option>
-        <option value="step">{t('parentRelation.step')}</option>
-      </select>
-    </label>
+        {children.map((child) => (
+          <PersonRow key={child.id} person={child} onOpen={() => actions.open(child.id)}>
+            <ChildBadges family={family} child={child} />
+            <MoreMenu
+              items={childItems(family, child)}
+              className="opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100 data-[state=open]:opacity-100"
+            />
+          </PersonRow>
+        ))}
+      </Group>
+    </div>
   )
 }
 
 /**
- * Quiet by default: birth children show only a tiny edit affordance; a
- * non-birth relation shows as an amber badge. Clicking either expands the
- * per-parent selects inline (father first), collapsible again with ✓.
+ * Whom somebody belongs to, in two cards: parents, brothers and sisters; partners and
+ * children. Everybody is added, opened and parted here. Mount it anew for each person.
  */
-function ChildRelationControls({ family, childId }: { family: Family; childId: string }): JSX.Element | null {
-  const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
-  if (!family.husbandId && !family.wifeId) return null
-  const pair = family.childRelations?.[childId]
-  const badges: { side: 'father' | 'mother'; v: ChildRelation }[] = []
-  if (family.husbandId && pair?.father) badges.push({ side: 'father', v: pair.father })
-  if (family.wifeId && pair?.mother) badges.push({ side: 'mother', v: pair.mother })
-
-  if (!open) {
-    return (
-      <span className="flex shrink-0 items-center gap-1">
-        {badges.map((b) => (
-          <button
-            key={b.side}
-            onClick={(e) => {
-              e.stopPropagation()
-              setOpen(true)
-            }}
-            title={t('childRelation.title')}
-            className="rounded-md border border-amber-500/50 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400"
-          >
-            {t(`parentRelation.${b.v}`)} · {t(b.side === 'father' ? 'relation.father' : 'relation.mother')}
-          </button>
-        ))}
-        <button
-          onClick={(e) => {
-            e.stopPropagation()
-            setOpen(true)
-          }}
-          title={t('childRelation.title')}
-          className="flex h-6 items-center gap-1 rounded-md border border-border/60 px-1.5 text-[10px] font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-accent hover:text-primary"
-        >
-          <Pencil className="h-3 w-3" />
-          {t('childRelation.editBtn')}
-        </button>
-      </span>
-    )
-  }
-  return (
-    <span className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-      {family.husbandId && <RelationSelect family={family} childId={childId} side="father" />}
-      {family.wifeId && <RelationSelect family={family} childId={childId} side="mother" />}
-      <button
-        onClick={(e) => {
-          e.stopPropagation()
-          setOpen(false)
-        }}
-        title={t('common.done')}
-        className="flex h-6 w-6 items-center justify-center rounded-md text-primary transition-colors hover:bg-primary/10"
-      >
-        <Check className="h-3.5 w-3.5" />
-      </button>
-    </span>
-  )
-}
-
-/** Inline editor for a union's marriage date + place — set or clear them by hand. */
-function MarriageEditor({ family }: { family: Family }): JSX.Element {
-  const { t } = useTranslation()
-  const datePlaceholder = useDatePlaceholder()
-  const refreshFamilies = useAppStore((s) => s.refreshFamilies)
-  const [editing, setEditing] = useState(false)
-  const [date, setDate] = useState(family.marriageDate ?? '')
-  const [place, setPlace] = useState(family.marriagePlace ?? '')
-  const [order, setOrder] = useState(family.marriageOrder ? String(family.marriageOrder) : '')
-  const [relationship, setRelationship] = useState(family.relationship ?? '')
-  const [note, setNote] = useState(family.notes ?? '')
-  const [saving, setSaving] = useState(false)
-
-  const save = async (): Promise<void> => {
-    setSaving(true)
-    try {
-      await window.api.families.update(family.id, {
-        marriageDate: date.trim() || null,
-        marriagePlace: place.trim() || null,
-        marriageOrder: order ? Number(order) : null,
-        relationship: (relationship || null) as Family['relationship'],
-        notes: note.trim() || null
-      })
-      await refreshFamilies()
-      setEditing(false)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  if (editing) {
-    return (
-      <div className="space-y-1.5 px-2 py-1">
-        <div className="flex items-center gap-1.5">
-          {/* Which marriage this is for the couple (1st, 2nd, …) — optional. */}
-          <select
-            value={order}
-            onChange={(e) => setOrder(e.target.value)}
-            title={t('person.marriageOrderLabel')}
-            className="h-7 shrink-0 rounded-lg border border-input bg-background/40 px-1 text-xs outline-none"
-          >
-            <option value="">—</option>
-            {[1, 2, 3, 4, 5, 6].map((n) => (
-              <option key={n} value={n}>
-                {n}.
-              </option>
-            ))}
-          </select>
-          <DateInput
-            value={date}
-            onValueChange={setDate}
-            placeholder={datePlaceholder}
-            className="h-7 flex-1 text-xs"
-            onKeyDown={(e) => e.key === 'Enter' && void save()}
-            autoFocus
-          />
-          <div className="flex-1">
-            <PlaceInput value={place} onChange={setPlace} placeholder={t('person.place')} className="h-7 text-xs" />
-          </div>
-          <Button size="icon" className="h-7 w-7 shrink-0" disabled={saving} onClick={() => void save()}>
-            <Check className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-        <div className="flex items-center gap-1.5">
-          {/* The couple's own relationship: marriage (default) / partner / none / other. */}
-          <select
-            value={relationship}
-            onChange={(e) => setRelationship(e.target.value)}
-            title={t('relationship.title')}
-            className="h-7 shrink-0 rounded-lg border border-input bg-background/40 px-1 text-xs outline-none"
-          >
-            <option value="">{t('relationship.married')}</option>
-            <option value="partner">{t('relationship.partner')}</option>
-            <option value="none">{t('relationship.none')}</option>
-            <option value="other">{t('relationship.other')}</option>
-          </select>
-          <Input
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder={t('person.notes')}
-            className="h-7 flex-1 text-xs"
-            onKeyDown={(e) => e.key === 'Enter' && void save()}
-          />
-        </div>
-      </div>
-    )
-  }
-
-  const ordinal = family.marriageOrder
-    ? t('person.marriageOrdinal', { count: family.marriageOrder, ordinal: true })
-    : ''
-  const relLabel = family.relationship ? t(`relationship.${family.relationship}`) : ''
-  const label = [relLabel, ordinal, family.marriageDate, family.marriagePlace].filter(Boolean).join(' · ')
-  // A heart would be ironic on a "no relationship" union — icon follows the type.
-  const RelIcon = family.relationship === 'none' ? Unlink2 : family.relationship === 'other' ? Users : Heart
-  return (
-    <div>
-      <button
-        onClick={() => {
-          setDate(family.marriageDate ?? '')
-          setPlace(family.marriagePlace ?? '')
-          setOrder(family.marriageOrder ? String(family.marriageOrder) : '')
-          setRelationship(family.relationship ?? '')
-          setNote(family.notes ?? '')
-          setEditing(true)
-        }}
-        className="group/marr flex w-full items-center gap-1.5 px-2 py-0.5 text-left text-[11px] text-muted-foreground hover:text-primary"
-      >
-        <RelIcon className="h-3 w-3 shrink-0" />
-        <span className="truncate">{label || t('person.addMarriage')}</span>
-        <Pencil className="h-2.5 w-2.5 shrink-0 opacity-0 group-hover/marr:opacity-100" />
-      </button>
-      {family.notes && (
-        <p className="whitespace-pre-wrap px-2 pb-0.5 pl-[18px] text-[11px] italic text-muted-foreground/90">
-          {family.notes}
-        </p>
-      )}
-    </div>
-  )
-}
-
 export function PersonFamily({ person }: { person: Person }): JSX.Element {
   const { t } = useTranslation()
-  const people = useAppStore((s) => s.people)
   const families = useAppStore((s) => s.families)
-  const refreshFamilies = useAppStore((s) => s.refreshFamilies)
-  const refreshPeople = useAppStore((s) => s.refreshPeople)
+  const peopleById = useAppStore((s) => s.peopleById)
   const selectPerson = useAppStore((s) => s.selectPerson)
-  const byId = new Map(people.map((p) => [p.id, p]))
+  const [adding, setAdding] = useState<OpenPlace | null>(null)
+  const [editing, setEditing] = useState<Family | null>(null)
+  const [relating, setRelating] = useState<{ family: Family; child: Person } | null>(null)
+  /** Room for another pair of parents, until one of them is known. */
+  const [morePairs, setMorePairs] = useState(false)
 
-  // Which add-dialog is open: a child of a given family, or a new spouse.
-  const [addingChildTo, setAddingChildTo] = useState<string | null>(null)
-  const [addingSpouse, setAddingSpouse] = useState(false)
-  // Filling the empty partner slot of an EXISTING union (its id) — e.g. after the
-  // other spouse was deleted, so a new/existing spouse can be set back onto the
-  // family WITHOUT losing the children.
-  const [fillSpouseFor, setFillSpouseFor] = useState<string | null>(null)
-  // Adding a child with no spouse (a single-parent family).
-  const [addingChildLone, setAddingChildLone] = useState(false)
-  const [unlinking, setUnlinking] = useState<Family | null>(null)
-
-  // EVERY family the person is a child of — birth + adoptive/foster families.
-  const parentFamilies = families.filter((f) => f.childIds.includes(person.id))
-  const parentFamily = parentFamilies[0]
-
-  // Order for multiple marriages: the user-set marriage number wins, then the
-  // marriage date, then the spouse's birth date — earliest partner first.
-  // Full month/day precision (dateSortKey), so same-year events order right.
-  const unionSortKey = (f: Family): number => {
-    if (f.marriageOrder) return f.marriageOrder
-    const marriage = dateSortKey(f.marriageDate, 0)
-    if (marriage) return 1000000 + marriage
-    const spouseId = f.husbandId === person.id ? f.wifeId : f.husbandId
-    const spouse = spouseId ? byId.get(spouseId) : undefined
-    return 1000000 + dateSortKey(spouse?.birthDate)
-  }
-  const unions = families
-    .filter((f) => f.husbandId === person.id || f.wifeId === person.id)
-    .sort((a, b) => unionSortKey(a) - unionSortKey(b))
-
-  const byBirth = (a: Person, b: Person): number =>
-    dateSortKey(a.birthDate) - dateSortKey(b.birthDate)
-
-  const parentIds = parentFamily
-    ? [parentFamily.husbandId, parentFamily.wifeId].filter((x): x is string => !!x)
-    : []
-
-  // Full siblings share BOTH parents → the other children of the very same
-  // family that lists this person as a child, oldest first.
-  const fullSiblings = parentFamily
-    ? parentFamily.childIds
-        .filter((id) => id !== person.id)
-        .map((id) => byId.get(id))
-        .filter((p): p is Person => !!p)
-        .sort(byBirth)
-    : []
-
-  // Half-siblings come from any *other* family that shares exactly one parent
-  // (e.g. a parent's earlier/later marriage). Group them by that family so the
-  // differing parent is shown — this disambiguates the family composition.
-  type HalfGroup = { family: Family; kids: Person[]; otherParent: Person | undefined }
-  const halfSiblingGroups: HalfGroup[] = (
-    parentFamily
-      ? families
-          .filter((f) => f.id !== parentFamily.id)
-          .map((f): HalfGroup | null => {
-            const sharesHusband = !!f.husbandId && parentIds.includes(f.husbandId)
-            const sharesWife = !!f.wifeId && parentIds.includes(f.wifeId)
-            if (!sharesHusband && !sharesWife) return null
-            const kids = f.childIds
-              .filter((id) => id !== person.id)
-              .map((id) => byId.get(id))
-              .filter((p): p is Person => !!p)
-              .sort(byBirth)
-            if (kids.length === 0) return null
-            // The non-shared parent identifies this branch (often the other mother).
-            const otherParentId = sharesHusband ? f.wifeId : f.husbandId
-            const otherParent = otherParentId ? byId.get(otherParentId) : undefined
-            return { family: f, kids, otherParent }
-          })
-          .filter((g): g is HalfGroup => !!g)
-          .sort((a, b) => byBirth(a.kids[0], b.kids[0]))
-      : []
+  const { bornInto, siblings, half, unions } = useMemo(
+    () => closeFamily(person.id, families, peopleById),
+    [person.id, families, peopleById]
   )
-
-  // Fill a missing parent slot of a family the person is a CHILD of — or add a
-  // whole second parent family (e.g. adoptive parents alongside birth parents).
-  const [addingParentTo, setAddingParentTo] = useState<{ familyId: string; side: 'husbandId' | 'wifeId' } | null>(
-    null
-  )
-  const fillParent = async (familyId: string, side: 'husbandId' | 'wifeId', pid: string): Promise<void> => {
-    await window.api.families.update(familyId, { [side]: pid })
-    // Refresh people too: a NEWLY created parent must land in the people map or
-    // the slot keeps showing "add" as if nothing happened (and the user re-adds,
-    // duplicating them) — unlike child/spouse, adding a parent stays on this
-    // profile, so there's no selectPerson() to pull the new person in.
-    await Promise.all([refreshFamilies(), refreshPeople()])
+  const actions: Actions = {
+    open: selectPerson,
+    add: setAdding,
+    relate: (family, child) => setRelating({ family, child }),
+    edit: setEditing
   }
-  const fillNewParent = async (
-    familyId: string,
-    side: 'husbandId' | 'wifeId',
-    draft: RelativeDraft
-  ): Promise<void> => {
-    const parent = await window.api.people.create(draft)
-    await fillParent(familyId, side, parent.id)
-  }
-  const addParentPair = async (): Promise<void> => {
-    await window.api.families.create({
-      husbandId: null,
-      wifeId: null,
-      childIds: [person.id],
-      marriageDate: null,
-      marriagePlace: null
-    })
-    await refreshFamilies()
-  }
-
-  // The father/mother (husband/wife) SLOT a person occupies is otherwise
-  // invisible on the profile — the data-issues "swapped roles" check flags it,
-  // but there was nothing here to see or fix it with. Surface it: small role
-  // chips on the rows, an amber warning when a slot contradicts the person's
-  // recorded sex (U never contradicts), and a ⇄ swap — the same operation as
-  // the one-click fix in Data issues.
-  const slotMismatch = (p: Person | undefined, expected: Sex): boolean =>
-    !!p && p.sex !== 'U' && p.sex !== expected
-  const familyRolesMismatched = (f: Family): boolean =>
-    slotMismatch(f.husbandId ? byId.get(f.husbandId) : undefined, 'M') ||
-    slotMismatch(f.wifeId ? byId.get(f.wifeId) : undefined, 'F')
-  const swapRoles = async (f: Family): Promise<void> => {
-    const { husbandId, wifeId } = f
-    await window.api.families.update(f.id, { husbandId: wifeId ?? null, wifeId: husbandId ?? null })
-    await refreshFamilies()
-    toastUndo(t('person.rolesSwapped'), t('common.undo'), async () => {
-      await window.api.families.update(f.id, { husbandId: husbandId ?? null, wifeId: wifeId ?? null })
-      await refreshFamilies()
-    })
-  }
-  // An added-but-never-filled parent pair carries zero information — no
-  // parents, only this child, no data. Ghost check for cleanup/removal.
-  const isEmptyParentPair = (f: Family): boolean =>
-    !f.husbandId &&
-    !f.wifeId &&
-    f.childIds.length === 1 &&
-    f.childIds[0] === person.id &&
-    !f.marriageDate &&
-    !f.marriagePlace &&
-    !f.marriageOrder &&
-    !f.relationship &&
-    !f.notes
-  // Auto-cleanup: leaving the profile (or switching person) silently drops any
-  // empty parent pair, so an abandoned "+ Szülőpár" never lingers.
-  useEffect(() => {
-    return () => {
-      const fams = useAppStore.getState().families
-      const ghosts = fams.filter(isEmptyParentPair)
-      if (ghosts.length === 0) return
-      void Promise.all(ghosts.map((g) => window.api.families.remove(g.id))).then(() =>
-        useAppStore.getState().refreshFamilies()
-      )
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [person.id])
-  // Remove a parent family from THIS person: an empty pair is deleted outright;
-  // a real one only unlinks the child↔parents edge (nobody is deleted).
-  const [unlinkingParents, setUnlinkingParents] = useState<Family | null>(null)
-  const removeParentFamily = async (pf: Family): Promise<void> => {
-    if (isEmptyParentPair(pf)) {
-      await window.api.families.remove(pf.id)
-    } else {
-      await window.api.families.update(pf.id, { childIds: pf.childIds.filter((id) => id !== person.id) })
-    }
-    await refreshFamilies()
-  }
-
-  // Link an existing person (new OR attached) as a child of the family,
-  // optionally with a non-birth relation (adopted/foster/step) from the dialog.
-  const linkChild = async (
-    familyId: string,
-    childId: string,
-    relation?: ChildRelation | null
-  ): Promise<void> => {
-    const fam = families.find((f) => f.id === familyId)
-    if (fam && !fam.childIds.includes(childId))
-      await window.api.families.update(familyId, { childIds: [...fam.childIds, childId] })
-    if (relation) await window.api.families.setChildRelation(familyId, childId, 'both', relation)
-    await refreshFamilies()
-    selectPerson(childId)
-  }
-  const addChild = async (familyId: string, draft: RelativeDraft): Promise<void> => {
-    const child = await window.api.people.create(draft)
-    await linkChild(familyId, child.id, draft.relation)
-  }
-
-  // Add a child WITHOUT a spouse — creates a single-parent family with this
-  // person as the sole parent (the other parent unknown). Otherwise a child
-  // could only be added inside an existing union.
-  const linkChildLone = async (childId: string, relation?: ChildRelation | null): Promise<void> => {
-    const role =
-      person.sex === 'F'
-        ? { wifeId: person.id, husbandId: null }
-        : { husbandId: person.id, wifeId: null }
-    const fam = await window.api.families.create({
-      ...role,
-      childIds: [childId],
-      marriageDate: null,
-      marriagePlace: null
-    })
-    if (relation) await window.api.families.setChildRelation(fam.id, childId, 'both', relation)
-    await refreshFamilies()
-    selectPerson(childId)
-  }
-  const addChildLone = async (draft: RelativeDraft): Promise<void> => {
-    const child = await window.api.people.create(draft)
-    await linkChildLone(child.id, draft.relation)
-  }
-
-  // Link a person as a new spouse (a fresh union with the proband), optionally
-  // with the marriage date + place captured in the dialog.
-  const linkSpouse = async (spouseId: string, marriage?: MarriageDraft): Promise<void> => {
-    const role =
-      person.sex === 'F'
-        ? { wifeId: person.id, husbandId: spouseId }
-        : { husbandId: person.id, wifeId: spouseId }
-    await window.api.families.create({
-      ...role,
-      childIds: [],
-      marriageDate: marriage?.date ?? null,
-      marriagePlace: marriage?.place ?? null
-    })
-    await refreshFamilies()
-    selectPerson(spouseId)
-  }
-  const addSpouse = async (draft: RelativeDraft): Promise<void> => {
-    const spouse = await window.api.people.create(draft)
-    await linkSpouse(spouse.id, { date: draft.marriageDate ?? null, place: draft.marriagePlace ?? null })
-  }
-
-  // Set a spouse onto the EMPTY side of an existing union (keeps its children +
-  // marriage data). Used when the previous spouse was deleted, leaving a family
-  // with one partner and the kids but no way to re-add a spouse to it.
-  const fillExistingSpouse = async (
-    familyId: string,
-    spouseId: string,
-    marriage?: MarriageDraft
-  ): Promise<void> => {
-    const f = families.find((x) => x.id === familyId)
-    if (!f) return
-    const side: 'husbandId' | 'wifeId' = f.husbandId === person.id ? 'wifeId' : 'husbandId'
-    await window.api.families.update(f.id, {
-      [side]: spouseId,
-      ...(marriage?.date ? { marriageDate: marriage.date } : {}),
-      ...(marriage?.place ? { marriagePlace: marriage.place } : {})
-    })
-    await refreshFamilies()
-    selectPerson(spouseId)
-  }
-  const fillNewSpouse = async (familyId: string, draft: RelativeDraft): Promise<void> => {
-    const spouse = await window.api.people.create(draft)
-    await fillExistingSpouse(familyId, spouse.id, {
-      date: draft.marriageDate ?? null,
-      place: draft.marriagePlace ?? null
-    })
-  }
-
-  // Detach a wrongly-attached spouse WITHOUT deleting the person: only the
-  // couple link is cut. Children stay with the current person (single-parent
-  // family); a union left with no children and no marriage data is removed
-  // entirely so no phantom family lingers. Undo restores the link.
-  const unlinkSpouse = async (f: Family): Promise<void> => {
-    const spouseSide: 'husbandId' | 'wifeId' = f.husbandId === person.id ? 'wifeId' : 'husbandId'
-    const spouseId = f[spouseSide]
-    const spouse = spouseId ? byId.get(spouseId) : undefined
-    const keepFamily =
-      f.childIds.length > 0 || !!f.marriageDate || !!f.marriagePlace || !!f.marriageOrder || !!f.notes
-    if (keepFamily) await window.api.families.update(f.id, { [spouseSide]: null })
-    else await window.api.families.remove(f.id)
-    await refreshFamilies()
-    toastUndo(
-      t('person.spouseUnlinked', { name: spouse ? fullName(spouse) : t('common.unknown') }),
-      t('common.undo'),
-      async () => {
-        if (keepFamily) await window.api.families.update(f.id, { [spouseSide]: spouseId })
-        else
-          await window.api.families.create({
-            husbandId: f.husbandId,
-            wifeId: f.wifeId,
-            childIds: f.childIds,
-            marriageDate: f.marriageDate,
-            marriagePlace: f.marriagePlace,
-            marriageOrder: f.marriageOrder,
-            notes: f.notes
-          })
-        await refreshFamilies()
-      }
-    )
-  }
-
-  // Exclusions for the existing-person pickers.
-  const childExclude = (familyId: string): Set<string> => {
-    const fam = families.find((f) => f.id === familyId)
-    const ex = new Set<string>(fam?.childIds ?? [])
-    if (fam?.husbandId) ex.add(fam.husbandId)
-    if (fam?.wifeId) ex.add(fam.wifeId)
-    return ex
-  }
-  const spouseExclude = ((): Set<string> => {
-    const ex = new Set<string>([person.id])
-    for (const f of families) {
-      if (f.husbandId === person.id && f.wifeId) ex.add(f.wifeId)
-      if (f.wifeId === person.id && f.husbandId) ex.add(f.husbandId)
-    }
-    return ex
-  })()
+  const pairs: (Family | undefined)[] = [...bornInto, ...(morePairs || !bornInto.length ? [undefined] : [])]
+  const people = (list: readonly Person[]): JSX.Element[] =>
+    list.map((p) => <PersonRow key={p.id} person={p} onOpen={() => selectPerson(p.id)} />)
 
   return (
-    <div className="space-y-4">
-      {/* Parents — every family the person is a child of (birth + adoptive…). */}
-      {parentFamilies.map((pf, idx) => (
-        <section key={pf.id}>
-          <div className="mb-1 flex items-center justify-between gap-2">
-            <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              <Users className="h-3.5 w-3.5" /> {t('person.parents')}
-              {parentFamilies.length > 1 && (
-                <span className="font-normal normal-case tracking-normal text-muted-foreground/80">
-                  · {idx + 1}.
-                </span>
-              )}
-            </h4>
-            <span className="flex items-center gap-1.5">
-              {(pf.husbandId || pf.wifeId) && (
-                <button
-                  onClick={() => void swapRoles(pf)}
-                  title={t('person.swapRoles')}
-                  className={cn(
-                    'flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors',
-                    familyRolesMismatched(pf)
-                      ? 'text-amber-500 hover:bg-amber-500/15'
-                      : 'text-muted-foreground/60 hover:bg-accent hover:text-foreground'
-                  )}
-                >
-                  <ArrowLeftRight className="h-3.5 w-3.5" />
-                </button>
-              )}
-              <ChildRelationControls family={pf} childId={person.id} />
-              <button
-                onClick={() => (isEmptyParentPair(pf) ? void removeParentFamily(pf) : setUnlinkingParents(pf))}
-                title={t('person.unlinkParents')}
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:bg-destructive/15 hover:text-destructive"
-              >
-                <Unlink2 className="h-3.5 w-3.5" />
-              </button>
-            </span>
+    <>
+      <SectionCard icon={Users} title={t('person.parentsAndSiblings')} bodyClassName="space-y-3 px-2 pb-3">
+        {pairs.map((family, i) => (
+          <Parents
+            key={family?.id ?? 'open'}
+            person={person}
+            family={family}
+            title={pairs.length > 1 ? `${t('person.parents')} · ${i + 1}.` : t('person.parents')}
+            actions={actions}
+          />
+        ))}
+        {pairs.length < MOST_PARENT_PAIRS && !pairs.includes(undefined) && (
+          <div className="!mt-0 pl-[3.125rem]">
+            <AddButton onClick={() => setMorePairs(true)}>{t('person.addParentPair')}</AddButton>
           </div>
-          <div className="rounded-xl border border-border/40 bg-secondary/40">
-            {([
-              ['husbandId', pf.husbandId, t('person.addFather'), 'M'],
-              ['wifeId', pf.wifeId, t('person.addMother'), 'F']
-            ] as ['husbandId' | 'wifeId', string | null, string, Sex][]).map(([side, pid, addLabel, expected]) => {
-              const parent = pid ? byId.get(pid) : undefined
-              const mismatch = slotMismatch(parent, expected)
-              return parent ? (
-                <div key={side} className="flex items-center gap-1 pr-2">
-                  <div className="min-w-0 flex-1">
-                    <PersonRow p={parent} onClick={() => selectPerson(parent.id)} />
-                  </div>
-                  <span
-                    title={mismatch ? t('person.roleMismatch') : undefined}
-                    className={cn(
-                      'shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide',
-                      mismatch
-                        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                        : 'bg-secondary/70 text-muted-foreground/70'
-                    )}
-                  >
-                    {t(side === 'husbandId' ? 'relation.father' : 'relation.mother')}
-                    {mismatch && ' ⚠'}
-                  </span>
-                </div>
-              ) : (
-                <button
-                  key={side}
-                  onClick={() => setAddingParentTo({ familyId: pf.id, side })}
-                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-primary transition-colors hover:bg-primary/10"
-                >
-                  <UserPlus className="h-4 w-4" /> {addLabel}
-                </button>
-              )
-            })}
-          </div>
-        </section>
-      ))}
-      {/* A second (adoptive / foster) parent family alongside the first. */}
-      {parentFamilies.length > 0 && parentFamilies.length < 3 && (
-        <button
-          onClick={() => void addParentPair()}
-          className="-mt-2 text-[11px] font-medium text-muted-foreground underline-offset-2 hover:text-primary hover:underline"
-        >
-          + {t('person.addParentPair')}
-        </button>
-      )}
-
-      {/* Full siblings (children sharing both parents) */}
-      {fullSiblings.length > 0 && (
-        <section>
-          <h4 className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            <Users className="h-3.5 w-3.5" /> {t('person.siblings')} ({fullSiblings.length})
-          </h4>
-          <div className="rounded-xl border border-border/40 bg-secondary/40">
-            {fullSiblings.map((p) => (
-              <PersonRow key={p.id} p={p} onClick={() => selectPerson(p.id)} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Half-siblings, grouped by the differing parent (e.g. the other mother) */}
-      {halfSiblingGroups.map(({ family, kids, otherParent }) => (
-        <section key={family.id}>
-          <h4 className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            <Users className="h-3.5 w-3.5" /> {t('person.halfSiblings')} ({kids.length})
-            <span className="font-normal normal-case tracking-normal text-muted-foreground/80">
-              · {otherParent ? fullName(otherParent) : t('common.unknown')}
-            </span>
-          </h4>
-          <div className="rounded-xl border border-border/40 bg-secondary/40">
-            {kids.map((p) => (
-              <PersonRow key={p.id} p={p} onClick={() => selectPerson(p.id)} />
-            ))}
-          </div>
-        </section>
-      ))}
-
-      {/* Unions (spouses + children) */}
-      <section>
-        <div className="mb-1 flex items-center justify-between">
-          <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            <Heart className="h-3.5 w-3.5" /> {t('person.spouses')}
-          </h4>
-          <div className="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 gap-1.5 text-xs"
-              onClick={() => setAddingChildLone(true)}
-            >
-              <Baby className="h-3.5 w-3.5" /> {t('person.addChild')}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 gap-1.5 text-xs"
-              onClick={() => setAddingSpouse(true)}
-            >
-              <UserPlus className="h-3.5 w-3.5" /> {t('person.addSpouse')}
-            </Button>
-          </div>
-        </div>
-
-        {unions.length === 0 && (
-          <p className="px-1 py-2 text-xs text-muted-foreground">{t('person.noFamily')}</p>
         )}
-
-        <div className="space-y-3">
-          {unions.map((f) => {
-            const spouseId = f.husbandId === person.id ? f.wifeId : f.husbandId
-            const spouse = spouseId ? byId.get(spouseId) : undefined
-            const children = f.childIds.map((id) => byId.get(id)).filter((p): p is Person => !!p)
-            return (
-              <div key={f.id} className="rounded-xl border border-border/40 bg-secondary/40 p-2">
-                {spouse ? (
-                  <div className="flex items-center gap-1">
-                    <div className="min-w-0 flex-1">
-                      <PersonRow p={spouse} onClick={() => selectPerson(spouse.id)} />
-                    </div>
-                    {/* The spouse's recorded husband/wife slot — visible + swappable,
-                        amber when either partner sits in the wrong-sex slot. */}
-                    <span
-                      title={familyRolesMismatched(f) ? t('person.roleMismatch') : undefined}
-                      className={cn(
-                        'shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide',
-                        familyRolesMismatched(f)
-                          ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                          : 'bg-secondary/70 text-muted-foreground/70'
-                      )}
-                    >
-                      {t(f.husbandId === spouse.id ? 'relation.husband' : 'relation.wife')}
-                      {familyRolesMismatched(f) && ' ⚠'}
-                    </span>
-                    <button
-                      onClick={() => void swapRoles(f)}
-                      title={t('person.swapRoles')}
-                      className={cn(
-                        'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors',
-                        familyRolesMismatched(f)
-                          ? 'text-amber-500 hover:bg-amber-500/15'
-                          : 'text-muted-foreground/60 hover:bg-accent hover:text-foreground'
-                      )}
-                    >
-                      <ArrowLeftRight className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => setUnlinking(f)}
-                      title={t('person.unlinkSpouse')}
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-destructive transition-colors hover:bg-destructive/15"
-                    >
-                      <Unlink2 className="h-5 w-5" />
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-1">
-                    <button
-                      onClick={() => setFillSpouseFor(f.id)}
-                      className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-primary transition-colors hover:bg-primary/10"
-                    >
-                      <UserPlus className="h-4 w-4" /> {t('person.addSpouse')}
-                    </button>
-                    {/* Lone partner in the wrong-sex slot (e.g. a man recorded as
-                        the wife) — the swap moves them to the right role. */}
-                    {slotMismatch(person, f.husbandId === person.id ? 'M' : 'F') && (
-                      <button
-                        onClick={() => void swapRoles(f)}
-                        title={t('person.roleMismatch')}
-                        className="flex h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-amber-500 transition-colors hover:bg-amber-500/15"
-                      >
-                        <ArrowLeftRight className="h-4 w-4" />
-                        <span className="text-[10px] font-semibold uppercase tracking-wide">
-                          {t(f.husbandId === person.id ? 'relation.father' : 'relation.mother')} ⚠
-                        </span>
-                      </button>
-                    )}
-                  </div>
-                )}
-                <MarriageEditor family={f} />
-                {/* Marriage witnesses + union events share one row: while empty
-                    they are just two quiet chips; with content they grow into
-                    full-width blocks. */}
-                <div className="mt-1.5 flex flex-wrap items-start gap-1.5 border-t border-border/40 px-2 pt-1.5">
-                  <PersonWitnesses
-                    ownerType="family"
-                    ownerId={f.id}
-                    title={t('witnesses.marriageTitle')}
-                    excludeIds={[f.husbandId, f.wifeId].filter((x): x is string => !!x)}
-                    compact
-                  />
-                  <FamilyEvents familyId={f.id} compact />
-                </div>
-                <div className="mt-1.5 border-t border-border/40 pt-1.5">
-                  <div className="flex items-center justify-between px-2">
-                    <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-                      <Baby className="h-3 w-3" /> {t('person.children')} ({children.length})
-                    </span>
-                    <button
-                      onClick={() => setAddingChildTo(f.id)}
-                      className="text-[11px] font-medium text-primary hover:underline"
-                    >
-                      + {t('person.addChild')}
-                    </button>
-                  </div>
-                  {children.map((c) => (
-                    <div key={c.id} className="flex items-center gap-1 pr-2">
-                      <div className="min-w-0 flex-1">
-                        <PersonRow p={c} onClick={() => selectPerson(c.id)} />
-                      </div>
-                      <ChildRelationControls family={f} childId={c.id} />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </section>
-
-      <RelativeDialog
-        open={addingChildTo !== null}
-        onOpenChange={(o) => !o && setAddingChildTo(null)}
-        title={t('person.addChildTitle')}
-        defaultSurname={person.surname}
-        withChildRelation
-        onSubmit={(draft) => {
-          if (addingChildTo) void addChild(addingChildTo, draft)
-        }}
-        onPickExisting={(id, _marriage, relation) => {
-          if (addingChildTo) void linkChild(addingChildTo, id, relation)
-        }}
-        excludeIds={addingChildTo ? childExclude(addingChildTo) : undefined}
-      />
-      {/* Fill a missing parent slot of a parent family. */}
-      <RelativeDialog
-        open={addingParentTo !== null}
-        onOpenChange={(o) => !o && setAddingParentTo(null)}
-        title={t(addingParentTo?.side === 'wifeId' ? 'person.addMother' : 'person.addFather')}
-        defaultSex={addingParentTo?.side === 'wifeId' ? 'F' : 'M'}
-        defaultSurname={addingParentTo?.side === 'wifeId' ? '' : person.surname}
-        onSubmit={(draft) => {
-          if (addingParentTo) void fillNewParent(addingParentTo.familyId, addingParentTo.side, draft)
-        }}
-        onPickExisting={(id) => {
-          if (addingParentTo) void fillParent(addingParentTo.familyId, addingParentTo.side, id)
-        }}
-        excludeIds={new Set([person.id])}
-      />
-      {/* Add a child with no spouse → a single-parent family. */}
-      <RelativeDialog
-        open={addingChildLone}
-        onOpenChange={setAddingChildLone}
-        title={t('person.addChildTitle')}
-        defaultSurname={person.surname}
-        withChildRelation
-        onSubmit={(draft) => void addChildLone(draft)}
-        onPickExisting={(id, _marriage, relation) => void linkChildLone(id, relation)}
-        excludeIds={new Set([person.id])}
-      />
-      <RelativeDialog
-        open={addingSpouse}
-        onOpenChange={setAddingSpouse}
-        title={t('person.addSpouseTitle')}
-        defaultSex={person.sex === 'F' ? 'M' : person.sex === 'M' ? 'F' : 'U'}
-        withMarriage
-        onSubmit={(draft) => void addSpouse(draft)}
-        onPickExisting={(id, marriage) => void linkSpouse(id, marriage)}
-        excludeIds={spouseExclude}
-      />
-      {/* Fill the empty partner slot of an existing union (keeps its children). */}
-      <RelativeDialog
-        open={fillSpouseFor !== null}
-        onOpenChange={(o) => !o && setFillSpouseFor(null)}
-        title={t('person.addSpouseTitle')}
-        defaultSex={person.sex === 'F' ? 'M' : person.sex === 'M' ? 'F' : 'U'}
-        withMarriage
-        onSubmit={(draft) => {
-          if (fillSpouseFor) void fillNewSpouse(fillSpouseFor, draft)
-        }}
-        onPickExisting={(id, marriage) => {
-          if (fillSpouseFor) void fillExistingSpouse(fillSpouseFor, id, marriage)
-        }}
-        excludeIds={spouseExclude}
-      />
-
-      {unlinkingParents && (
-        <ConfirmDialog
-          open={!!unlinkingParents}
-          onOpenChange={(o) => !o && setUnlinkingParents(null)}
-          title={t('person.unlinkParentsTitle', { name: fullName(person) })}
-          confirmLabel={t('person.unlinkParents')}
-          onConfirm={() => {
-            const f = unlinkingParents
-            setUnlinkingParents(null)
-            if (f) void removeParentFamily(f)
-          }}
-        >
-          <p>{t('person.unlinkParentsBody')}</p>
-        </ConfirmDialog>
-      )}
-
-      {unlinking && (() => {
-        const sid = unlinking.husbandId === person.id ? unlinking.wifeId : unlinking.husbandId
-        const sp = sid ? byId.get(sid) : undefined
-        return (
-          <ConfirmDialog
-            open={!!unlinking}
-            onOpenChange={(o) => !o && setUnlinking(null)}
-            title={t('person.unlinkSpouseTitle', { name: sp ? fullName(sp) : t('common.unknown') })}
-            confirmLabel={t('person.unlinkSpouse')}
-            onConfirm={() => {
-              const f = unlinking
-              setUnlinking(null)
-              if (f) void unlinkSpouse(f)
-            }}
+        {siblings.length > 0 && (
+          <Group title={`${t('person.siblings')} · ${siblings.length}`}>{people(siblings)}</Group>
+        )}
+        {half.map(({ family, otherParent, children }) => (
+          <Group
+            key={family.id}
+            title={`${t('person.halfSiblings')} · ${children.length} – ${
+              otherParent ? fullName(otherParent) : t('common.unknown')
+            }`}
           >
-            <p>{t('person.unlinkSpouseBody')}</p>
-            {unlinking.childIds.length > 0 && (
-              <p className="mt-2 text-xs text-muted-foreground">
-                {t('person.unlinkSpouseChildren', { count: unlinking.childIds.length })}
-              </p>
+            {people(children)}
+          </Group>
+        ))}
+      </SectionCard>
+
+      <SectionCard
+        icon={Heart}
+        tone="family"
+        title={t('person.spousesAndChildren')}
+        note={!unions.length && t('person.noFamily')}
+        aside={
+          <div className="flex">
+            <AddButton onClick={() => setAdding(partnerPlace(person))}>{t('person.addSpouse')}</AddButton>
+            {!unions.length && (
+              <AddButton onClick={() => setAdding(childPlace(person))}>{t('person.addChild')}</AddButton>
             )}
-          </ConfirmDialog>
-        )
-      })()}
-    </div>
+          </div>
+        }
+        bodyClassName="divide-y divide-border/60 px-2 pb-3 [&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0"
+      >
+        {unions.map((union) => (
+          <Couple key={union.family.id} person={person} union={union} actions={actions} />
+        ))}
+        {unions.length > 0 && (
+          <div>
+            <AddButton onClick={() => setAdding(childPlace(person))}>{t('person.addChildElsewhere')}</AddButton>
+          </div>
+        )}
+      </SectionCard>
+
+      <FadeOut>
+        {adding && (
+          <AddRelativeDialog
+            place={adding}
+            onAdded={(id) => {
+              setMorePairs(false)
+              // A partner or a child is somebody to write about next; the parents are
+              // more often added one after the other.
+              if (adding.kind === 'partner' || adding.kind === 'child') selectPerson(id)
+            }}
+            onClose={() => setAdding(null)}
+          />
+        )}
+      </FadeOut>
+      <FadeOut>
+        {editing && (
+          <MarriageDialog
+            family={editing}
+            couple={[editing.husbandId, editing.wifeId]
+              .map((id) => {
+                const partner = peopleById.get(id ?? '')
+                return partner ? fullName(partner) : t('common.unknown')
+              })
+              .join(' & ')}
+            onClose={() => setEditing(null)}
+          />
+        )}
+      </FadeOut>
+      <FadeOut>{relating && <ChildRelationDialog {...relating} onClose={() => setRelating(null)} />}</FadeOut>
+    </>
   )
 }

@@ -1,10 +1,10 @@
 import type Database from 'better-sqlite3'
 import { getDb } from './connection'
-import { repairFamilies } from './familyRepair'
-import { AppSettings, Aliases, Families, People } from './repo'
+import { OWNED, repairFamilies } from './familyRepair'
+import { AppSettings, Aliases, columnsPointingTo, Families, insertRows, People } from './repo'
 import { norm, sameNameForDup } from '@shared/nameMatch'
 import { birthDateRelation } from './dupDate'
-import type { DuplicateCandidate, MergeResolution, MergeResult, Person } from '@shared/types'
+import type { DuplicateCandidate, MergeResolution, MergeResult, Person, SnapshotRow } from '@shared/types'
 import { displayName, patronymicsDiffer } from '@shared/personName'
 
 /**
@@ -172,56 +172,105 @@ export function restoreMerge(key: string): void {
 
 // ---------------- Merge ----------------
 
-type Row = Record<string, unknown>
-const ph = (arr: unknown[]): string => arr.map(() => '?').join(',')
+type Row = SnapshotRow['row']
+
 const setAudit = (db: Database.Database, on: boolean): void => {
   db.prepare('UPDATE audit_state SET enabled = ? WHERE id = 1').run(on ? 1 : 0)
 }
-const insertRow = (db: Database.Database, table: string, row: Row): void => {
-  const cols = Object.keys(row)
-  db.prepare(`INSERT OR IGNORE INTO ${table} (${cols.join(',')}) VALUES (${ph(cols)})`).run(...cols.map((c) => row[c]))
-}
-const updateByPk = (db: Database.Database, table: string, row: Row, pk: string[]): void => {
-  const set = Object.keys(row).filter((c) => !pk.includes(c))
-  db.prepare(`UPDATE ${table} SET ${set.map((c) => `${c}=?`).join(',')} WHERE ${pk.map((c) => `${c}=?`).join(' AND ')}`).run(
-    ...set.map((c) => row[c]),
-    ...pk.map((c) => row[c])
-  )
+
+/** Every column that says whom a row is about: those the database knows of, and those
+ *  that can hold the id of something else as well. */
+const mentions = (db: Database.Database): { table: string; column: string; only?: string }[] => [
+  ...columnsPointingTo(db, 'people'),
+  ...OWNED.map((table) => ({ table, column: 'owner_id', only: "owner_type = 'person'" })),
+  { table: 'board_nodes', column: 'ref_id' }
+]
+
+/** Every row about these people, and about these families of theirs. */
+function rowsAbout(db: Database.Database, people: string[], families: string[]): SnapshotRow[] {
+  const find = (table: string, column: string, ids: string[], only = '1'): SnapshotRow[] =>
+    (db.prepare(`SELECT * FROM ${table} WHERE ${column} IN (${ids.map(() => '?').join()}) AND ${only}`).all(...ids) as Row[]).map(
+      (row) => ({ table, row })
+    )
+  return [
+    ...find('people', 'id', people),
+    ...find('families', 'id', families),
+    ...find('family_children', 'family_id', families),
+    ...OWNED.flatMap((table) => find(table, 'owner_id', families, "owner_type = 'family'")),
+    ...mentions(db).flatMap(({ table, column, only }) => find(table, column, people, only))
+  ]
 }
 
-/** Captures the full prior state of every row a merge of (S, V) will touch. */
-function captureSnapshot(db: Database.Database, S: string, V: string): Row {
-  const grab = (sql: string, ...args: unknown[]): Row[] => db.prepare(sql).all(...args) as Row[]
-  const affectedFamilyIds = grab(
-    'SELECT id FROM families WHERE husband_id IN (?,?) OR wife_id IN (?,?)',
-    S, V, S, V
-  ).map((r) => r.id as string)
-  const famIn = affectedFamilyIds.length ? `OR family_id IN (${ph(affectedFamilyIds)})` : ''
-  return {
-    survivorId: S,
-    victimId: V,
-    affectedFamilyIds,
-    people: {
-      survivor: db.prepare('SELECT * FROM people WHERE id=?').get(S) as Row,
-      victim: db.prepare('SELECT * FROM people WHERE id=?').get(V) as Row
-    },
-    families: affectedFamilyIds.length ? grab(`SELECT * FROM families WHERE id IN (${ph(affectedFamilyIds)})`, ...affectedFamilyIds) : [],
-    familyChildren: grab(`SELECT * FROM family_children WHERE child_id IN (?,?) ${famIn}`, S, V, ...affectedFamilyIds),
-    personDocuments: grab('SELECT * FROM person_documents WHERE person_id IN (?,?)', S, V),
-    citations: grab("SELECT * FROM citations WHERE owner_type='person' AND owner_id IN (?,?)", S, V),
-    noteLinks: grab("SELECT * FROM note_links WHERE owner_type='person' AND owner_id IN (?,?)", S, V),
-    aliases: grab('SELECT * FROM aliases WHERE person_id IN (?,?)', S, V),
-    occupations: grab('SELECT * FROM occupations WHERE person_id IN (?,?)', S, V),
-    godparents: grab('SELECT * FROM godparents WHERE person_id IN (?,?) OR godparent_id IN (?,?)', S, V, S, V),
-    events: grab("SELECT * FROM events WHERE owner_type='person' AND owner_id IN (?,?)", S, V),
-    researchLogs: grab('SELECT * FROM research_logs WHERE person_id IN (?,?)', S, V),
-    voiceNotes: grab('SELECT * FROM voice_notes WHERE person_id IN (?,?)', S, V),
-    famousVerdicts: grab('SELECT * FROM famous_verdicts WHERE person_id IN (?,?)', S, V),
-    boardNodes: grab('SELECT * FROM board_nodes WHERE ref_id IN (?,?)', S, V),
-    defaultRoot: AppSettings.get('default_root_person_id')
+/** The columns that tell the rows of a table apart. */
+function keysOf(db: Database.Database): (table: string) => string[] {
+  const known = new Map<string, string[]>()
+  return (table) => {
+    const keys =
+      known.get(table) ??
+      (db.prepare(`PRAGMA table_info("${table}")`).all() as { name: string; pk: number }[])
+        .filter((column) => column.pk)
+        .map((column) => column.name)
+    known.set(table, keys)
+    return keys
   }
 }
 
+/** What leads from one state back to an earlier one. Whatever is added or changed
+ *  elsewhere in the meantime stays as it is. */
+interface WayBack {
+  /** Was not there before (only what identifies it). */
+  made: SnapshotRow[]
+  /** Is not there any more. */
+  gone: SnapshotRow[]
+  /** Has changed (what identifies it, and the former values). */
+  changed: SnapshotRow[]
+}
+
+function wayBack(db: Database.Database, before: SnapshotRow[], now: SnapshotRow[]): WayBack {
+  const keys = keysOf(db)
+  const only = (row: Row, columns: string[]): Row => Object.fromEntries(columns.map((c) => [c, row[c]]))
+  const byKey = (rows: SnapshotRow[]): Map<string, SnapshotRow> =>
+    new Map(rows.map((entry) => [JSON.stringify([entry.table, only(entry.row, keys(entry.table))]), entry]))
+  const [then, today] = [byKey(before), byKey(now)]
+  return {
+    made: [...today].filter(([key]) => !then.has(key)).map(([, { table, row }]) => ({ table, row: only(row, keys(table)) })),
+    gone: [...then].filter(([key]) => !today.has(key)).map(([, entry]) => entry),
+    changed: [...then].flatMap(([key, { table, row }]) => {
+      const other = today.get(key)?.row
+      const columns = other ? Object.keys(row).filter((c) => row[c] !== other[c]) : []
+      return columns.length ? [{ table, row: only(row, [...keys(table), ...columns]) }] : []
+    })
+  }
+}
+
+function goBack(db: Database.Database, { made, gone, changed }: WayBack): void {
+  const keys = keysOf(db)
+  const which = (table: string): string => keys(table).map((c) => `${c} = @${c}`).join(' AND ')
+  for (const { table, row } of made) db.prepare(`DELETE FROM ${table} WHERE ${which(table)}`).run(row)
+  insertRows(db, gone)
+  for (const { table, row } of changed) {
+    const columns = Object.keys(row).filter((c) => !keys(table).includes(c))
+    try {
+      db.prepare(`UPDATE ${table} SET ${columns.map((c) => `${c} = @${c}`).join()} WHERE ${which(table)}`).run(row)
+    } catch {
+      // It belonged to somebody who was deleted since.
+    }
+  }
+}
+
+/** The survivor with the choices made, and with what nobody was asked about where they
+ *  have nothing of their own: call name, notes to a date, FamilySearch ID, confidential … */
+function joined(survivor: Person, victim: Person, resolution: MergeResolution): Person {
+  const additions = Object.entries(victim).filter(
+    ([field, value]) => value && !survivor[field as keyof Person] && field !== 'verified'
+  )
+  const person: Person = { ...survivor, ...Object.fromEntries(additions), ...resolution }
+  // How a photo is cropped goes with the photo.
+  const photoOf = person.profilePhotoId === survivor.profilePhotoId ? survivor : victim
+  return { ...person, profilePhotoCrop: photoOf.profilePhotoCrop }
+}
+
+/** Makes one person of two: whatever is about the victim is about the survivor from now on. */
 export function mergePeople(survivorId: string, victimId: string, resolution: MergeResolution): MergeResult {
   if (survivorId === victimId) throw new Error('cannot merge a person with itself')
   const db = getDb()
@@ -229,134 +278,105 @@ export function mergePeople(survivorId: string, victimId: string, resolution: Me
   const victim = People.get(victimId)
   if (!survivor || !victim) throw new Error('person not found')
 
-  const snapshot = captureSnapshot(db, survivorId, victimId)
-  const moved = { families: 0, children: 0, documents: 0, events: 0, citations: 0, other: 0 }
-  let seq = 0
+  const both = [survivorId, victimId]
+  const families = (
+    db.prepare('SELECT id FROM families WHERE husband_id IN (?, ?) OR wife_id IN (?, ?)').all(...both, ...both) as { id: string }[]
+  ).map((family) => family.id)
+  const before = rowsAbout(db, both, families)
+  const defaultRoot = AppSettings.get('default_root_person_id')
+  let auditSeq = 0
 
   setAudit(db, false)
   try {
     db.transaction(() => {
-      // 1. Survivor keeps the chosen field values.
-      People.update(survivorId, resolution as Parameters<typeof People.update>[1])
-      // 2. Preserve the victim's name as an alias of the survivor.
-      const vg = victim.givenName.trim()
-      const vs = victim.surname.trim()
-      const dup = db.prepare('SELECT 1 FROM aliases WHERE person_id=? AND given_name=? AND surname=?').get(survivorId, vg, vs)
-      const sameName = vg === survivor.givenName.trim() && vs === survivor.surname.trim()
-      if ((vg || vs) && !dup && !sameName) {
-        Aliases.create(survivorId, { givenName: vg, surname: vs, kind: 'aka' })
-        moved.other++
+      People.update(survivorId, joined(survivor, victim, resolution))
+
+      for (const { table, column, only = '1' } of mentions(db)) {
+        db.prepare(`UPDATE OR IGNORE ${table} SET ${column} = ? WHERE ${column} = ? AND ${only}`).run(survivorId, victimId)
+        // What is left the survivor has already.
+        db.prepare(`DELETE FROM ${table} WHERE ${column} = ? AND ${only}`).run(victimId)
       }
-      // 3. Families (husband/wife) + guard against an accidental self-marriage.
-      moved.families += db.prepare('UPDATE families SET husband_id=? WHERE husband_id=?').run(survivorId, victimId).changes
-      moved.families += db.prepare('UPDATE families SET wife_id=? WHERE wife_id=?').run(survivorId, victimId).changes
-      db.prepare('UPDATE families SET wife_id=NULL WHERE husband_id=? AND wife_id=?').run(survivorId, survivorId)
-      // 4. Children (dedupe rows that would collide on the composite PK).
-      moved.children += db.prepare('UPDATE OR IGNORE family_children SET child_id=? WHERE child_id=?').run(survivorId, victimId).changes
-      db.prepare('DELETE FROM family_children WHERE child_id=?').run(victimId)
-      // 5. Attachments / facts.
-      moved.documents += db.prepare('UPDATE OR IGNORE person_documents SET person_id=? WHERE person_id=?').run(survivorId, victimId).changes
-      db.prepare('DELETE FROM person_documents WHERE person_id=?').run(victimId)
-      moved.citations += db.prepare("UPDATE citations SET owner_id=? WHERE owner_type='person' AND owner_id=?").run(survivorId, victimId).changes
-      db.prepare("UPDATE OR IGNORE note_links SET owner_id=? WHERE owner_type='person' AND owner_id=?").run(survivorId, victimId)
-      db.prepare("DELETE FROM note_links WHERE owner_type='person' AND owner_id=?").run(victimId)
-      db.prepare('UPDATE aliases SET person_id=? WHERE person_id=?').run(survivorId, victimId)
-      db.prepare('UPDATE occupations SET person_id=? WHERE person_id=?').run(survivorId, victimId)
-      // Godparents — repoint BOTH directions, then drop the victim's leftovers and
-      // any self-link the merge would create.
-      db.prepare('UPDATE OR IGNORE godparents SET person_id=? WHERE person_id=?').run(survivorId, victimId)
-      db.prepare('UPDATE OR IGNORE godparents SET godparent_id=? WHERE godparent_id=?').run(survivorId, victimId)
-      db.prepare('DELETE FROM godparents WHERE person_id=? OR godparent_id=? OR person_id=godparent_id').run(victimId, victimId)
-      moved.events += db.prepare("UPDATE events SET owner_id=? WHERE owner_type='person' AND owner_id=?").run(survivorId, victimId).changes
-      db.prepare('UPDATE research_logs SET person_id=? WHERE person_id=?').run(survivorId, victimId)
-      // Recordings follow the survivor (the victim row's delete would cascade them away).
-      db.prepare('UPDATE voice_notes SET person_id=? WHERE person_id=?').run(survivorId, victimId)
-      db.prepare('UPDATE OR IGNORE famous_verdicts SET person_id=? WHERE person_id=?').run(survivorId, victimId)
-      db.prepare('DELETE FROM famous_verdicts WHERE person_id=?').run(victimId)
-      db.prepare('UPDATE board_nodes SET ref_id=? WHERE ref_id=?').run(survivorId, victimId)
-      if (snapshot.defaultRoot === victimId) AppSettings.set('default_root_person_id', survivorId)
-      // 6. Drop the victim.
-      db.prepare('DELETE FROM people WHERE id=?').run(victimId)
-      // 6b. Merging two people who shared a spouse leaves the survivor married to
-      // the same partner twice (and any single-partner leftovers). Fold those —
-      // scoped to the survivor so the merge stays fully reversible via undo.
-      moved.families += repairFamilies(db, survivorId)
-      // 7. One reversible audit record carrying the whole snapshot.
-      const res = db
-        .prepare("INSERT INTO audit_log (entity, table_name, entity_id, action, label, before) VALUES ('merge','__merge__',?, 'update', ?, ?)")
-        .run(survivorId, `${name(victim)} → ${name(survivor)}`, JSON.stringify(snapshot))
-      seq = Number(res.lastInsertRowid)
+      // Nobody is their own partner, godparent, witness or guest.
+      for (const sql of [
+        'UPDATE families SET wife_id = NULL WHERE husband_id = @id AND wife_id = @id',
+        'DELETE FROM godparents WHERE person_id = @id AND godparent_id = @id',
+        "DELETE FROM witnesses WHERE owner_type = 'person' AND owner_id = @id AND witness_id = @id",
+        'DELETE FROM fact_participants WHERE person_id = @id AND participant_id = @id',
+        "DELETE FROM event_participants WHERE person_id = @id AND event_id IN (SELECT id FROM events WHERE owner_type = 'person' AND owner_id = @id)"
+      ])
+        db.prepare(sql).run({ id: survivorId })
+
+      // The victim's name lives on as another name of the survivor.
+      const [given, surname] = [victim.givenName.trim(), victim.surname.trim()]
+      const known =
+        (given === survivor.givenName.trim() && surname === survivor.surname.trim()) ||
+        db.prepare('SELECT 1 FROM aliases WHERE person_id = ? AND given_name = ? AND surname = ?').get(survivorId, given, surname)
+      if ((given || surname) && !known) Aliases.create(survivorId, { givenName: given, surname, kind: 'aka' })
+
+      if (defaultRoot === victimId) AppSettings.set('default_root_person_id', survivorId)
+      db.prepare('DELETE FROM people WHERE id = ?').run(victimId)
+      // Both may have been married to the same partner, who would now be there twice.
+      repairFamilies(db, survivorId)
+
+      const snapshot = { survivorId, victimId, defaultRoot, ...wayBack(db, before, rowsAbout(db, both, families)) }
+      auditSeq = Number(
+        db
+          .prepare("INSERT INTO audit_log (entity, table_name, entity_id, action, label, before) VALUES ('merge', '__merge__', ?, 'update', ?, ?)")
+          .run(survivorId, `${name(victim)} → ${name(survivor)}`, JSON.stringify(snapshot)).lastInsertRowid
+      )
     })()
   } finally {
     setAudit(db, true)
   }
-  return { survivorId, auditSeq: seq, moved }
+  return { survivorId, auditSeq }
 }
 
-/** Reverses a merge from its captured snapshot (called by the audit-log undo). */
-export function undoMerge(snapshot: Row): void {
-  const db = getDb()
-  const S = snapshot.survivorId as string
-  const V = snapshot.victimId as string
-  const people = snapshot.people as { survivor: Row; victim: Row }
-  const list = (k: string): Row[] => (snapshot[k] as Row[]) ?? []
-  const affected = (snapshot.affectedFamilyIds as string[]) ?? []
+/** What earlier versions remembered of a merge: all that was about the two, by table. */
+const OLD_TABLES: Record<string, string> = {
+  families: 'families',
+  familyChildren: 'family_children',
+  personDocuments: 'person_documents',
+  citations: 'citations',
+  noteLinks: 'note_links',
+  aliases: 'aliases',
+  occupations: 'occupations',
+  godparents: 'godparents',
+  events: 'events',
+  researchLogs: 'research_logs',
+  voiceNotes: 'voice_notes',
+  famousVerdicts: 'famous_verdicts',
+  boardNodes: 'board_nodes'
+}
 
+function wayBackFromOld(db: Database.Database, old: Record<string, unknown>): WayBack {
+  const names = Object.keys(OLD_TABLES).filter((key) => Array.isArray(old[key]))
+  const { survivor, victim } = old.people as { survivor: Row; victim: Row }
+  const before: SnapshotRow[] = [
+    { table: 'people', row: victim },
+    { table: 'people', row: survivor },
+    ...names.flatMap((key) => (old[key] as Row[]).map((row) => ({ table: OLD_TABLES[key], row })))
+  ]
+  const known = new Set(['people', ...names.map((key) => OLD_TABLES[key])])
+  const cards = new Set(before.filter(({ table }) => table === 'board_nodes').map(({ row }) => row.id))
+  const now = rowsAbout(db, [old.survivorId, old.victimId] as string[], (old.affectedFamilyIds as string[]) ?? [])
+  return wayBack(
+    db,
+    before,
+    // They said nothing about other tables, nor about what belongs to a family.
+    now.filter(
+      ({ table, row }) => known.has(table) && row.owner_type !== 'family' && (table !== 'board_nodes' || cards.has(row.id))
+    )
+  )
+}
+
+/** Reverses a merge from what its audit entry remembers. */
+export function undoMerge(snapshot: Record<string, unknown>): void {
+  const db = getDb()
   setAudit(db, false)
   try {
     db.transaction(() => {
-      // Re-create the victim first so every FK below resolves, then restore S.
-      insertRow(db, 'people', people.victim)
-      updateByPk(db, 'people', people.survivor, ['id'])
-
-      if (affected.length) db.prepare(`DELETE FROM families WHERE id IN (${ph(affected)})`).run(...affected)
-      for (const r of list('families')) insertRow(db, 'families', r)
-
-      // Clear every child link in the affected families (not just S/V as a
-      // child) so a merge that de-duplicated couples — moving other children
-      // between those families — restores exactly from the snapshot.
-      if (affected.length)
-        db.prepare(`DELETE FROM family_children WHERE child_id IN (?,?) OR family_id IN (${ph(affected)})`).run(S, V, ...affected)
-      else db.prepare('DELETE FROM family_children WHERE child_id IN (?,?)').run(S, V)
-      for (const r of list('familyChildren')) insertRow(db, 'family_children', r)
-
-      db.prepare('DELETE FROM person_documents WHERE person_id IN (?,?)').run(S, V)
-      for (const r of list('personDocuments')) insertRow(db, 'person_documents', r)
-
-      db.prepare("DELETE FROM citations WHERE owner_type='person' AND owner_id IN (?,?)").run(S, V)
-      for (const r of list('citations')) insertRow(db, 'citations', r)
-
-      db.prepare("DELETE FROM note_links WHERE owner_type='person' AND owner_id IN (?,?)").run(S, V)
-      for (const r of list('noteLinks')) insertRow(db, 'note_links', r)
-
-      db.prepare('DELETE FROM aliases WHERE person_id IN (?,?)').run(S, V)
-      for (const r of list('aliases')) insertRow(db, 'aliases', r)
-
-      db.prepare('DELETE FROM occupations WHERE person_id IN (?,?)').run(S, V)
-      for (const r of list('occupations')) insertRow(db, 'occupations', r)
-
-      db.prepare('DELETE FROM godparents WHERE person_id IN (?,?) OR godparent_id IN (?,?)').run(S, V, S, V)
-      for (const r of list('godparents')) insertRow(db, 'godparents', r)
-
-      db.prepare("DELETE FROM events WHERE owner_type='person' AND owner_id IN (?,?)").run(S, V)
-      for (const r of list('events')) insertRow(db, 'events', r)
-
-      db.prepare('DELETE FROM research_logs WHERE person_id IN (?,?)').run(S, V)
-      for (const r of list('researchLogs')) insertRow(db, 'research_logs', r)
-
-      // Older merge snapshots carry no voice notes — leave the table alone then.
-      if (Array.isArray(snapshot.voiceNotes)) {
-        db.prepare('DELETE FROM voice_notes WHERE person_id IN (?,?)').run(S, V)
-        for (const r of list('voiceNotes')) insertRow(db, 'voice_notes', r)
-      }
-
-      db.prepare('DELETE FROM famous_verdicts WHERE person_id IN (?,?)').run(S, V)
-      for (const r of list('famousVerdicts')) insertRow(db, 'famous_verdicts', r)
-
-      // Board nodes were only re-pointed (not deleted) → just restore ref_id.
-      for (const r of list('boardNodes')) db.prepare('UPDATE board_nodes SET ref_id=? WHERE id=?').run(r.ref_id ?? null, r.id)
-
-      AppSettings.set('default_root_person_id', (snapshot.defaultRoot as string | null) ?? null)
+      goBack(db, 'gone' in snapshot ? (snapshot as unknown as WayBack) : wayBackFromOld(db, snapshot))
+      if (snapshot.defaultRoot === snapshot.victimId) AppSettings.set('default_root_person_id', snapshot.victimId as string)
     })()
   } finally {
     setAudit(db, true)

@@ -1,9 +1,20 @@
 import { create } from 'zustand'
 import { toast } from 'sonner'
 import i18n from '@/i18n'
-import type { Alias, DocumentRecord, Family, GedcomImportResult, Person, ResearchLog, Todo } from '@shared/types'
+import type {
+  Alias,
+  DocumentRecord,
+  Family,
+  GedcomImportResult,
+  Occupation,
+  Person,
+  ResearchLog,
+  Todo
+} from '@shared/types'
 import { isFamilySearchId } from '@/lib/familySearchSearch'
+import { FS_AUTH_CHANGED_EVENT } from '@/lib/fsSession'
 import { fullName } from '@/lib/utils'
+import { VIEW_META } from '@/lib/viewMeta'
 
 export type View =
   | 'board'
@@ -22,7 +33,6 @@ export type View =
   | 'todos'
   | 'audit'
   | 'calendar'
-  | 'changelog'
   | 'profile'
   | 'settings'
   | 'plugin'
@@ -87,11 +97,13 @@ interface AppState {
   todos: Todo[]
   /** To-dos grouped by attached person id — derived from `todos`. */
   todosByPerson: Map<string, Todo[]>
-  /** Person ids that have at least one occupation row (occupations live in their
-   *  own table, not the people.occupation column) — used by the quality scoring. */
+  /** Every occupation row (they live in their own table, not in the
+   *  people.occupation column)… */
+  occupations: Occupation[]
+  /** …and the people who have at least one, for the quality scoring. */
   occupationPersonIds: Set<string>
-  /** Bumped after a FamilySearch single-person sync so per-person panels that
-   *  fetch their own lists (events, sources) re-load the merged facts. */
+  /** Bumped when a person's events, occupations, sources or the like changed somewhere else,
+   *  so that the lists on show are read again. */
   personSyncNonce: number
   /** Bumped whenever a person's sources (documents OR citations) change, so the
    *  tree re-fetches its server-computed per-person source count live. */
@@ -196,8 +208,6 @@ interface AppState {
   fsImport: { running: boolean; phase: string; name: string; count: number; people: number; families: number } | null
   startFsImport: (opts: { ascend: number; childrenDepth: number; depth?: number; treeId?: string; root?: string; maxPersons?: number; keepRoot?: boolean }) => Promise<void>
   clearFsImport: () => void
-  fsImportExpanded: boolean
-  setFsImportExpanded: (v: boolean) => void
 }
 
 // Exposed for e2e/debug probes (drive store state from Playwright).
@@ -210,6 +220,11 @@ function indexPeople(people: Person[]): Map<string, Person> {
   for (const p of people) m.set(p.id, p)
   return m
 }
+
+const indexOccupations = (occupations: Occupation[]): Pick<AppState, 'occupations' | 'occupationPersonIds'> => ({
+  occupations,
+  occupationPersonIds: new Set(occupations.map((o) => o.personId))
+})
 
 function indexResearch(logs: ResearchLog[]): Map<string, ResearchLog[]> {
   const m = new Map<string, ResearchLog[]>()
@@ -238,6 +253,9 @@ function indexTodos(todos: Todo[]): Map<string, Todo[]> {
 
 const TABS_KEY = 'tm.tabs'
 
+/** Where the first person can be entered at once. */
+const FIRST_VIEW: View = 'tree'
+
 function loadTabs(): { view: View; tabs: Tab[]; activeTabId: string | null } {
   try {
     const parsed = JSON.parse(localStorage.getItem(TABS_KEY) || 'null')
@@ -245,7 +263,7 @@ function loadTabs(): { view: View; tabs: Tab[]; activeTabId: string | null } {
       const tabs = (Array.isArray(parsed.tabs) ? parsed.tabs : []).filter(
         (t: Tab) => t && t.kind === 'person' && typeof t.ref === 'string'
       ) as Tab[]
-      const view: View = typeof parsed.view === 'string' && parsed.view !== 'profile' ? parsed.view : 'board'
+      const view: View = parsed.view in VIEW_META && parsed.view !== 'profile' ? parsed.view : FIRST_VIEW
       const activeTabId =
         typeof parsed.activeTabId === 'string' && tabs.some((t) => t.id === parsed.activeTabId)
           ? (parsed.activeTabId as string)
@@ -255,7 +273,7 @@ function loadTabs(): { view: View; tabs: Tab[]; activeTabId: string | null } {
   } catch {
     /* corrupt → default */
   }
-  return { view: 'board', tabs: [], activeTabId: null }
+  return { view: FIRST_VIEW, tabs: [], activeTabId: null }
 }
 
 function persistTabs(view: View, tabs: Tab[], activeTabId: string | null): void {
@@ -282,6 +300,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   researchByPerson: new Map(),
   todos: [],
   todosByPerson: new Map(),
+  occupations: [],
   occupationPersonIds: new Set(),
   personSyncNonce: 0,
   sourcesNonce: 0,
@@ -485,7 +504,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       researchByPerson: indexResearch(researchLogs),
       todos,
       todosByPerson: indexTodos(todos),
-      occupationPersonIds: new Set(occupations.map((o) => o.personId)),
+      ...indexOccupations(occupations),
       defaultRootId,
       treeRootId,
       loading: false,
@@ -499,8 +518,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   refreshFamilies: async () => set({ families: await window.api.families.list() }),
   refreshDocuments: async () => set({ documents: await window.api.documents.list() }),
   refreshOccupations: async () => {
-    const occs = await window.api.occupations.all().catch(() => [])
-    set({ occupationPersonIds: new Set(occs.map((o) => o.personId)) })
+    set(indexOccupations(await window.api.occupations.all().catch(() => [])))
   },
   refreshAliases: async () => set({ aliases: await window.api.aliases.all() }),
   bumpPersonSync: () => set((s) => ({ personSyncNonce: s.personSyncNonce + 1 })),
@@ -544,12 +562,10 @@ export const useAppStore = create<AppState>((set, get) => ({
         : {}
     ),
   fsImport: null,
-  fsImportExpanded: false,
-  setFsImportExpanded: (v) => set({ fsImportExpanded: v }),
-  clearFsImport: () => set({ fsImport: null, fsImportExpanded: false }),
+  clearFsImport: () => set({ fsImport: null }),
   startFsImport: async (opts) => {
     if (get().fsImport?.running) return
-    set({ fsImport: { running: true, phase: 'auth', name: '', count: 0, people: 0, families: 0 }, fsImportExpanded: false })
+    set({ fsImport: { running: true, phase: 'auth', name: '', count: 0, people: 0, families: 0 } })
     // Live status → store; the tree view reads it and refreshes as data lands.
     const off = window.api.familysearch.onStatus?.((st) => {
       set((s) =>
@@ -590,7 +606,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       // the generic error state.
       if (String((e as Error)?.message ?? e).includes('FS_SESSION_EXPIRED')) {
         toast.error(i18n.t('fs.sessionExpired'))
-        window.dispatchEvent(new Event('fs-auth-changed'))
+        window.dispatchEvent(new Event(FS_AUTH_CHANGED_EVENT))
       }
       set((s) => (s.fsImport ? { fsImport: { ...s.fsImport, running: false, phase: 'error' } } : {}))
     } finally {

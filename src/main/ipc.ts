@@ -1,6 +1,6 @@
 import { refreshFsPerson } from './fsPersonSync'
 import { app, BrowserWindow, dialog, ipcMain, shell, type WebContents } from 'electron'
-import { existsSync, readFileSync } from 'fs'
+import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { basename, join } from 'path'
 import { randomUUID } from 'crypto'
 import { Channels } from '@shared/ipc'
@@ -22,7 +22,6 @@ import {
   Places,
   Witnesses,
   type WitnessOwnerType,
-  Notes,
   Events,
   Occupations,
   Collaborations,
@@ -34,18 +33,16 @@ import {
 import { buildTree } from './db/tree'
 import { buildPedigree, buildPersonDescendants, buildUnionCouple } from './db/pedigree'
 import { detectKinship } from './db/kinship'
-import { exportTreeImage, exportHtmlPdf, exportTemplatePng, printTemplateHtml, templateExportDialogTitle } from './treeExport'
+import { exportTreeImage, exportHtmlPdf, exportTemplatePng, printTemplateHtml } from './treeExport'
 import { registerRegionsIpc } from './regionsIpc'
-import { buildMapMarkers } from './db/mapData'
 import { buildAtlasPoints } from './db/atlasData'
 import { getApiConfig, getApiStatus, notifyDataChanged, regenerateApiToken, restartApiServer, setApiConfig } from './api/server'
 import { installPluginZip, listPlugins, pluginPanelInfo, removePlugin, setPluginEnabled } from './plugins'
-import { eventsNear as wikiEventsNear } from './wiki'
 import { hiddenIssues, restoreHidden, runSanityCheck } from './db/sanity'
 import { findRelationshipPath } from './db/relationship'
 import { runPersonQuery, listSavedQueries, saveQuery, removeSavedQuery } from './db/query'
 import { createBackup, restoreBackup } from './backup'
-import { exportGedcomPackage, extractGedcomPackage, importGedcomPackage, isGedcomPackage } from './gedcom/package'
+import { exportGedcomPackage, extractGedcomPackage, isGedcomPackage } from './gedcom/package'
 import { detectGedcomEncoding, gedcomEncodingSamples } from './gedcom/encoding'
 import {
   cancelFamilySearchImport,
@@ -83,13 +80,6 @@ import { closeDb } from './db/connection'
 import { Audit } from './db/audit'
 import { scanDuplicates, mergePeople, dismissMerge } from './db/duplicates'
 import {
-  surnameVariants,
-  normalizeSurname,
-  dismissNameGroup,
-  givenNameVariants,
-  normalizeGivenName
-} from './db/nameNormalize'
-import {
   dismissValueGroup,
   listValues,
   mergeValues,
@@ -123,9 +113,10 @@ import {
   openDocument,
   setPersonAvatar
 } from './media'
-import { importGedcomFile, importGedcomText } from './gedcom/import'
+import { importGedcomFile } from './gedcom/import'
 import { exportGedcom } from './gedcom/export'
-import { exportIndexes, exportSite } from './siteExport'
+import { registerHtml } from './site/register'
+import { websiteHtml } from './site/website'
 import { importCsvFile } from './csvImport'
 import type {
   AuditFilter,
@@ -241,7 +232,6 @@ export function registerIpc(): void {
   // Board
   ipcMain.handle(Channels.board.get, (_e, boardId?: string) => Board.get(boardId))
   ipcMain.handle(Channels.board.saveNode, (_e, node: BoardNode) => Board.saveNode(node))
-  ipcMain.handle(Channels.board.saveNodes, (_e, nodes: BoardNode[]) => Board.saveNodes(nodes))
   ipcMain.handle(Channels.board.removeNode, (_e, id: string) => Board.removeNode(id))
   ipcMain.handle(Channels.board.saveEdge, (_e, edge: BoardEdge) => Board.saveEdge(edge))
   ipcMain.handle(Channels.board.removeEdge, (_e, id: string) => Board.removeEdge(id))
@@ -290,6 +280,7 @@ export function registerIpc(): void {
   ipcMain.handle(Channels.research.peopleForSource, (_e, sourceId: string) =>
     Citations.peopleForSource(sourceId)
   )
+  ipcMain.handle(Channels.research.citedPeople, () => Citations.citedPeople())
   ipcMain.handle(Channels.research.detachSourceFromPerson, (_e, sourceId: string, personId: string) =>
     Citations.detachSource(sourceId, personId)
   )
@@ -333,7 +324,6 @@ export function registerIpc(): void {
   })
   ipcMain.handle(Channels.research.deleteCitation, (_e, id: string) => Citations.remove(id))
   ipcMain.handle(Channels.research.listSources, () => Sources.list())
-  ipcMain.handle(Channels.research.notesForPerson, (_e, pid: string) => Notes.forOwner('person', pid))
   ipcMain.handle(Channels.research.logsForPerson, (_e, pid: string) => ResearchLogs.forPerson(pid))
   ipcMain.handle(Channels.research.allLogs, () => ResearchLogs.all())
   ipcMain.handle(Channels.research.createLog, (_e, input) => ResearchLogs.create(input))
@@ -342,7 +332,6 @@ export function registerIpc(): void {
 
   // Todos
   ipcMain.handle(Channels.todos.all, () => Todos.all())
-  ipcMain.handle(Channels.todos.forPerson, (_e, pid: string) => Todos.forPerson(pid))
   ipcMain.handle(Channels.todos.create, (_e, input) => Todos.create(input))
   ipcMain.handle(Channels.todos.update, (_e, id: string, input) => Todos.update(id, input))
   ipcMain.handle(Channels.todos.remove, (_e, id: string) => Todos.remove(id))
@@ -426,7 +415,6 @@ export function registerIpc(): void {
   )
 
   // Map
-  ipcMain.handle(Channels.map.markers, () => buildMapMarkers())
   ipcMain.handle(Channels.atlas.points, () => buildAtlasPoints())
   ipcMain.handle(Channels.apiServer.getConfig, () => getApiConfig())
   ipcMain.handle(Channels.apiServer.setConfig, (_e, patch) => setApiConfig(patch))
@@ -448,11 +436,6 @@ export function registerIpc(): void {
   )
   ipcMain.handle(Channels.plugins.panel, (_e, pluginId: string, menuId: string) =>
     pluginPanelInfo(pluginId, menuId)
-  )
-  ipcMain.handle(
-    Channels.wiki.eventsNear,
-    (_e, lat: number, lon: number, fromYear: number, toYear: number, lang?: string) =>
-      wikiEventsNear(lat, lon, fromYear, toYear, lang)
   )
 
   // Sanity check
@@ -481,25 +464,6 @@ export function registerIpc(): void {
   )
 
   // GEDCOM
-  ipcMain.handle(Channels.gedcom.import, async (e) => {
-    const win = BrowserWindow.fromWebContents(e.sender) ?? undefined!
-    const res = await dialog.showOpenDialog(win, {
-      title: 'Import GEDCOM',
-      properties: ['openFile'],
-      filters: [
-        { name: 'GEDCOM', extensions: ['ged', 'gedcom', 'zip'] },
-        { name: 'GEDCOM package (zip)', extensions: ['zip'] }
-      ]
-    })
-    if (res.canceled || !res.filePaths[0]) return null
-    markActiveWorkspaceKind('manual')
-    const file = res.filePaths[0]
-    return Audit.pause(() => (isGedcomPackage(file) ? importGedcomPackage(file) : importGedcomFile(file)))
-  })
-  ipcMain.handle(Channels.gedcom.importContent, (_e, text: string) => {
-    markActiveWorkspaceKind('manual')
-    return Audit.pause(() => importGedcomText(text))
-  })
   // Two-step import: pick + sniff the character set first, so a legacy file
   // (ANSEL, a Windows/DOS code page) can be confirmed against a name preview
   // before anything is written.
@@ -513,11 +477,10 @@ export function registerIpc(): void {
   ipcMain.handle(Channels.gedcom.inspect, async (e) => {
     const win = BrowserWindow.fromWebContents(e.sender) ?? undefined!
     const res = await dialog.showOpenDialog(win, {
-      title: 'Import GEDCOM',
       properties: ['openFile'],
       filters: [
         { name: 'GEDCOM', extensions: ['ged', 'gedcom', 'zip'] },
-        { name: 'GEDCOM package (zip)', extensions: ['zip'] }
+        { name: 'GEDCOM + ZIP', extensions: ['zip'] }
       ]
     })
     if (res.canceled || !res.filePaths[0]) return null
@@ -912,10 +875,9 @@ export function registerIpc(): void {
       (defaultName ?? '').replace(/[\\/]+/g, '').replace(/\.(ged|zip)$/i, '').trim() || 'treemonk-export'
     const bundle = !!opts?.bundleMedia
     const res = await dialog.showSaveDialog(win, {
-      title: 'Export GEDCOM',
       defaultPath: bundle ? `${base}.zip` : `${base}.ged`,
       filters: bundle
-        ? [{ name: 'GEDCOM package (zip)', extensions: ['zip'] }]
+        ? [{ name: 'GEDCOM + ZIP', extensions: ['zip'] }]
         : [{ name: 'GEDCOM', extensions: ['ged'] }],
       // Linux/GTK does not confirm overwrites unless asked explicitly.
       properties: ['showOverwriteConfirmation', 'createDirectory']
@@ -930,32 +892,29 @@ export function registerIpc(): void {
   ipcMain.handle(Channels.site.export, async (e, lang: string, personIds?: string[]) => {
     const win = BrowserWindow.fromWebContents(e.sender) ?? undefined!
     const res = await dialog.showSaveDialog(win, {
-      title: 'Export website',
       defaultPath: 'treemonk-site.html',
       filters: [{ name: 'HTML', extensions: ['html'] }],
       properties: ['showOverwriteConfirmation', 'createDirectory']
     })
     if (res.canceled || !res.filePath) return null
-    exportSite(res.filePath, lang, personIds)
+    writeFileSync(res.filePath, websiteHtml(lang, personIds), 'utf-8')
     return { path: res.filePath }
   })
   ipcMain.handle(Channels.site.exportIndexes, async (e, lang: string, personIds?: string[]) => {
     const win = BrowserWindow.fromWebContents(e.sender) ?? undefined!
     const res = await dialog.showSaveDialog(win, {
-      title: 'Export indexes',
       defaultPath: 'treemonk-indexes.html',
       filters: [{ name: 'HTML', extensions: ['html'] }],
       properties: ['showOverwriteConfirmation', 'createDirectory']
     })
     if (res.canceled || !res.filePath) return null
-    exportIndexes(res.filePath, lang, personIds)
+    writeFileSync(res.filePath, registerHtml(lang, personIds), 'utf-8')
     return { path: res.filePath }
   })
   // Bulk person import from CSV (delimiter + column auto-detection).
   ipcMain.handle(Channels.csv.import, async (e) => {
     const win = BrowserWindow.fromWebContents(e.sender) ?? undefined!
     const res = await dialog.showOpenDialog(win, {
-      title: 'Import CSV',
       filters: [{ name: 'CSV', extensions: ['csv', 'txt', 'tsv'] }],
       properties: ['openFile']
     })
@@ -979,7 +938,7 @@ export function registerIpc(): void {
     exportHtmlPdf(BrowserWindow.fromWebContents(e.sender), html, defaultName)
   )
   ipcMain.handle(Channels.templates.exportPdf, (e, html: string, defaultName: string) =>
-    exportHtmlPdf(BrowserWindow.fromWebContents(e.sender), html, defaultName, templateExportDialogTitle('pdf'))
+    exportHtmlPdf(BrowserWindow.fromWebContents(e.sender), html, defaultName)
   )
   ipcMain.handle(Channels.templates.exportPng, (e, html: string, defaultName: string, width: number, height: number, dpi?: number) =>
     exportTemplatePng(BrowserWindow.fromWebContents(e.sender), html, defaultName, width, height, dpi)
@@ -995,17 +954,6 @@ export function registerIpc(): void {
   )
   ipcMain.handle(Channels.duplicates.dismiss, (_e, aId: string, bId: string) => dismissMerge(aId, bId))
 
-  ipcMain.handle(Channels.names.surnameVariants, () => surnameVariants())
-  ipcMain.handle(Channels.names.normalizeSurname, (_e, variants: string[], canonical: string) =>
-    normalizeSurname(variants, canonical)
-  )
-  ipcMain.handle(Channels.names.givenNameVariants, () => givenNameVariants())
-  ipcMain.handle(Channels.names.normalizeGivenName, (_e, variants: string[], canonical: string) =>
-    normalizeGivenName(variants, canonical)
-  )
-  ipcMain.handle(Channels.names.dismissGroup, (_e, kind: 'surname' | 'given', key: string) =>
-    dismissNameGroup(kind, key)
-  )
   ipcMain.handle(Channels.values.list, (_e, kind: ValueKind) => listValues(kind))
   ipcMain.handle(Channels.values.suggestions, (_e, kind: ValueKind, lang: string) => valueSuggestions(kind, lang))
   ipcMain.handle(Channels.values.summary, (_e, lang: string) => valueSummary(lang))
@@ -1025,6 +973,4 @@ export function registerIpc(): void {
   // so it never reappears once seen, on this or any future version.
   ipcMain.handle(Channels.supportInvite.status, () => AppSettings.get('support_invite_seen') === '1')
   ipcMain.handle(Channels.supportInvite.markSeen, () => AppSettings.set('support_invite_seen', '1'))
-  ipcMain.handle(Channels.fsAnnounce.status, () => AppSettings.get('fs_announce_seen') === '1')
-  ipcMain.handle(Channels.fsAnnounce.markSeen, () => AppSettings.set('fs_announce_seen', '1'))
 }

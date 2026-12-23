@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatDisplayDate } from '@/lib/dates'
+import { formatDisplayDate } from '@shared/dates'
 import { useSettings } from '@/store/useSettings'
 
 /**
@@ -23,4 +23,10 @@ export function useDatePlaceholder(): string {
   const fmt = useSettings((s) => s.dateFormat)
   const { t } = useTranslation()
   return t(fmt === 'eu' ? 'person.dateHintEu' : fmt === 'us' ? 'person.dateHintUs' : 'person.dateHint')
+}
+
+/** Renders a span of time, of which an end may be unknown: `1900 – 1910`, `1900 –`, `– 1910`. */
+export function usePeriodFormat(): (from: string | null | undefined, to: string | null | undefined) => string {
+  const date = useDateFormat()
+  return useCallback((from, to) => (from || to ? `${date(from)} – ${date(to)}`.trim() : ''), [date])
 }

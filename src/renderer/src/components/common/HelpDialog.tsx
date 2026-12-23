@@ -1,134 +1,97 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { BookOpen, CircleHelp, Compass, UserRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import {
-  BookOpen,
-  Compass,
-  FileText,
-  Filter,
-  Images,
-  LayoutDashboard,
-  MapPin,
-  Network,
-  Route,
-  Search,
-  Settings,
-  ShieldAlert,
-  Users,
-  HeartHandshake,
-  UserRound,
-  type LucideIcon
-} from 'lucide-react'
-import { Dialog, DialogContent } from '@/components/ui/dialog'
-import { cn } from '@/lib/utils'
+import { NavRow } from '@/components/layout/NavRow'
+import { Dialog, DialogContent, DialogHeader } from '@/components/ui/dialog'
+import { IconTile } from '@/components/ui/icon-tile'
+import { isWeb } from '@/lib/demo'
+import { NAV_GROUPS, VIEW_META, type ViewMeta } from '@/lib/viewMeta'
 import type { View } from '@/store/useAppStore'
 
-/** Manual sections, in display order. Ids that match a `View` open automatically
- *  when the help is launched from that page. */
-const SECTIONS: { id: string; icon: LucideIcon }[] = [
-  { id: 'general', icon: Compass },
-  { id: 'board', icon: Search },
-  { id: 'dashboard', icon: LayoutDashboard },
-  { id: 'tree', icon: Network },
-  { id: 'map', icon: MapPin },
-  { id: 'people', icon: Users },
-  { id: 'families', icon: HeartHandshake },
-  { id: 'documents', icon: Images },
-  { id: 'person', icon: UserRound },
-  { id: 'kinship', icon: Route },
-  { id: 'issues', icon: ShieldAlert },
-  { id: 'query', icon: Filter },
-  { id: 'settings', icon: Settings }
-]
+/** What there is help about: the pages, and two things that are not a page. */
+export type HelpTopic = View | 'general' | 'person'
 
-interface Block {
-  /** Optional sub-heading. */
-  h?: string
-  /** Paragraph text. */
-  p: string
+const META: Record<HelpTopic, ViewMeta> = {
+  ...VIEW_META,
+  general: { icon: Compass, labelKey: 'help.general' },
+  person: { icon: UserRound, labelKey: 'help.person' }
 }
 
-export function HelpDialog({
-  open,
-  onOpenChange,
-  currentView
-}: {
-  open: boolean
-  onOpenChange: (o: boolean) => void
-  currentView: View
-}): JSX.Element {
+/** In the order of the sidebar, under the same names. */
+const GROUPS: readonly { labelKey?: string; topics: readonly HelpTopic[] }[] = [
+  { topics: ['general', 'person'] },
+  ...NAV_GROUPS.map(({ labelKey, views }) => ({ labelKey, topics: views })),
+  { topics: ['plugins', 'settings'] }
+]
+const TOPICS = GROUPS.flatMap((g) => g.topics)
+
+export function HelpDialog({ about, onClose }: { about: HelpTopic; onClose: () => void }): JSX.Element {
   const { t, i18n } = useTranslation()
-  const [selected, setSelected] = useState<string>('general')
-
-  // Jump to the section for the page the user opened help from.
-  useEffect(() => {
-    if (!open) return
-    setSelected(SECTIONS.some((s) => s.id === currentView) ? currentView : 'general')
-  }, [open, currentView])
-
-  const raw = t(`help.sections.${selected}.blocks`, { returnObjects: true })
-  const blocks: Block[] = Array.isArray(raw) ? (raw as Block[]) : []
+  const [topic, setTopic] = useState<HelpTopic>(TOPICS.includes(about) ? about : 'general')
+  const { icon, labelKey } = META[topic]
+  const notes = t(`help.sections.${topic}.blocks`, { returnObjects: true }) as unknown as { h: string; p: string }[]
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl gap-0 overflow-hidden p-0">
-        <div className="flex h-[74vh]">
-          {/* ---- Section nav ---- */}
-          <nav className="flex w-52 shrink-0 flex-col border-r border-border/40 bg-secondary/30">
-            <div className="flex items-center gap-2 border-b border-border/40 px-4 py-3 text-sm font-semibold">
-              <BookOpen className="h-4 w-4 text-primary" />
-              {t('help.title')}
-            </div>
-            <div className="flex-1 overflow-y-auto p-2">
-              {SECTIONS.map(({ id, icon: Icon }) => (
-                <button
-                  key={id}
-                  onClick={() => setSelected(id)}
-                  className={cn(
-                    'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors',
-                    selected === id
-                      ? 'bg-primary/15 font-medium text-primary'
-                      : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent
+        className="flex h-[min(46rem,calc(100dvh-2rem))] max-w-4xl flex-col gap-0 overflow-hidden p-0"
+        data-testid="help"
+      >
+        <DialogHeader icon={CircleHelp} title={t('nav.help')} className="mr-8 px-6 py-4" />
+        <div className="flex min-h-0 flex-1 border-t border-border/60">
+          <div className="flex w-60 shrink-0 flex-col border-r border-border/60">
+            <nav aria-label={t('nav.help')} className="min-h-0 flex-1 overflow-y-auto p-2.5">
+              {GROUPS.map(({ labelKey: heading, topics }, i) => (
+                <div key={i} className="flex flex-col gap-0.5">
+                  {heading ? (
+                    <p className="tm-nav-heading truncate">{t(heading)}</p>
+                  ) : (
+                    i > 0 && <span className="mx-3 my-2 h-px bg-border" />
                   )}
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span>{t(`help.sections.${id}.title`)}</span>
-                </button>
+                  {topics.map(
+                    (id) =>
+                      // There are no plugins in the browser.
+                      !(id === 'plugins' && isWeb()) && (
+                        <NavRow
+                          key={id}
+                          icon={META[id].icon}
+                          label={t(META[id].labelKey)}
+                          collapsed={false}
+                          active={id === topic}
+                          onClick={() => setTopic(id)}
+                        />
+                      )
+                  )}
+                </div>
               ))}
-            </div>
-            {/* Full HTML manual — opens in its own app window. */}
-            <div className="border-t border-border/40 p-2">
-              <button
-                onClick={() => void window.api.app.openManual(i18n.language)}
-                className="flex w-full items-center gap-2.5 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-left text-sm font-medium text-primary transition-colors hover:bg-primary/10"
-              >
-                <FileText className="h-4 w-4 shrink-0" />
-                <span>{t('help.openManual')}</span>
-              </button>
-            </div>
-          </nav>
-
-          {/* ---- Section content ---- */}
-          <div className="flex-1 overflow-y-auto px-7 py-6">
-            <div className="mx-auto max-w-prose">
-              <h2 className="text-xl font-semibold tracking-tight">
-                {t(`help.sections.${selected}.title`)}
-              </h2>
-              <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
-                {t(`help.sections.${selected}.intro`)}
-              </p>
-
-              <div className="mt-6 space-y-5">
-                {blocks.map((b, i) => (
-                  <section key={i}>
-                    {b.h && (
-                      <h3 className="mb-1 text-sm font-semibold text-foreground">{b.h}</h3>
-                    )}
-                    <p className="text-[13px] leading-relaxed text-foreground/80">{b.p}</p>
-                  </section>
-                ))}
+            </nav>
+            {!isWeb() && (
+              <div className="border-t border-border/60 p-2.5">
+                <NavRow
+                  icon={BookOpen}
+                  label={t('help.openManual')}
+                  collapsed={false}
+                  onClick={() => void window.api.app.openManual(i18n.language)}
+                />
               </div>
-            </div>
+            )}
           </div>
+          {/* A new topic is read from its beginning. */}
+          <article key={topic} className="min-w-0 flex-1 overflow-y-auto px-8 py-6">
+            <header className="flex items-center gap-3">
+              <IconTile icon={icon} />
+              <h2 className="text-xl font-semibold tracking-tight">{t(labelKey)}</h2>
+            </header>
+            <p className="mt-4 max-w-prose text-[15px] leading-6">{t(`help.sections.${topic}.intro`)}</p>
+            <dl className="mt-6 max-w-prose space-y-5">
+              {notes.map(({ h, p }) => (
+                <div key={h}>
+                  <dt className="text-sm font-semibold leading-5">{h}</dt>
+                  <dd className="mt-1 text-[13px] leading-5 text-muted-foreground">{p}</dd>
+                </div>
+              ))}
+            </dl>
+          </article>
         </div>
       </DialogContent>
     </Dialog>

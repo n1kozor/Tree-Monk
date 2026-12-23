@@ -4,7 +4,7 @@ import { FileText, Search } from 'lucide-react'
 import { useAppStore } from '@/store/useAppStore'
 import { aliasMap, personScore } from '@/lib/personSearch'
 import { norm } from '@/lib/nameMatch'
-import { cn, fullName, yearOf } from '@/lib/utils'
+import { cn, fullName, lifeYears, yearOf } from '@/lib/utils'
 import { PersonAvatar } from '@/components/common/PersonAvatar'
 import type { Person } from '@shared/types'
 
@@ -42,9 +42,7 @@ export function GlobalSearch(): JSX.Element {
           id: p.id,
           person: p,
           label: fullName(p),
-          hint: [yearOf(p.birthDate), p.deathDate ? yearOf(p.deathDate) : '']
-            .filter(Boolean)
-            .join('–')
+          hint: lifeYears(p)
         })
       )
     const nq = norm(query)
@@ -101,7 +99,7 @@ export function GlobalSearch(): JSX.Element {
 
   return (
     <div ref={boxRef} className="relative w-full max-w-md">
-      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
       <input
         value={q}
         onChange={(e) => {
@@ -111,12 +109,12 @@ export function GlobalSearch(): JSX.Element {
         onFocus={() => setOpen(true)}
         onKeyDown={onKey}
         placeholder={t('search.placeholder')}
-        className="h-9 w-full rounded-full bg-secondary/40 pl-8 pr-3 text-sm outline-none backdrop-blur-sm transition-colors placeholder:text-muted-foreground focus:bg-secondary/60 focus:ring-1 focus:ring-primary/30"
+        className="h-10 w-full rounded-xl border border-border bg-card/70 pl-9 pr-3 text-sm outline-none transition-colors placeholder:text-muted-foreground hover:border-foreground/25 focus:border-ring/60 focus:bg-card focus:ring-2 focus:ring-ring/30"
       />
       {open && q.trim().length >= 2 && (
-        <div className="glass-strong absolute left-0 right-0 top-11 z-50 max-h-[60vh] overflow-y-auto rounded-2xl p-1">
+        <div className="glass-strong absolute left-0 right-0 top-[46px] z-50 max-h-[60vh] overflow-y-auto rounded-2xl p-1.5">
           {results.length === 0 ? (
-            <p className="px-3 py-3 text-center text-xs text-muted-foreground">{t('search.empty')}</p>
+            <p className="px-3 py-4 text-center text-[13px] text-muted-foreground">{t('search.empty')}</p>
           ) : (
             results.map((r, i) => (
               <button
@@ -125,20 +123,20 @@ export function GlobalSearch(): JSX.Element {
                 onMouseEnter={() => setActive(i)}
                 onClick={() => choose(r)}
                 className={cn(
-                  'flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors',
+                  'flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors',
                   i === active ? 'bg-accent' : 'hover:bg-accent/60'
                 )}
               >
                 {r.kind === 'person' ? (
-                  <PersonAvatar personId={r.id} name={r.label} sex={r.person.sex} className="h-6 w-6 shrink-0 text-[9px]" />
+                  <PersonAvatar personId={r.id} name={r.label} sex={r.person.sex} className="h-7 w-7" />
                 ) : (
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-secondary">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-secondary">
                     <FileText className="h-3.5 w-3.5 text-muted-foreground" />
                   </span>
                 )}
                 <span className="min-w-0 flex-1 truncate text-sm">{r.label}</span>
-                {r.hint && <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{r.hint}</span>}
-                <span className="shrink-0 rounded bg-secondary px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-muted-foreground">
+                {r.hint && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{r.hint}</span>}
+                <span className="shrink-0 text-xs text-muted-foreground">
                   {r.kind === 'person' ? t('search.person') : t('search.document')}
                 </span>
               </button>

@@ -55,7 +55,6 @@ const api: TreeMonkApi = {
   board: {
     get: (boardId) => ipcRenderer.invoke(Channels.board.get, boardId),
     saveNode: (node) => ipcRenderer.invoke(Channels.board.saveNode, node),
-    saveNodes: (nodes) => ipcRenderer.invoke(Channels.board.saveNodes, nodes),
     removeNode: (id) => ipcRenderer.invoke(Channels.board.removeNode, id),
     saveEdge: (edge) => ipcRenderer.invoke(Channels.board.saveEdge, edge),
     removeEdge: (id) => ipcRenderer.invoke(Channels.board.removeEdge, id)
@@ -74,11 +73,11 @@ const api: TreeMonkApi = {
     attachSourceToPerson: (sourceId, pid, eventTag) =>
       ipcRenderer.invoke(Channels.research.attachSourceToPerson, sourceId, pid, eventTag),
     peopleForSource: (sourceId) => ipcRenderer.invoke(Channels.research.peopleForSource, sourceId),
+    citedPeople: () => ipcRenderer.invoke(Channels.research.citedPeople),
     detachSourceFromPerson: (sourceId, pid) =>
       ipcRenderer.invoke(Channels.research.detachSourceFromPerson, sourceId, pid),
     updateCitation: (id, edit) => ipcRenderer.invoke(Channels.research.updateCitation, id, edit),
     deleteCitation: (id) => ipcRenderer.invoke(Channels.research.deleteCitation, id),
-    notesForPerson: (pid) => ipcRenderer.invoke(Channels.research.notesForPerson, pid),
     logsForPerson: (pid) => ipcRenderer.invoke(Channels.research.logsForPerson, pid),
     allLogs: () => ipcRenderer.invoke(Channels.research.allLogs),
     createLog: (input) => ipcRenderer.invoke(Channels.research.createLog, input),
@@ -87,7 +86,6 @@ const api: TreeMonkApi = {
   },
   todos: {
     all: () => ipcRenderer.invoke(Channels.todos.all),
-    forPerson: (pid) => ipcRenderer.invoke(Channels.todos.forPerson, pid),
     create: (input) => ipcRenderer.invoke(Channels.todos.create, input),
     update: (id, input) => ipcRenderer.invoke(Channels.todos.update, id, input),
     remove: (id) => ipcRenderer.invoke(Channels.todos.remove, id)
@@ -163,9 +161,6 @@ const api: TreeMonkApi = {
     kinship: () => ipcRenderer.invoke(Channels.tree.kinship),
     exportImage: (payload) => ipcRenderer.invoke(Channels.tree.exportImage, payload)
   },
-  map: {
-    markers: () => ipcRenderer.invoke(Channels.map.markers)
-  },
   atlas: {
     points: () => ipcRenderer.invoke(Channels.atlas.points)
   },
@@ -186,10 +181,6 @@ const api: TreeMonkApi = {
     remove: (id) => ipcRenderer.invoke(Channels.plugins.remove, id),
     setEnabled: (id, enabled) => ipcRenderer.invoke(Channels.plugins.setEnabled, id, enabled),
     panel: (pluginId, menuId) => ipcRenderer.invoke(Channels.plugins.panel, pluginId, menuId)
-  },
-  wiki: {
-    eventsNear: (lat, lon, fromYear, toYear, lang) =>
-      ipcRenderer.invoke(Channels.wiki.eventsNear, lat, lon, fromYear, toYear, lang)
   },
   media: {
     downloadRemote: () => ipcRenderer.invoke(Channels.media.downloadRemote),
@@ -219,8 +210,6 @@ const api: TreeMonkApi = {
     restore: () => ipcRenderer.invoke(Channels.backup.restore)
   },
   gedcom: {
-    import: () => ipcRenderer.invoke(Channels.gedcom.import),
-    importContent: (text) => ipcRenderer.invoke(Channels.gedcom.importContent, text),
     inspect: () => ipcRenderer.invoke(Channels.gedcom.inspect),
     inspectSamples: (token, encoding) => ipcRenderer.invoke(Channels.gedcom.inspectSamples, token, encoding),
     importInspected: (token, encoding) => ipcRenderer.invoke(Channels.gedcom.importInspected, token, encoding),
@@ -229,8 +218,8 @@ const api: TreeMonkApi = {
       ipcRenderer.invoke(Channels.gedcom.export, personIds, defaultName, opts)
   },
   site: {
-    export: (lang) => ipcRenderer.invoke(Channels.site.export, lang),
-    exportIndexes: (lang) => ipcRenderer.invoke(Channels.site.exportIndexes, lang)
+    export: (lang, personIds) => ipcRenderer.invoke(Channels.site.export, lang, personIds),
+    exportIndexes: (lang, personIds) => ipcRenderer.invoke(Channels.site.exportIndexes, lang, personIds)
   },
   csv: {
     import: () => ipcRenderer.invoke(Channels.csv.import)
@@ -341,15 +330,6 @@ const api: TreeMonkApi = {
       ipcRenderer.invoke(Channels.duplicates.merge, survivorId, victimId, resolution),
     dismiss: (aId, bId) => ipcRenderer.invoke(Channels.duplicates.dismiss, aId, bId)
   },
-  names: {
-    surnameVariants: () => ipcRenderer.invoke(Channels.names.surnameVariants),
-    normalizeSurname: (variants, canonical) =>
-      ipcRenderer.invoke(Channels.names.normalizeSurname, variants, canonical),
-    givenNameVariants: () => ipcRenderer.invoke(Channels.names.givenNameVariants),
-    normalizeGivenName: (variants, canonical) =>
-      ipcRenderer.invoke(Channels.names.normalizeGivenName, variants, canonical),
-    dismissGroup: (kind, key) => ipcRenderer.invoke(Channels.names.dismissGroup, kind, key)
-  },
   values: {
     list: (kind) => ipcRenderer.invoke(Channels.values.list, kind),
     suggestions: (kind, lang) => ipcRenderer.invoke(Channels.values.suggestions, kind, lang),
@@ -363,10 +343,6 @@ const api: TreeMonkApi = {
   supportInvite: {
     status: () => ipcRenderer.invoke(Channels.supportInvite.status),
     markSeen: () => ipcRenderer.invoke(Channels.supportInvite.markSeen)
-  },
-  fsAnnounce: {
-    status: () => ipcRenderer.invoke(Channels.fsAnnounce.status),
-    markSeen: () => ipcRenderer.invoke(Channels.fsAnnounce.markSeen)
   }
 }
 

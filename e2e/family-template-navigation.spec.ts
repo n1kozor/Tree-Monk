@@ -1,5 +1,5 @@
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test'
-import { launchApp } from './helpers'
+import { launchApp, pick, valuesOf } from './helpers'
 
 let app: ElectronApplication
 let window: Page
@@ -8,7 +8,6 @@ type Point = { x: number; y: number }
 test.beforeAll(async () => {
   ;({ app, window } = await launchApp())
   expect(await app.evaluate(({ app }) => app.getPath('userData'))).toContain('treemonk-e2e-')
-  await app.evaluate(({ BrowserWindow }) => { for (const window of BrowserWindow.getAllWindows()) { window.webContents.setBackgroundThrottling(false); window.hide() } })
   await window.evaluate(async () => {
     localStorage.setItem('tm_fs_arrived_notice', '1')
     localStorage.setItem('treemonk.lang', 'hu')
@@ -17,7 +16,6 @@ test.beforeAll(async () => {
     await window.api.settings.setDefaultRoot(root.id)
   })
   await window.reload()
-  await app.evaluate(({ BrowserWindow }) => { for (const window of BrowserWindow.getAllWindows()) window.hide() })
   await window.getByTestId('nav-templates').click()
 })
 test.afterAll(async () => { await app?.close() })
@@ -55,8 +53,10 @@ async function assertFitted() {
   }).toBe(true)
 }
 async function enlarge() {
-  for (let i = 0; i < 20 && await zoom() < 250; i++) await window.getByTestId('template-zoom-in').click()
-  expect(await zoom()).toBeGreaterThanOrEqual(250)
+  for (let percent = await zoom() + 25; percent <= 250; percent += 25) {
+    await window.getByTestId('template-zoom-in').click()
+    await expect(window.getByTestId('template-zoom-fit')).toHaveText(`${percent}%`)
+  }
 }
 async function dragInside() {
   const start = await viewportPoint()
@@ -68,8 +68,8 @@ async function dragInside() {
 
 test.beforeEach(async () => {
   await window.getByTestId('template-fan').click()
-  await window.getByTestId('template-generations').selectOption('5')
-  await window.getByTestId('template-paper').selectOption('A3')
+  await pick(window, 'template-generations', '5')
+  await pick(window, 'template-paper', 'A3')
   await expect(preview()).toHaveAttribute('data-ready', 'true')
   await window.getByTestId('template-zoom-fit').click()
   await assertFitted()
@@ -77,7 +77,7 @@ test.beforeEach(async () => {
 
 test('rapid wheel input keeps the artwork DOM and commits only frame-batched transforms', async () => {
   await window.getByTestId('template-cyanotype').click()
-  await window.getByTestId('template-generations').selectOption('8')
+  await pick(window, 'template-generations', '8')
   await window.getByTestId('template-show-unknown').check()
   await expect(preview()).toHaveAttribute('data-ready', 'true')
   await expect(preview().locator('[data-slot]')).toHaveCount(255)
@@ -104,11 +104,11 @@ test('rapid wheel input keeps the artwork DOM and commits only frame-batched tra
 
 test('oak offers only four and five generations while radial templates keep eight', async () => {
   await window.getByTestId('template-oak').click()
-  expect(await window.getByTestId('template-generations').locator('option').evaluateAll(options => options.map(option => (option as HTMLOptionElement).value))).toEqual(['4', '5'])
-  await window.getByTestId('template-generations').selectOption('5')
+  expect(await valuesOf(window, 'template-generations')).toEqual(['4', '5'])
+  await pick(window, 'template-generations', '5')
   await expect(preview()).toHaveAttribute('data-ready', 'true')
   await window.getByTestId('template-cyanotype').click()
-  expect(await window.getByTestId('template-generations').locator('option').evaluateAll(options => options.map(option => (option as HTMLOptionElement).value))).toContain('8')
+  expect(await valuesOf(window, 'template-generations')).toContain('8')
 })
 
 test('wheel zoom preserves the paper point under the cursor and does not change browser zoom', async () => {
@@ -148,7 +148,7 @@ test('Ctrl+wheel is contained while the preview is waiting for its typeface', as
     }
   })
   try {
-    await window.getByTestId('template-font').selectOption('eb-garamond')
+    await pick(window, 'template-font', 'eb-garamond')
     await expect(preview()).toHaveAttribute('data-ready', 'false')
     await expect.poll(() => window.evaluate(() => (window as Window & { templateFontDelay?: { waiting: number } }).templateFontDelay?.waiting ?? 0)).toBeGreaterThan(0)
     await viewport().evaluate(element => {
@@ -236,14 +236,14 @@ test('template, paper and generation changes refit while the settings sidebar sc
   await assertFitted()
   await enlarge()
   await dragInside()
-  await window.getByTestId('template-paper').selectOption('A4')
+  await pick(window, 'template-paper', 'A4')
   await assertFitted()
   await enlarge()
   await dragInside()
-  await window.getByTestId('template-generations').selectOption('8')
+  await pick(window, 'template-generations', '8')
   await assertFitted()
 
-  const sidebar = window.getByTestId('family-templates').locator('aside')
+  const sidebar = window.getByTestId('template-settings')
   const bounds = (await sidebar.boundingBox())!
   await window.mouse.move(bounds.x + bounds.width - 10, bounds.y + bounds.height / 2)
   await window.mouse.wheel(0, -10000)

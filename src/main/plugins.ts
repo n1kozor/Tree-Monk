@@ -151,9 +151,8 @@ export async function installPluginZip(
   let zipPath = filePath
   if (!zipPath) {
     const res = await dialog.showOpenDialog(win ?? undefined!, {
-      title: 'Install TreeMonk plugin',
       properties: ['openFile'],
-      filters: [{ name: 'Plugin (zip)', extensions: ['zip'] }]
+      filters: [{ name: 'ZIP', extensions: ['zip'] }]
     })
     if (res.canceled || !res.filePaths[0]) return null
     zipPath = res.filePaths[0]

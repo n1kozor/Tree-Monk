@@ -1,6 +1,5 @@
-/** Common religion / denomination suggestions for the religion field, localized
- *  to the UI language. Shown in a <datalist> — the field stays free-text, these
- *  are just quick-pick options. */
+/** Common religions and denominations in the language of the program, offered while one is
+ *  being typed. The field stays free: anything may be written into it. */
 const LISTS: Record<string, string[]> = {
   hu: [
     'Római katolikus',

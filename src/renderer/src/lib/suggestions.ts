@@ -1,4 +1,4 @@
-import type { Alias, Family, Person } from '@shared/types'
+import type { Alias, Family, Occupation, Person } from '@shared/types'
 
 /**
  * Type-ahead suggestions drawn from the OPEN TREE itself: the surnames, given
@@ -23,7 +23,7 @@ export interface SuggestSource {
   people: readonly Person[]
   families: readonly Family[]
   aliases: readonly Alias[]
-  occupations?: readonly string[]
+  occupations?: readonly Pick<Occupation, 'title'>[]
 }
 
 /** Latin letters NFD does not decompose ("Łukasz" ~ "Lukasz", "Weiß" ~ "Weiss"). */
@@ -87,7 +87,7 @@ export function suggestionValues(kind: SuggestKind, src: SuggestSource): string[
       for (const f of src.families) push(f.marriagePlace)
       break
     case 'occupation':
-      for (const o of src.occupations ?? []) push(o)
+      for (const o of src.occupations ?? []) push(o.title)
       break
   }
   return out

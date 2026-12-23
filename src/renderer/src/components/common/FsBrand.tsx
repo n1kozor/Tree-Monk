@@ -102,7 +102,7 @@ export function FsTreeIcon({ size = 16, className }: { size?: 16 | 32; className
  */
 export function FsTrademarkNotice({ className }: { className?: string }): JSX.Element {
   return (
-    <p className={cn('text-[10px] leading-relaxed text-muted-foreground/70', className)}>
+    <p className={cn('text-[11px] leading-4 text-muted-foreground', className)}>
       FamilySearch and the FamilySearch logo are trademarks of Intellectual Reserve
     </p>
   )

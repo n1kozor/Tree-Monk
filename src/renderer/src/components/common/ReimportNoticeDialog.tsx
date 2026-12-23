@@ -1,23 +1,20 @@
 import { useTranslation } from 'react-i18next'
-import { Info, Plus, TreeDeciduous } from 'lucide-react'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { TreeDeciduous } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog'
 import { markFsArrivedNoticeSeen } from '@/lib/fsMode'
 
 /**
- * One-time notice for users upgrading with an EXISTING, non-FamilySearch tree:
- * the FamilySearch integration has arrived, but the two modes are strictly
- * separated, so an existing manual/GEDCOM tree cannot be switched over — they
- * need to create a NEW family tree from the switcher in the top-left corner.
- *
- * Purely informational: it changes no mode and never touches the current tree.
+ * Shown once: FamilySearch has arrived, but it needs a family tree of its own, because
+ * one made by hand or from a GEDCOM file cannot be switched over. It only tells; the
+ * open tree is not touched.
  */
 export function ReimportNoticeDialog({
   open,
   onOpenChange
 }: {
   open: boolean
-  onOpenChange: (v: boolean) => void
+  onOpenChange: (open: boolean) => void
 }): JSX.Element {
   const { t } = useTranslation()
   const close = (): void => {
@@ -25,31 +22,17 @@ export function ReimportNoticeDialog({
     onOpenChange(false)
   }
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 pr-8">
-            <TreeDeciduous className="h-5 w-5 shrink-0 text-emerald-600" />
-            {t('reimport.title')}
-          </DialogTitle>
-        </DialogHeader>
-
-        <p className="text-sm leading-relaxed text-muted-foreground">{t('reimport.intro')}</p>
-
-        {/* The concrete instruction, pointing at the real control (top-left). */}
-        <div className="flex items-start gap-2.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm leading-relaxed text-emerald-800 dark:text-emerald-300">
-          <Plus className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{t('reimport.howTo')}</span>
+    <Dialog open={open} onOpenChange={(next) => !next && close()}>
+      <DialogContent>
+        <DialogHeader icon={TreeDeciduous} title={t('reimport.title')} />
+        <div className="space-y-3 text-sm leading-6">
+          <p>{t('reimport.intro')}</p>
+          <p>{t('reimport.howTo')}</p>
+          <p className="text-muted-foreground">{t('reimport.keepSafe')}</p>
         </div>
-
-        <div className="flex items-start gap-2 rounded-lg border border-border/60 bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span>{t('reimport.keepSafe')}</span>
-        </div>
-
-        <div className="flex justify-end">
+        <DialogFooter>
           <Button onClick={close}>{t('reimport.ok')}</Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

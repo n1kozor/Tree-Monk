@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import type { RelationKind, Sex } from '@shared/types'
 
 /** An i18n key + params describing one person's relationship to the start. */
@@ -101,8 +102,17 @@ export function relationTerm(steps: RelationKind[], sex: Sex): RelTerm {
     core =
       degree === 1 && removed === 0
         ? { key: `${K}cousin` }
-        : { key: `${K}cousinComplex`, params: { degree, removed } }
+        : removed === 0
+          ? { key: `${K}cousinDegree`, params: { degree } }
+          : { key: `${K}cousinComplex`, params: { degree, removed } }
   }
 
   return inLaw ? { ...core, inLaw: true } : core
+}
+
+/** What somebody is to the start person, in words: "grandmother", "brother (by marriage)". */
+export function relationName(t: TFunction, steps: RelationKind[], sex: Sex): string {
+  const { key, params, inLaw } = relationTerm(steps, sex)
+  const name = t(key.replace('kinship.term.', 'kinship.is.'), params)
+  return inLaw ? t('kinship.is.inLawWrap', { rel: name }) : name
 }

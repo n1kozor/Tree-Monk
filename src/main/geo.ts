@@ -1,6 +1,5 @@
 import { app } from 'electron'
 import { AppSettings, Events, Families, People, Places } from './db/repo'
-import { getDb } from './db/connection'
 import { isSignedIn, searchFamilySearchPlaces } from './familysearch'
 import type { GeoResult } from '@shared/types'
 import { canonicalCountryName, knownCountryAlias, lastPlacePart } from '@shared/placeNormalize'

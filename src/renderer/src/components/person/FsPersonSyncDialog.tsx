@@ -1,313 +1,206 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { ArrowRight, Loader2, LogIn, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { ArrowRight, Baby, Heart, Loader2, LogIn, RefreshCw, Sparkles, Trash2, UserPlus, Users } from 'lucide-react'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
-import { useAppStore } from '@/store/useAppStore'
-import { cn } from '@/lib/utils'
 import type { FsRemoval } from '@shared/types'
+import { Button } from '@/components/ui/button'
+import { Check } from '@/components/ui/check'
+import { Dialog, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog'
+import { Notice } from '@/components/ui/notice'
+import { useFsAccount } from '@/hooks/useFsAccount'
+import { eventTypeName } from '@/lib/eventType'
+import { formatNumber } from '@/lib/utils'
+import { useAppStore } from '@/store/useAppStore'
 
-interface FieldDiff {
-  field: string
-  local: string | null
-  remote: string | null
-}
-interface Relative {
-  fid: string
-  name: string
-  kind: 'spouse' | 'child' | 'parent' | 'godparent'
-}
-type Counts = Record<'notes' | 'sources' | 'media' | 'occupations' | 'events', { local: number; remote: number }>
+type Answer = Awaited<ReturnType<typeof window.api.familysearch.syncPreview>>
+type Preview = Exclude<Answer, { error: string }>
 
-const KIND_ICON = { spouse: Heart, child: Baby, parent: Users, godparent: Sparkles } as const
+function Part({ title, children, ...rest }: { title: string; children: ReactNode; 'data-testid'?: string }): JSX.Element {
+  return (
+    <section className="space-y-2" {...rest}>
+      <h3 className="text-[13px] font-semibold">{title}</h3>
+      {children}
+    </section>
+  )
+}
+
+const LINES = 'divide-y divide-border/60 rounded-xl border border-border/60 text-[13px]'
+const LINE = 'flex min-h-9 flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-1.5'
 
 /**
- * One-person FamilySearch refresh with a full preview: which fields change,
- * which NEW relatives were found on FamilySearch (spouse/child/parent/
- * godparent), how much extra content (notes/sources/photos/occupations) comes
- * along, and which FamilySearch data was DELETED there (ticked = removed here
- * too, unticked = kept as local data). Nothing happens until the user confirms.
+ * Brings somebody up to date with FamilySearch, after showing what that means: what
+ * changes in their record, what comes with it, and what was deleted over there. Of the
+ * last, whatever is unticked stays here as the tree's own.
  */
 export function FsPersonSyncDialog({
-  open,
-  onOpenChange,
   personId,
   fid,
-  onApplied
+  onClose
 }: {
-  open: boolean
-  onOpenChange: (v: boolean) => void
   personId: string
   fid: string
-  onApplied: () => void | Promise<void>
+  onClose: () => void
 }): JSX.Element {
-  const { t, i18n } = useTranslation()
-  const [loading, setLoading] = useState(false)
-  const [applying, setApplying] = useState(false)
-  const [fields, setFields] = useState<FieldDiff[]>([])
-  const [relatives, setRelatives] = useState<Relative[]>([])
-  const [content, setContent] = useState<Counts | null>(null)
-  const [removed, setRemoved] = useState<FsRemoval[]>([])
-  /** Deleted-on-FamilySearch items the user chose to KEEP (unticked). */
-  const [keep, setKeep] = useState<Set<string>>(new Set())
-  const [error, setError] = useState<string | null>(null)
-  const [signedOut, setSignedOut] = useState(false)
-  const [signingIn, setSigningIn] = useState(false)
-  const [includeRelatives, setIncludeRelatives] = useState(false)
+  const { t } = useTranslation()
+  const { busy: signingIn, signIn } = useFsAccount()
+  const [answer, setAnswer] = useState<Answer | null>(null)
+  const [kept, setKept] = useState<ReadonlySet<string>>(new Set())
+  const [withRelatives, setWithRelatives] = useState(false)
+  const [busy, setBusy] = useState(false)
 
-  const load = (): void => {
-    setFields([])
-    setRelatives([])
-    setContent(null)
-    setRemoved([])
-    setKeep(new Set())
-    setError(null)
-    setSignedOut(false)
-    setLoading(true)
-    void window.api.familysearch
-      .syncPreview(personId)
-      .then((r) => {
-        if ('error' in r) {
-          if (r.error === 'NOT_SIGNED_IN') {
-            setSignedOut(true)
-            setError(t('fs.signInFirst'))
-          } else {
-            setError(t('fs.diffFailed'))
-          }
-        } else {
-          setFields(r.fields)
-          setRelatives(r.newRelatives)
-          setContent(r.content)
-          setRemoved(r.removed ?? [])
-        }
-      })
-      .catch(() => setError(t('fs.diffFailed')))
-      .finally(() => setLoading(false))
-  }
+  const ask = useCallback(() => {
+    setAnswer(null)
+    void window.api.familysearch.syncPreview(personId).then(setAnswer, () => setAnswer({ error: 'FAILED' }))
+  }, [personId])
+  useEffect(ask, [ask])
 
-  useEffect(() => {
-    if (!open) return
-    setIncludeRelatives(false)
-    load()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, personId])
+  const error = answer && 'error' in answer ? answer.error : null
+  const preview: Preview | null = answer && !('error' in answer) ? answer : null
+  const removed = preview?.removed ?? []
+  const more = Object.entries(preview?.content ?? {}).filter(([, n]) => n.remote > n.local)
+  const relatives = withRelatives ? preview?.newRelatives ?? [] : []
+  const nothing = !preview?.fields.length && !removed.length && !more.length && !relatives.length
 
-  /** Sign in right here (system-browser OAuth), then reload the preview. */
-  const signIn = async (): Promise<void> => {
-    setSigningIn(true)
-    try {
-      const r = await window.api.familysearch.login(i18n.language)
-      if (r.ok) load()
-      else toast.error(t('fs.loginFailed'))
-    } finally {
-      setSigningIn(false)
-    }
-  }
-
-  const fieldLabel = (f: string): string => t(`fs.f_${f}`, { defaultValue: f })
-  const newContent = content
-    ? (Object.entries(content) as [keyof Counts, { local: number; remote: number }][]).filter(
-        ([, v]) => v.remote > v.local
-      )
-    : []
-  const hasChanges =
-    fields.length > 0 || (includeRelatives && relatives.length > 0) || newContent.length > 0 || removed.length > 0
-  const removedLabel = (r: FsRemoval): string => {
-    if (r.kind === 'field') return fieldLabel(r.label ?? '')
-    if (r.kind === 'event') {
-      const type = r.label ?? ''
-      return t(`events.type.${type}`, { defaultValue: t(`events.type.${type.toLowerCase()}`, { defaultValue: type }) })
-    }
-    return t(`fs.r_${r.kind}`)
-  }
-  const toggleKeep = (key: string): void =>
-    setKeep((prev) => {
-      const next = new Set(prev)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
-      return next
-    })
+  const fieldName = (field: string): string => t(`fs.f_${field}`, { defaultValue: field })
+  const removedName = ({ kind, label }: FsRemoval): string =>
+    kind === 'field' ? fieldName(label ?? '') : kind === 'event' ? eventTypeName(t, label ?? '') : t(`fs.r_${kind}`)
+  const keep = (key: string, keeping: boolean): void =>
+    setKept((was) => new Set(keeping ? [...was, key] : [...was].filter((k) => k !== key)))
 
   const apply = async (): Promise<void> => {
-    setApplying(true)
+    setBusy(true)
     try {
-      const r = await window.api.familysearch.syncPerson(fid, {
-        includeRelatives,
-        removals: {
-          remove: removed.filter((x) => !keep.has(x.key)).map((x) => x.key),
-          keep: removed.filter((x) => keep.has(x.key)).map((x) => x.key)
-        }
+      const keys = removed.map((r) => r.key)
+      const done = await window.api.familysearch.syncPerson(fid, {
+        includeRelatives: withRelatives,
+        removals: { remove: keys.filter((k) => !kept.has(k)), keep: keys.filter((k) => kept.has(k)) }
       })
-      if ('needCreds' in r) toast.error(t('fs.signInFirst'))
-      else if (!r.found) toast.error(t('fs.syncNotFound'))
+      if ('needCreds' in done) toast.error(t('fs.signInFirst'))
+      else if (!done.found) toast.error(t('fs.syncNotFound'))
       else {
-        const rels = r.addedRelatives?.length ?? 0
-        toast.success(rels > 0 ? t('fs.syncedWithRelatives', { count: rels }) : t('fs.syncedChanged'), {
-          description: r.removed ? t('fs.removedDone', { count: r.removed }) : undefined
+        const count = done.addedRelatives?.length ?? 0
+        toast.success(count ? t('fs.syncedWithRelatives', { count }) : t('fs.syncedChanged'), {
+          description: done.removed ? t('fs.removedDone', { count: done.removed }) : undefined
         })
-        // Up to date now: drop the tree-card badge, tick it off the scan list.
         const store = useAppStore.getState()
         store.setFsChange(personId, null)
         store.markFsScanSynced(personId)
+        await store.refreshAll()
+        store.bumpPersonSync()
+        store.bumpSources()
       }
-      await onApplied()
-      onOpenChange(false)
+      onClose()
     } catch {
       toast.error(t('fs.diffFailed'))
     } finally {
-      setApplying(false)
+      setBusy(false)
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={(v) => (applying ? undefined : onOpenChange(v))}>
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 pr-8">
-            <RefreshCw className="h-5 w-5 shrink-0 text-emerald-600" />
-            <span>{t('fs.pullTitle')}</span>
-          </DialogTitle>
-        </DialogHeader>
-
-        <p className="text-sm text-muted-foreground">{t('fs.pullIntro')}</p>
-        <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
-          <label className="flex items-start gap-2 text-sm font-medium">
-            <input data-testid="fs-sync-include-relatives" type="checkbox" className="mt-1 accent-emerald-600" checked={includeRelatives} disabled={applying} onChange={event => setIncludeRelatives(event.target.checked)} />
-            <span>{t('fs.includeRelatives')}</span>
-          </label>
-          <p className="text-xs leading-relaxed text-muted-foreground">{t('fs.preserveRelationships')}</p>
-        </div>
-
-        {loading ? (
-          <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" /> {t('fs.diffLoading')}
-          </div>
-        ) : error ? (
-          <div className="space-y-3">
-            <p className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-              {error}
-            </p>
-            {signedOut && (
-              <Button onClick={() => void signIn()} disabled={signingIn} className="w-full gap-2">
-                {signingIn ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
-                {signingIn ? t('fs.signingIn') : t('fs.signInNow')}
-              </Button>
-            )}
-          </div>
-        ) : !hasChanges ? (
-          <p className="rounded-lg border border-border bg-muted/40 p-3 text-center text-sm text-muted-foreground">
-            {t('fs.noChanges')}
+        <DialogHeader icon={RefreshCw} title={t('fs.pullTitle')} note={t('fs.pullIntro')} />
+        {!answer ? (
+          <p className="flex items-center justify-center gap-2 py-10 text-[13px] text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            {t('fs.diffLoading')}
           </p>
+        ) : error ? (
+          <Notice>
+            <p>{t(error === 'NOT_SIGNED_IN' ? 'fs.signInFirst' : 'fs.diffFailed')}</p>
+          </Notice>
         ) : (
-          <div className="max-h-80 space-y-4 overflow-y-auto pr-1">
-            {fields.length > 0 && (
-              <section className="space-y-1.5">
-                <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {t('fs.secFields')}
-                </h4>
-                {fields.map((r) => (
-                  <div key={r.field} className="rounded-lg border border-border px-3 py-2 text-sm">
-                    <div className="text-xs font-medium text-muted-foreground">{fieldLabel(r.field)}</div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                      <span className="text-muted-foreground line-through decoration-rose-400/60">
-                        {r.local ?? t('fs.empty')}
+          <div className="space-y-5">
+            <Check
+              data-testid="fs-sync-include-relatives"
+              label={t('fs.includeRelatives')}
+              note={t('fs.preserveRelationships')}
+              checked={withRelatives}
+              disabled={busy}
+              onChange={setWithRelatives}
+            />
+            {nothing && <Notice kind="info">{t('fs.noChanges')}</Notice>}
+            {!!preview?.fields.length && (
+              <Part title={t('fs.secFields')}>
+                <div className={LINES}>
+                  {preview.fields.map(({ field, local, remote }) => (
+                    <div key={field} className={LINE}>
+                      <span className="w-32 shrink-0 text-muted-foreground">{fieldName(field)}</span>
+                      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+                        <span className="text-muted-foreground line-through">{local ?? t('fs.empty')}</span>
+                        <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                        <span className="font-medium">{remote}</span>
                       </span>
-                      <ArrowRight className="h-3.5 w-3.5 text-emerald-600" />
-                      <span className="font-medium text-emerald-700 dark:text-emerald-400">{r.remote}</span>
                     </div>
-                  </div>
-                ))}
-              </section>
+                  ))}
+                </div>
+              </Part>
             )}
-
-            {includeRelatives && relatives.length > 0 && (
-              <section className="space-y-1.5">
-                <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {t('fs.secRelatives')}
-                </h4>
-                {relatives.map((r) => {
-                  const Icon = KIND_ICON[r.kind] ?? UserPlus
-                  return (
-                    <div
-                      key={`${r.kind}:${r.fid}`}
-                      className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm"
-                    >
-                      <Icon className="h-4 w-4 shrink-0 text-emerald-600" />
-                      <span className="font-medium">{r.name}</span>
-                      <span className="ml-auto text-xs text-muted-foreground">{t(`fs.kind_${r.kind}`)}</span>
+            {relatives.length > 0 && (
+              <Part title={t('fs.secRelatives')}>
+                <div className={LINES}>
+                  {relatives.map(({ fid, kind, name }) => (
+                    <div key={`${kind}:${fid}`} className={LINE}>
+                      <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
+                      <span className="text-muted-foreground">{t(`fs.kind_${kind}`)}</span>
                     </div>
-                  )
-                })}
-              </section>
+                  ))}
+                </div>
+              </Part>
             )}
-
+            {more.length > 0 && (
+              <Part title={t('fs.secContent')}>
+                <div className={LINES}>
+                  {more.map(([what, { local, remote }]) => (
+                    <div key={what} className={LINE}>
+                      <span className="flex-1">{t(`fs.c_${what}`)}</span>
+                      <span className="tabular-nums text-muted-foreground">
+                        {formatNumber(local)} → <span className="font-medium text-foreground">{formatNumber(remote)}</span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </Part>
+            )}
             {removed.length > 0 && (
-              <section className="space-y-1.5" data-testid="fs-sync-removed">
-                <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {t('fs.secRemoved')}
-                </h4>
-                <p className="text-xs leading-relaxed text-muted-foreground">{t('fs.removedHint')}</p>
-                {removed.map((r) => {
-                  const on = !keep.has(r.key)
-                  return (
-                    <label
+              <Part title={t('fs.secRemoved')} data-testid="fs-sync-removed">
+                <p className="text-xs leading-5 text-muted-foreground">{t('fs.removedHint')}</p>
+                <div className="space-y-1">
+                  {removed.map((r) => (
+                    <Check
                       key={r.key}
-                      className={cn(
-                        'flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm transition-colors',
-                        on ? 'border-rose-500/40 bg-rose-500/5' : 'border-border'
-                      )}
-                    >
-                      <input
-                        type="checkbox"
-                        className="mt-1 accent-rose-600"
-                        checked={on}
-                        disabled={applying}
-                        onChange={() => toggleKeep(r.key)}
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-xs font-medium text-muted-foreground">{removedLabel(r)}</span>
-                        <span className={cn('block break-words', on && 'text-muted-foreground line-through decoration-rose-400/70')}>
-                          {r.text}
-                        </span>
-                      </span>
-                      <Trash2 className={cn('mt-0.5 h-4 w-4 shrink-0', on ? 'text-rose-600' : 'text-muted-foreground/40')} />
-                    </label>
-                  )
-                })}
-              </section>
-            )}
-
-            {newContent.length > 0 && (
-              <section className="space-y-1.5">
-                <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {t('fs.secContent')}
-                </h4>
-                {newContent.map(([k, v]) => (
-                  <div key={k} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-                    <span>{t(`fs.c_${k}`)}</span>
-                    <span className="ml-auto font-medium text-emerald-700 dark:text-emerald-400">
-                      {v.local} → {v.remote}
-                    </span>
-                  </div>
-                ))}
-              </section>
+                      label={
+                        <>
+                          <span className="text-muted-foreground">{removedName(r)}:</span> {r.text}
+                        </>
+                      }
+                      checked={!kept.has(r.key)}
+                      disabled={busy}
+                      onChange={(remove) => keep(r.key, !remove)}
+                    />
+                  ))}
+                </div>
+              </Part>
             )}
           </div>
         )}
-
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={applying}>
+          <Button variant="outline" onClick={onClose} disabled={busy}>
             {t('common.cancel')}
           </Button>
-          <Button
-            onClick={() => void apply()}
-            disabled={applying || loading || !!error || !content}
-            className="gap-2"
-          >
-            {applying && <Loader2 className="h-4 w-4 animate-spin" />}
-            {t('fs.applyPull')}
-          </Button>
+          {error === 'NOT_SIGNED_IN' ? (
+            <Button busy={signingIn} onClick={() => void signIn().then((ok) => ok && ask())}>
+              <LogIn />
+              {t('fs.signInNow')}
+            </Button>
+          ) : error ? (
+            <Button onClick={ask}>{t('common.retry')}</Button>
+          ) : (
+            <Button busy={busy} disabled={!preview} onClick={() => void apply()}>
+              {t('fs.applyPull')}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

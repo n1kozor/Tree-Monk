@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Globe, ListOrdered } from 'lucide-react'
 import { toast } from 'sonner'
-import { Globe, ListOrdered, Loader2, Users } from 'lucide-react'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { ScopePicker, useScopedPeople, useScopeRootId } from '@/components/common/ScopePicker'
 import { Button } from '@/components/ui/button'
-import { ScopePicker, useScopedPeople } from '@/components/common/ScopePicker'
+import { Dialog, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog'
+import { Field } from '@/components/ui/label'
 import type { DashboardScope } from '@/lib/dashboardScope'
 
 /**
@@ -22,66 +23,66 @@ export function ExportSiteDialog({
   mode
 }: {
   open: boolean
-  onOpenChange: (v: boolean) => void
+  onOpenChange: (open: boolean) => void
   /** `site` = the full browsable website, `index` = name + place indexes. */
   mode: 'site' | 'index'
 }): JSX.Element {
   const { t, i18n } = useTranslation()
   const [scope, setScope] = useState<DashboardScope>('all')
+  // On at first: the people on a published page are read as couples and parents.
+  const [spouses, setSpouses] = useState(true)
   const [busy, setBusy] = useState(false)
-  const scoped = useScopedPeople(scope)
+  const scoped = useScopedPeople(scope, spouses)
+  const rooted = !!useScopeRootId()
+  const count = scope === 'all' ? scoped.total : scoped.people.length
+  const site = mode === 'site'
 
-  const run = async (): Promise<void> => {
+  const save = async (): Promise<void> => {
     setBusy(true)
     try {
       // 'all' passes nothing, so the export keeps its whole-tree behaviour and
       // never depends on a root person being set.
       const ids = scope === 'all' ? undefined : scoped.people.map((p) => p.id)
-      const res =
-        mode === 'site'
-          ? await window.api.site.export(i18n.language, ids)
-          : await window.api.site.exportIndexes(i18n.language, ids)
-      if (res) {
-        toast.success(t('settings.siteExportDone', { path: res.path }))
-        onOpenChange(false)
-      }
+      const { export: exportSite, exportIndexes } = window.api.site
+      const saved = await (site ? exportSite : exportIndexes)(i18n.language, ids)
+      if (!saved) return
+      toast.success(t('settings.siteExportDone', { path: saved.path }))
+      onOpenChange(false)
+    } catch (error) {
+      toast.error(t('export.failed', { error: String(error) }))
     } finally {
       setBusy(false)
     }
   }
 
-  const Icon = mode === 'site' ? Globe : ListOrdered
   return (
-    <Dialog open={open} onOpenChange={(v) => !busy && onOpenChange(v)}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 pr-8">
-            <Icon className="h-5 w-5 shrink-0 text-primary" />
-            {t(mode === 'site' ? 'settings.siteExport' : 'settings.indexExport')}
-          </DialogTitle>
-        </DialogHeader>
+    <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
+      <DialogContent>
+        <DialogHeader
+          icon={site ? Globe : ListOrdered}
+          title={t(site ? 'settings.siteExport' : 'settings.indexExport')}
+          note={t(site ? 'settings.siteExportDesc' : 'settings.indexExportDesc')}
+        />
 
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          {t(mode === 'site' ? 'settings.siteExportDesc' : 'settings.indexExportDesc')}
-        </p>
+        <Field label={t('gedcom.exportScope')} note={!rooted && t('dashboard.scopeNeedsRoot')}>
+          <ScopePicker
+            value={scope}
+            onChange={setScope}
+            spouses={spouses}
+            onSpousesChange={setSpouses}
+            disabled={busy}
+          />
+        </Field>
 
-        <div className="space-y-2">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            {t('gedcom.exportScope')}
-          </p>
-          <ScopePicker value={scope} onChange={setScope} disabled={busy} className="flex-wrap" />
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Users className="h-3.5 w-3.5" />
-            {t('people.results', { count: scope === 'all' ? scoped.total : scoped.people.length })}
-          </p>
-        </div>
-
-        <div className="flex justify-end">
-          <Button onClick={() => void run()} disabled={busy} className="gap-2">
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Icon className="h-4 w-4" />}
-            {t(mode === 'site' ? 'settings.siteExportBtn' : 'settings.indexExportBtn')}
+        <DialogFooter className="items-center">
+          <p className="mr-auto text-[13px] tabular-nums text-muted-foreground">{t('gedcom.exportCount', { count })}</p>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
+            {t('common.cancel')}
           </Button>
-        </div>
+          <Button onClick={() => void save()} disabled={count === 0} busy={busy}>
+            {t('gedcom.exportBtn')}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

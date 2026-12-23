@@ -1,6 +1,6 @@
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test'
 import { existsSync, readFileSync } from 'fs'
-import { launchApp } from './helpers'
+import { launchApp, pick } from './helpers'
 
 let app: ElectronApplication
 let window: Page
@@ -12,7 +12,6 @@ const customTitle = 'Örökségünk – saját családi felirat'
 test.beforeAll(async () => {
   ;({ app, window } = await launchApp())
   expect(await app.evaluate(({ app }) => app.getPath('userData'))).toContain('treemonk-e2e-')
-  await app.evaluate(({ BrowserWindow }) => { for (const window of BrowserWindow.getAllWindows()) window.hide() })
   await window.evaluate(async () => {
     localStorage.setItem('tm_fs_arrived_notice', '1')
     localStorage.setItem('treemonk.lang', 'hu')
@@ -21,7 +20,6 @@ test.beforeAll(async () => {
     await window.api.settings.setDefaultRoot(root.id)
   })
   await window.reload()
-  await app.evaluate(({ BrowserWindow }) => { for (const window of BrowserWindow.getAllWindows()) window.hide() })
   await window.getByTestId('nav-templates').click()
 })
 test.afterAll(async () => { await app?.close() })
@@ -94,9 +92,9 @@ test('labels toggle independently and retain the custom title and family data ac
 
 test('hidden decorative labels still produce a real PDF and correctly sized PNG', async ({}, info) => {
   await selectTemplate('cyanotype')
-  await window.getByTestId('template-generations').selectOption('7')
-  await window.getByTestId('template-paper').selectOption('A4')
-  await window.getByTestId('template-dpi').selectOption('150')
+  await pick(window, 'template-generations', '7')
+  await pick(window, 'template-paper', 'A4')
+  await pick(window, 'template-dpi', '150')
   await visibility([false, false, false])
   await expectVisibleLabels([false, false, false])
   const pdf = info.outputPath('labels-hidden.pdf')

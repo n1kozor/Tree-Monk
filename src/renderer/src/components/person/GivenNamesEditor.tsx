@@ -1,195 +1,174 @@
-import { useEffect, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { X } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { useTranslation } from 'react-i18next'
 import { SuggestList, useSuggestList } from '@/components/common/SuggestInput'
+import { cn } from '@/lib/utils'
+
+const wordsOf = (text: string): string[] => text.trim().split(/\s+/).filter(Boolean)
+
+/** A field that is only as wide as what is typed into it. */
+const wide = (text: string, least = 0): { width: string } => ({
+  width: `calc(${Math.max(text.length, least)}ch + 1rem)`
+})
 
 /**
- * Structured editor for MULTIPLE given names on top of the existing
- * space-separated `givenName` string — so storage, search and GEDCOM stay
- * exactly as they were. Each name is a numbered chip: type + space/Enter adds
- * the next one, click a chip to edit it in place, drag a chip onto another to
- * reorder, ✕ removes. Typing suggests the given names already in the tree.
+ * Given names one by one: a space or Enter ends a name, a click changes it, dragging
+ * puts them into another order. Stored is what always was, the names with spaces
+ * between them. Names the tree has are suggested.
  */
 export function GivenNamesEditor({
   value,
-  onCommit,
-  className
+  onCommit
 }: {
-  /** The stored space-separated given names. */
   value: string
-  /** Called with the new space-separated string whenever the list changes. */
-  onCommit: (next: string) => void
-  className?: string
+  onCommit: (names: string) => void
 }): JSX.Element {
   const { t } = useTranslation()
-  const names = value.trim() ? value.trim().split(/\s+/) : []
+  const names = wordsOf(value)
   const [draft, setDraft] = useState('')
-  const [dragIdx, setDragIdx] = useState<number | null>(null)
-  /** The chip being edited in place, and its text. */
-  const [editIdx, setEditIdx] = useState<number | null>(null)
-  const [editText, setEditText] = useState('')
-  const inputRef = useRef<HTMLInputElement>(null)
-  // The value we just wrote ourselves — so the value-change effect can tell an
-  // OWN commit (keep the draft) from an EXTERNAL change / person switch (clear it).
-  const justCommitted = useRef<string | null>(null)
-  // Esc cancels an in-place edit; the blur that follows must not save it.
-  const cancelEdit = useRef(false)
-  // Mirrors editIdx for handlers that may run from a stale render (the blur that
-  // follows Enter or a picked suggestion must not save the edit a second time).
+  const [dragged, setDragged] = useState<number | null>(null)
+  const [edited, setEdited] = useState<number | null>(null)
+  const [text, setText] = useState('')
+  const input = useRef<HTMLInputElement>(null)
+  // Enter, a suggestion and leaving the field all end the editing; the blur that
+  // follows the first two must not do it once more.
   const editing = useRef<number | null>(null)
-  const setEditing = (i: number | null): void => {
-    editing.current = i
-    setEditIdx(i)
-  }
+  // What was stored from here comes back as `value`, and must not take away what is
+  // being typed. A name changed elsewhere does.
+  const stored = useRef(value.trim())
 
-  // A person switch mid-typing must not leak the draft to the next person — but
-  // our own commits (e.g. Backspace pulling the last chip back for editing) echo
-  // back through `value` and must NOT wipe the draft we just set.
+  const edit = (i: number | null): void => {
+    editing.current = i
+    setEdited(i)
+    if (i !== null) setText(names[i])
+  }
   useEffect(() => {
-    if (justCommitted.current !== null && value.trim() === justCommitted.current) {
-      justCommitted.current = null
-      return
-    }
+    if (value.trim() === stored.current) return
+    stored.current = value.trim()
     setDraft('')
-    setEditing(null)
+    edit(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value])
 
-  const commit = (arr: string[]): void => {
-    const next = arr.filter(Boolean).join(' ')
-    justCommitted.current = next.trim()
-    onCommit(next)
+  const commit = (next: readonly string[]): void => {
+    stored.current = next.join(' ')
+    onCommit(stored.current)
   }
-
-  const addDraft = (): void => {
-    const parts = draft.trim().split(/\s+/).filter(Boolean)
-    if (parts.length === 0) return
+  const add = (typed = draft): void => {
+    const more = wordsOf(typed)
     setDraft('')
-    commit([...names, ...parts])
+    if (more.length) commit([...names, ...more])
   }
-  const remove = (i: number): void => commit(names.filter((_, x) => x !== i))
-  const moveTo = (target: number): void => {
-    if (dragIdx === null || dragIdx === target) return
-    const next = [...names]
-    const [moved] = next.splice(dragIdx, 1)
-    next.splice(target, 0, moved)
-    setDragIdx(null)
-    commit(next)
-  }
-
-  const startEdit = (i: number): void => {
-    cancelEdit.current = false
-    setEditing(i)
-    setEditText(names[i])
-  }
-  /** Saves the in-place edit: emptied → the name is removed, "Anna Mária" → two chips. */
-  const finishEdit = (text = editText): void => {
+  const finish = (typed = text): void => {
     const i = editing.current
     if (i === null) return
-    setEditing(null)
-    if (cancelEdit.current) {
-      cancelEdit.current = false
-      return
-    }
-    const parts = text.trim().split(/\s+/).filter(Boolean)
-    if (parts.length === 1 && parts[0] === names[i]) return
-    const next = [...names]
-    next.splice(i, 1, ...parts)
+    edit(null)
+    const next = names.flatMap((name, at) => (at === i ? wordsOf(typed) : name))
+    if (next.join(' ') !== names.join(' ')) commit(next)
+  }
+  const drop = (to: number): void => {
+    if (dragged === null || dragged === to) return
+    const next = names.filter((_, at) => at !== dragged)
+    next.splice(to, 0, names[dragged])
     commit(next)
   }
 
-  const draftList = useSuggestList({
-    kind: 'given',
-    query: draft,
-    exclude: names,
-    onPick: (v) => {
-      setDraft('')
-      commit([...names, v])
-    }
-  })
-  const editList = useSuggestList({
-    kind: 'given',
-    query: editText,
-    exclude: names.filter((_, x) => x !== editIdx),
-    onPick: (v) => finishEdit(v)
+  const forDraft = useSuggestList({ from: 'given', query: draft, exclude: names, onPick: add })
+  const forEdited = useSuggestList({
+    from: 'given',
+    query: text,
+    exclude: names.filter((_, at) => at !== edited),
+    onPick: finish
   })
 
+  const onDraftKey = (e: KeyboardEvent<HTMLInputElement>): void => {
+    if (forDraft.onKeyDown(e)) return
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      add()
+    } else if (e.key === 'Backspace' && !draft && names.length) {
+      // Takes the last name back into the field.
+      e.preventDefault()
+      setDraft(names[names.length - 1])
+      commit(names.slice(0, -1))
+    }
+  }
+  const onEditedKey = (e: KeyboardEvent<HTMLInputElement>): void => {
+    if (forEdited.onKeyDown(e)) return
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      finish()
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      e.stopPropagation()
+      edit(null)
+    }
+  }
+
+  const several = names.length > 1
   return (
     <div
-      onClick={() => inputRef.current?.focus()}
+      onClick={() => input.current?.focus()}
       title={t('person.givenNamesHint')}
-      className={cn(
-        'relative flex min-h-9 w-full cursor-text flex-wrap items-center gap-1 rounded-lg border border-input bg-background px-1.5 py-1 focus-within:border-primary',
-        className
-      )}
+      className="relative flex min-h-9 w-full cursor-text flex-wrap items-center gap-1 rounded-xl border border-border bg-card px-1.5 py-1 text-sm transition-colors focus-within:border-ring/60 focus-within:ring-2 focus-within:ring-ring/40 hover:border-foreground/25"
     >
-      {names.map((n, i) =>
-        editIdx === i ? (
+      {names.map((name, i) =>
+        edited === i ? (
           <input
-            key={`edit-${i}`}
+            key={`edited-${i}`}
             autoFocus
-            value={editText}
+            aria-label={t('person.givenName')}
+            value={text}
             data-testid="given-chip-edit"
             onFocus={(e) => e.currentTarget.select()}
             onClick={(e) => e.stopPropagation()}
             onChange={(e) => {
-              setEditText(e.target.value)
-              editList.show()
+              setText(e.target.value)
+              forEdited.show()
             }}
-            onKeyDown={(e) => {
-              if (editList.onKeyDown(e)) return
-              if (e.key === 'Enter') {
-                e.preventDefault()
-                finishEdit()
-              } else if (e.key === 'Escape') {
-                e.preventDefault()
-                e.stopPropagation()
-                cancelEdit.current = true
-                e.currentTarget.blur()
-              }
-            }}
+            onKeyDown={onEditedKey}
             onBlur={() => {
-              editList.hide()
-              finishEdit()
+              forEdited.hide()
+              finish()
             }}
-            style={{ width: `${Math.max(editText.length, 3) + 2}ch` }}
-            className="h-7 rounded-md border border-primary/60 bg-background px-1.5 text-sm outline-none"
+            style={wide(text, 3)}
+            className="h-[26px] rounded-lg bg-secondary px-2 text-[13px] outline-none"
           />
         ) : (
           <span
-            key={`${n}-${i}`}
-            draggable={names.length > 1}
-            onDragStart={() => setDragIdx(i)}
-            onDragEnd={() => setDragIdx(null)}
+            key={`${name}-${i}`}
+            draggable={several}
+            onDragStart={() => setDragged(i)}
+            onDragEnd={() => setDragged(null)}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault()
-              moveTo(i)
+              drop(i)
             }}
             onClick={(e) => {
               e.stopPropagation()
-              startEdit(i)
+              edit(i)
             }}
             data-testid="given-chip"
-            title={names.length > 1 ? t('person.givenChipEditDrag') : t('person.givenChipEdit')}
+            title={t(several ? 'person.givenChipEditDrag' : 'person.givenChipEdit')}
             className={cn(
-              'flex cursor-pointer items-center gap-1 rounded-md border border-border/40 bg-secondary/60 py-0.5 pl-1.5 pr-0.5 text-sm hover:border-primary/50',
-              names.length > 1 && 'active:cursor-grabbing',
-              dragIdx === i && 'opacity-50'
+              'flex h-[26px] cursor-pointer items-center gap-1 rounded-lg bg-secondary pl-2 pr-1 text-[13px] transition-colors hover:bg-accent',
+              dragged === i && 'opacity-50'
             )}
           >
-            {names.length > 1 && (
-              <span className="text-[9px] font-semibold tabular-nums text-muted-foreground/70">{i + 1}.</span>
-            )}
-            {n}
+            {several && <span className="text-[11px] tabular-nums text-muted-foreground">{i + 1}.</span>}
+            <button type="button" className="rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              {name}
+            </button>
             <button
+              type="button"
+              tabIndex={-1}
+              title={t('common.delete')}
               onClick={(e) => {
                 e.stopPropagation()
-                remove(i)
+                commit(names.filter((_, at) => at !== i))
               }}
-              tabIndex={-1}
-              className="rounded-full p-0.5 text-muted-foreground hover:text-destructive"
-              title={t('common.delete')}
+              className="rounded p-0.5 text-muted-foreground hover:text-destructive"
             >
               <X className="h-3 w-3" />
             </button>
@@ -197,33 +176,23 @@ export function GivenNamesEditor({
         )
       )}
       <input
-        ref={inputRef}
+        ref={input}
+        aria-label={t('person.givenName')}
         value={draft}
         autoComplete="off"
         onChange={(e) => {
           setDraft(e.target.value)
-          draftList.show()
+          forDraft.show()
         }}
-        onKeyDown={(e) => {
-          if (draftList.onKeyDown(e)) return
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            addDraft()
-          } else if (e.key === 'Backspace' && !draft && names.length > 0) {
-            // Backspace on an empty input pulls the last chip back for editing.
-            e.preventDefault()
-            setDraft(names[names.length - 1])
-            commit(names.slice(0, -1))
-          }
-        }}
+        onKeyDown={onDraftKey}
         onBlur={() => {
-          draftList.hide()
-          addDraft()
+          forDraft.hide()
+          add()
         }}
-        placeholder={names.length === 0 ? t('person.givenName') : ''}
-        className="h-7 min-w-[72px] flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+        style={wide(draft)}
+        className="h-[26px] max-w-full grow bg-transparent px-1.5 outline-none"
       />
-      <SuggestList list={editIdx !== null ? editList : draftList} />
+      <SuggestList list={edited === null ? forDraft : forEdited} />
     </div>
   )
 }
