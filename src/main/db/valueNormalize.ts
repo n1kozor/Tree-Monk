@@ -111,17 +111,53 @@ function allGroups(kind: ValueKind, lang: string): ValueGroup[] {
   })
 }
 
-/** Suggested groups of one kind, minus the ones the user hid. */
+const skipPrefix = (kind: ValueKind): string => `skipvar|${kind}|`
+
+/** What was skipped: how often each spelling was there at the time. */
+function skippedValues(kind: ValueKind): { key: string; counts: Record<string, number> }[] {
+  const prefix = skipPrefix(kind)
+  return DismissedIssues.list()
+    .filter((key) => key.startsWith(prefix))
+    .map((key) => ({ key, counts: JSON.parse(key.slice(prefix.length)) as Record<string, number> }))
+}
+
+const isSkipped = (variants: readonly ValueCount[], counts: Record<string, number>): boolean =>
+  variants.every(({ value, count }) => count <= (counts[value] ?? 0))
+
+/** Suggested groups of one kind, minus the ones the user hid. Those that were skipped are
+ *  marked, for as long as none of their spellings is used once more. */
 export function valueSuggestions(kind: ValueKind, lang: string): ValueGroup[] {
   if (!isKind(kind)) return []
   const hidden = DismissedIssues.all()
-  return allGroups(kind, lang).filter((g) => !hidden.has(valueDismissKey(kind, g.key)))
+  const skipped = skippedValues(kind)
+  return allGroups(kind, lang)
+    .filter((g) => !hidden.has(valueDismissKey(kind, g.key)))
+    .map((g) => (skipped.some(({ counts }) => isSkipped(g.variants, counts)) ? { ...g, skipped: true } : g))
+}
+
+/** These spellings are fine as they are now. */
+export function skipValues(kind: ValueKind, values: string[]): void {
+  if (!isKind(kind)) return
+  const variants = listValues(kind).filter(({ value }) => values.includes(value))
+  if (!variants.length) return
+  const counts = Object.fromEntries(variants.map(({ value, count }) => [value, count]))
+  // What was skipped earlier and is part of this needs no entry of its own any more.
+  for (const old of skippedValues(kind)) {
+    if (Object.keys(old.counts).every((value) => value in counts)) DismissedIssues.remove(old.key)
+  }
+  DismissedIssues.add(skipPrefix(kind) + JSON.stringify(counts))
+}
+
+/** Asks again about everything of this kind that was skipped. */
+export function unskipValues(kind: ValueKind): void {
+  if (!isKind(kind)) return
+  for (const { key } of skippedValues(kind)) DismissedIssues.remove(key)
 }
 
 /** Suggestion counts for every kind (overview badges). */
 export function valueSummary(lang: string): Record<ValueKind, number> {
   const out = {} as Record<ValueKind, number>
-  for (const k of VALUE_KINDS) out[k] = valueSuggestions(k, lang).length
+  for (const k of VALUE_KINDS) out[k] = valueSuggestions(k, lang).filter((g) => !g.skipped).length
   return out
 }
 

@@ -4,6 +4,8 @@ import { Download } from 'lucide-react'
 import { toast } from 'sonner'
 import { PersonField } from '@/components/common/PersonField'
 import { ScopePicker, useScopedPeople } from '@/components/common/ScopePicker'
+import { usePartName } from '@/components/layout/TreeParts'
+import { useShownTree } from '@/hooks/useShownTree'
 import { Button } from '@/components/ui/button'
 import { Check } from '@/components/ui/check'
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog'
@@ -38,6 +40,8 @@ export function ExportGedcomDialog({
   const { t } = useTranslation()
   const defaultRootId = useAppStore((s) => s.defaultRootId)
   const treeRootId = useAppStore((s) => s.treeRootId)
+  const { part } = useShownTree()
+  const partName = usePartName()
 
   const [scope, setScope] = useState<DashboardScope>('all')
   const [rootId, setRootId] = useState<string>()
@@ -52,15 +56,15 @@ export function ExportGedcomDialog({
 
   useEffect(() => {
     if (!open) return
-    setRootId(defaultRootId ?? treeRootId)
+    setRootId(part?.rootId ?? defaultRootId ?? treeRootId)
     setExcludePrivate(false)
     setAnonymizeLiving(false)
     setBundleMedia(false)
     setFileName(null)
-  }, [open, defaultRootId, treeRootId])
+  }, [open, part, defaultRootId, treeRootId])
 
   const scoped = useScopedPeople(scope, spouses, rootId)
-  const count = scope === 'all' ? scoped.total : scoped.root ? scoped.people.length : 0
+  const count = scope === 'all' || scoped.root ? scoped.people.length : 0
   // Desktop only: a .zip with the .ged and its media/ folder, so that the pictures
   // cannot be left behind when the file moves to another machine.
   const canBundle = isDesktopApp()
@@ -74,7 +78,7 @@ export function ExportGedcomDialog({
     setBusy(true)
     try {
       const saved = await window.api.gedcom.export(
-        scope === 'all' ? undefined : [...scoped.ids],
+        scoped.isAll ? undefined : [...scoped.ids],
         safeFileBase(fileName ?? suggestedName),
         { excludePrivate, anonymizeLiving, bundleMedia: bundle }
       )
@@ -98,7 +102,7 @@ export function ExportGedcomDialog({
       <DialogContent>
         <DialogHeader icon={Download} title={t('gedcom.exportTitle')} note={t('gedcom.exportSubtitle')} />
 
-        <Field label={t('gedcom.exportScope')} note={t(SCOPE_NOTE[scope])}>
+        <Field label={t('gedcom.exportScope')} note={part ? t('part.exportNote', { name: partName(part) }) : t(SCOPE_NOTE[scope])}>
           <ScopePicker value={scope} onChange={setScope} spouses={spouses} onSpousesChange={setSpouses} hasRoot />
         </Field>
 

@@ -5,6 +5,7 @@ import { Check } from '@/components/ui/check'
 import { Segmented } from '@/components/ui/segmented'
 import { Select } from '@/components/ui/select'
 import { SwitchRow } from '@/components/ui/switch'
+import { useShownTree } from '@/hooks/useShownTree'
 import { scopePeople, type DashboardScope } from '@/lib/dashboardScope'
 import { cn } from '@/lib/utils'
 import { useAppStore } from '@/store/useAppStore'
@@ -16,13 +17,17 @@ const SCOPES: readonly { id: DashboardScope; icon: JSX.Element }[] = [
   { id: 'descendants', icon: <ChevronsDown className="h-3.5 w-3.5" /> }
 ]
 
-/** The person every scope is measured from: the tree's root, else the starting person. */
-export const useScopeRootId = (): string | undefined =>
-  useAppStore((s) => s.treeRootId ?? s.defaultRootId ?? undefined)
+/** The person every scope is measured from: the tree's root, else the starting person.
+ *  In a part of the tree it is somebody who belongs to that part. */
+export function useScopeRootId(): string | undefined {
+  const rootId = useAppStore((s) => s.treeRootId ?? s.defaultRootId ?? undefined)
+  const { part, ids } = useShownTree()
+  return part && !(rootId && ids?.has(rootId)) ? part.rootId : rootId
+}
 
 /**
  * Resolve a scope to the people it covers, around the tree's starting person or
- * around `rootId`.
+ * around `rootId`. Nobody from outside the part of the tree that is open is in it.
  *
  * `spouses` has no default on purpose: whether the married-in count is a choice
  * the page must show, and a silent "yes" once made the bloodline a third too big.
@@ -32,14 +37,13 @@ export function useScopedPeople(
   spouses: boolean,
   rootId?: string
 ): ReturnType<typeof scopePeople> {
-  const people = useAppStore((s) => s.people)
-  const families = useAppStore((s) => s.families)
+  const { people, families, part } = useShownTree()
   const treeRootId = useScopeRootId()
   const from = rootId ?? treeRootId
-  return useMemo(
-    () => scopePeople(people, families, { scope, rootId: from, includeSpouses: spouses }),
-    [people, families, scope, from, spouses]
-  )
+  return useMemo(() => {
+    const scoped = scopePeople(people, families, { scope, rootId: from, includeSpouses: spouses })
+    return part ? { ...scoped, isAll: false } : scoped
+  }, [people, families, part, scope, from, spouses])
 }
 
 /**

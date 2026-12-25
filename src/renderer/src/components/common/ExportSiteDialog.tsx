@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { Globe, ListOrdered } from 'lucide-react'
 import { toast } from 'sonner'
 import { ScopePicker, useScopedPeople, useScopeRootId } from '@/components/common/ScopePicker'
+import { usePartName } from '@/components/layout/TreeParts'
+import { useShownTree } from '@/hooks/useShownTree'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/label'
@@ -34,15 +36,17 @@ export function ExportSiteDialog({
   const [busy, setBusy] = useState(false)
   const scoped = useScopedPeople(scope, spouses)
   const rooted = !!useScopeRootId()
-  const count = scope === 'all' ? scoped.total : scoped.people.length
+  const { part } = useShownTree()
+  const partName = usePartName()
+  const count = scoped.people.length
   const site = mode === 'site'
 
   const save = async (): Promise<void> => {
     setBusy(true)
     try {
-      // 'all' passes nothing, so the export keeps its whole-tree behaviour and
-      // never depends on a root person being set.
-      const ids = scope === 'all' ? undefined : scoped.people.map((p) => p.id)
+      // The whole tree passes nothing, so the export keeps its whole-tree behaviour
+      // and never depends on a root person being set.
+      const ids = scoped.isAll ? undefined : scoped.people.map((p) => p.id)
       const { export: exportSite, exportIndexes } = window.api.site
       const saved = await (site ? exportSite : exportIndexes)(i18n.language, ids)
       if (!saved) return
@@ -64,7 +68,7 @@ export function ExportSiteDialog({
           note={t(site ? 'settings.siteExportDesc' : 'settings.indexExportDesc')}
         />
 
-        <Field label={t('gedcom.exportScope')} note={!rooted && t('dashboard.scopeNeedsRoot')}>
+        <Field label={t('gedcom.exportScope')} note={part ? t('part.exportNote', { name: partName(part) }) : !rooted && t('dashboard.scopeNeedsRoot')}>
           <ScopePicker
             value={scope}
             onChange={setScope}

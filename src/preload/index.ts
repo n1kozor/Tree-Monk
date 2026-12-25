@@ -235,7 +235,8 @@ const api: TreeMonkApi = {
     throttleProbe: () => ipcRenderer.invoke(Channels.familysearch.throttleProbe),
     signedIn: () => ipcRenderer.invoke(Channels.familysearch.signedIn),
     signOut: () => ipcRenderer.invoke(Channels.familysearch.signOut),
-    syncPreview: (personId) => ipcRenderer.invoke(Channels.familysearch.syncPreview, personId),
+    syncPreview: (personId, isOneOfMany) =>
+      ipcRenderer.invoke(Channels.familysearch.syncPreview, personId, isOneOfMany),
     listTrees: () => ipcRenderer.invoke(Channels.familysearch.listTrees),
     lookupPerson: (fid, treeId) => ipcRenderer.invoke(Channels.familysearch.lookupPerson, fid, treeId),
     normalizeDate: (text, lang) => ipcRenderer.invoke(Channels.familysearch.normalizeDate, text, lang),
@@ -269,7 +270,9 @@ const api: TreeMonkApi = {
   },
   settings: {
     getDefaultRoot: () => ipcRenderer.invoke(Channels.settings.getDefaultRoot),
-    setDefaultRoot: (id) => ipcRenderer.invoke(Channels.settings.setDefaultRoot, id)
+    setDefaultRoot: (id) => ipcRenderer.invoke(Channels.settings.setDefaultRoot, id),
+    getTreeParts: () => ipcRenderer.invoke(Channels.settings.getTreeParts),
+    setTreeParts: (parts) => ipcRenderer.invoke(Channels.settings.setTreeParts, parts)
   },
   geo: {
     listPlaces: () => ipcRenderer.invoke(Channels.geo.listPlaces),
@@ -339,7 +342,9 @@ const api: TreeMonkApi = {
     merge: (kind, from, to) => ipcRenderer.invoke(Channels.values.merge, kind, from, to),
     undo: (id) => ipcRenderer.invoke(Channels.values.undo, id),
     history: () => ipcRenderer.invoke(Channels.values.history),
-    dismiss: (kind, key) => ipcRenderer.invoke(Channels.values.dismiss, kind, key)
+    dismiss: (kind, key) => ipcRenderer.invoke(Channels.values.dismiss, kind, key),
+    skip: (kind, values) => ipcRenderer.invoke(Channels.values.skip, kind, values),
+    unskip: (kind) => ipcRenderer.invoke(Channels.values.unskip, kind)
   },
   supportInvite: {
     status: () => ipcRenderer.invoke(Channels.supportInvite.status),

@@ -45,10 +45,10 @@ export function CalendarView(): JSX.Element {
         people,
         families,
         peopleById,
-        scopeIds: scope === 'all' ? null : new Set(scoped.people.map((p) => p.id)),
+        scopeIds: scoped.isAll ? null : scoped.ids,
         kinds
       }),
-    [month, people, families, peopleById, scope, scoped, kinds]
+    [month, people, families, peopleById, scoped, kinds]
   )
 
   const months = useMonthNames().long.map((name) => sentenceCase(name, i18n.language))

@@ -1,10 +1,14 @@
 import type { WholeEdge, WholeNode } from './wholeTree'
+import { Lanes, LINE_COLOURS, ROOM } from './wholeTreeLanes'
+
+const CARD_WIDTH = 240
+const CARD_HEIGHT = 128
 
 /** A spatial family network for datasets that are too wide for generation rows.
  * Every card owns a grid cell. Related cards are placed near one another, then
- * local swaps shorten the links. Links use the gutters, never card interiors. */
+ * local swaps shorten the links. Links use the gutters, never card interiors,
+ * and every family has a lane of its own in each gutter. */
 export function compactWholeGroup(nodes: WholeNode[], edges: WholeEdge[], columns = 24): { width: number; height: number } {
-  const cellW = 276, cellH = 164
   const maxColumns = Math.max(4, Math.min(80, Math.round(columns) || 24))
   const byId = new Map(nodes.map(n => [n.id, n]))
   const neighbours = new Map(nodes.map(n => [n.id, [] as string[]]))
@@ -63,26 +67,78 @@ export function compactWholeGroup(nodes: WholeNode[], edges: WholeEdge[], column
   }
   const xs = [...slots.values()].map(p => p.x), ys = [...slots.values()].map(p => p.y)
   const minX = Math.min(...xs), minY = Math.min(...ys)
-  for (const node of nodes) {
-    const slot = slots.get(node.id)!
-    if (node.kind === 'person') node.height = 128
-    node.x = 32 + (slot.x - minX) * cellW + (240 - node.width) / 2
-    node.y = 52 + (slot.y - minY) * cellH + (128 - node.height) / 2
+  const cols = Math.max(...xs) - minX + 1, rows = Math.max(...ys) - minY + 1
+  const colOf = (id: string): number => slots.get(id)!.x - minX
+  const rowOf = (id: string): number => slots.get(id)!.y - minY
+
+  // Between two columns, on the side one comes from. Within a row no such way is needed.
+  const upright = Array.from({ length: cols + 1 }, () => new Lanes())
+  const gutterOf = ({ source, target }: WholeEdge): number | null =>
+    rowOf(source) === rowOf(target) ? null : colOf(source) > colOf(target) ? colOf(target) + 1 : colOf(target)
+  for (const edge of edges) {
+    const gutter = gutterOf(edge)
+    // Each row counts as a place: whoever ends in the one where another begins, needs a lane beside it.
+    if (gutter !== null) for (const id of [edge.source, edge.target]) upright[gutter].enter(edge.familyId, rowOf(id) * 100)
   }
+  const columnAt: number[] = [], gutterAt: number[] = []
+  let width = 14
+  for (const [i, lanes] of upright.entries()) {
+    lanes.sort()
+    gutterAt[i] = width + ROOM
+    width += lanes.depth(i && i < cols ? 36 : 18)
+    columnAt[i] = width
+    if (i < cols) width += CARD_WIDTH
+  }
+
+  // At a person each line has a place of its own; those of a family begin together.
   const ports = new Map(nodes.map(n => [n.id, [] as string[]]))
-  for (const edge of edges) { ports.get(edge.source)!.push(edge.id); ports.get(edge.target)!.push(edge.id) }
-  const portX = (node: WholeNode, edge: WholeEdge): number => {
-    const list = ports.get(node.id)!
-    return node.x + node.width / 2 + (list.indexOf(edge.id) - (list.length - 1) / 2) * Math.min(20, (node.width - 30) / list.length)
+  for (const edge of edges) ports.get(edge.childId ? edge.target : edge.source)!.push(edge.id)
+  const portX = (id: string, edge: WholeEdge): number => {
+    const list = ports.get(id)!, middle = columnAt[colOf(id)] + CARD_WIDTH / 2
+    if (!list.length) return middle
+    return Math.round(middle + (list.indexOf(edge.id) - (list.length - 1) / 2) * Math.min(20, (CARD_WIDTH - 30) / list.length))
+  }
+  const laneX = (edge: WholeEdge, gutter: number): number => gutterAt[gutter] + upright[gutter].offset(edge.familyId)
+  // Below each row.
+  const level = Array.from({ length: rows }, () => new Lanes())
+  for (const edge of edges) {
+    const gutter = gutterOf(edge)
+    for (const id of [edge.source, edge.target]) {
+      level[rowOf(id)].enter(edge.familyId, portX(id, edge))
+      if (gutter !== null) level[rowOf(id)].enter(edge.familyId, laneX(edge, gutter))
+    }
+  }
+  const rowAt: number[] = []
+  let height = 52
+  for (const [i, lanes] of level.entries()) {
+    lanes.sort()
+    rowAt[i] = height
+    height += CARD_HEIGHT + lanes.depth(36)
+  }
+
+  /** The colour that is least used by the families nearby. */
+  const rarestAround = (slot: { x: number; y: number }): number => {
+    const used = new Array<number>(LINE_COLOURS).fill(0)
+    for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+      const colour = byId.get(occupied.get(key(slot.x + dx, slot.y + dy)) ?? '')?.colour
+      if (colour !== undefined) used[colour] += 1 / (Math.abs(dx) + Math.abs(dy))
+    }
+    return used.indexOf(Math.min(...used))
+  }
+  for (const node of nodes) {
+    if (node.kind === 'person') node.height = CARD_HEIGHT
+    node.x = columnAt[colOf(node.id)] + (CARD_WIDTH - node.width) / 2
+    node.y = rowAt[rowOf(node.id)] + (CARD_HEIGHT - node.height) / 2
+    if (node.kind === 'family') node.colour = rarestAround(slots.get(node.id)!)
   }
   for (const edge of edges) {
     const a = byId.get(edge.source)!, b = byId.get(edge.target)!
-    const sa = slots.get(a.id)!, sb = slots.get(b.id)!
-    const from = { x: portX(a, edge), y: a.y + a.height }
-    const to = { x: portX(b, edge), y: b.y + b.height }
-    const y1 = 52 + (sa.y - minY) * cellH + 146, y2 = 52 + (sb.y - minY) * cellH + 146
-    const laneX = 32 + (sb.x - minX) * cellW - 18
-    edge.points = [from, { x: from.x, y: y1 }, { x: laneX, y: y1 }, { x: laneX, y: y2 }, { x: to.x, y: y2 }, to]
+    const laneY = (id: string): number => rowAt[rowOf(id)] + CARD_HEIGHT + ROOM + level[rowOf(id)].offset(edge.familyId)
+    const from = { x: portX(a.id, edge), y: a.y + a.height }
+    const to = { x: portX(b.id, edge), y: b.y + b.height }
+    const y1 = laneY(a.id), y2 = laneY(b.id), gutter = gutterOf(edge)
+    const way = gutter === null ? [] : [{ x: laneX(edge, gutter), y: y1 }, { x: laneX(edge, gutter), y: y2 }]
+    edge.points = [from, { x: from.x, y: y1 }, ...way, { x: to.x, y: y2 }, to]
   }
-  return { width: (Math.max(...xs) - minX) * cellW + 304, height: (Math.max(...ys) - minY) * cellH + 230 }
+  return { width: width + 14, height: height + 14 }
 }

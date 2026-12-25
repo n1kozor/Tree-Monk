@@ -909,6 +909,7 @@
       "applyRename_one": "Renomear ({{count}} campo)",
       "applyRename_other": "Renomear ({{count}} campos)",
       "skip": "Pular",
+      "skipHint": "Por agora fica como está. A pergunta volta quando uma destas formas surgir noutro lugar.",
       "notSame": "Não é o mesmo — não sugerir de novo",
       "notSameHint": "A sugestão desaparece; pode ser restaurada em “Ocultos”.",
       "upNext": "A seguir ({{count}})",
@@ -1096,7 +1097,7 @@
     "sectionImportExport": "Importar / Exportar",
     "sectionApi": "API local",
     "sectionHelp": "Ajuda e feedback",
-    "fsSignedInDesc": "Conectado — sincronização, pesquisa e lugares usam o FamilySearch.",
+    "fsSignedInDesc": "Sessão iniciada. Para criar uma nova árvore a partir do FamilySearch, abra o seletor de árvores no topo.",
     "fsSignedOutDesc": "Desconectado. Entre para sincronizar e importar."
   },
   "common": {
@@ -1129,13 +1130,42 @@
     "show": "Mostrar",
     "notNow": "Agora não"
   },
+  "part": {
+    "whole": "Árvore completa",
+    "new": "Nova parte da árvore…",
+    "newTitle": "Abrir uma parte da árvore",
+    "fromHere": "Parte da árvore a partir daqui…",
+    "remove": "Remover esta parte",
+    "removed": "Parte removida: {{name}}. As pessoas continuam lá.",
+    "note": "Mostra uma parte da árvore sem a copiar: o que mudar aqui muda também na árvore completa.",
+    "from": "A partir de quem?",
+    "who": "Quem faz parte?",
+    "open": "Abrir",
+    "where": "Painel, Pessoas, Famílias, Calendário, Mapa, Consulta, o desenho da árvore completa e a exportação mostram só esta parte. A pesquisa e as outras páginas trabalham na árvore completa. Para voltar, use o seletor de árvores.",
+    "exportNote": "Só da parte aberta: {{name}}",
+    "scope": {
+      "blood": "Parentes",
+      "ancestors": "Antepassados",
+      "descendants": "Descendentes"
+    },
+    "name": {
+      "blood": "Parentes de {{name}}",
+      "ancestors": "Antepassados de {{name}}",
+      "descendants": "Descendentes de {{name}}"
+    },
+    "count_one": "{{shown}} pessoa de {{total}}",
+    "count_other": "{{shown}} pessoas de {{total}}",
+    "count_many": "{{shown}} pessoas de {{total}}"
+  },
   "workspace": {
     "label": "Árvore",
     "switch": "Trocar de árvore",
     "create": "Nova árvore…",
+    "createFs": "Nova árvore a partir do FamilySearch…",
     "rename": "Renomear árvore",
     "delete": "Excluir árvore",
     "createTitle": "Nova árvore genealógica",
+    "createFsTitle": "Nova árvore genealógica a partir do FamilySearch",
     "renameTitle": "Renomear árvore",
     "namePlaceholder": "p. ex. Árvore da família Silva",
     "deleteTitle": "Excluir \"{{name}}\"?",
@@ -2423,7 +2453,7 @@
     "fsP1": "Você entra na página do FamilySearch — o TreeMonk nunca vê sua senha.",
     "fsP2": "Sua árvore importa com TUDO: retratos, fotos, notas, fontes, profissões, eventos.",
     "fsP3": "Atualização por pessoa a partir do FamilySearch com uma prévia (o que vai mudar).",
-    "fsP4": "Vigilância em segundo plano: a vista da árvore sinaliza mudanças do lado do FamilySearch.",
+    "fsP4": "Procurar alterações com um clique: a árvore assinala quem mudou no FamilySearch.",
     "fsRestriction": "Importante: no modo FamilySearch NÃO dá para importar um arquivo GEDCOM (exportar sim). O modo só pode ser trocado com uma árvore nova ou apagando o banco.",
     "mP1": "Comece com uma árvore vazia ou importe um arquivo GEDCOM.",
     "mP2": "Tudo funciona localmente: árvores, quadro de investigação, mapas, estatísticas.",
@@ -2452,6 +2482,7 @@
     "relatives": "{{count}} familiares",
     "content": "{{count}} conteúdos",
     "allUpToDate": "Tudo em dia — sem alterações no FamilySearch.",
+    "failed": "Por verificar: {{count}}. Não foi possível aceder ao FamilySearch, ou de momento não aceita mais pedidos. Tente mais tarde.",
     "stop": "Parar",
     "pillDone": "Faltam {{count}}",
     "finish": "Fechar",
@@ -2630,6 +2661,7 @@
     "emptyTitle": "Comece sua árvore genealógica!",
     "emptyDesc": "Sua árvore está vazia. Crie a primeira pessoa — normalmente você mesmo ou um antepassado bem conhecido — e construa o resto em volta dela: pais, cônjuge, filhos.",
     "cta": "Criar a primeira pessoa",
+    "fromFs": "Carregar do FamilySearch",
     "importAlt": "Já tem um arquivo GEDCOM?",
     "importLink": "Importe-o nas Configurações",
     "step1Desc": "Com quem começamos? Normalmente com você ou com um antepassado de que você tem certeza. Preencha pelo menos um dos campos de nome.",
@@ -2725,7 +2757,7 @@
   "whole": {
     "name": "Árvore genealógica completa",
     "summary": "{{people}} pessoas · {{families}} famílias · {{groups}} grupos separados",
-    "legend": "Cartão: pessoa · Junção: família · Linha tracejada: adoção, acolhimento ou relação com padrasto ou madrasta",
+    "legend": "Cartão: pessoa · Duas alianças: casamento · Linha contínua de uma só cor: uma família · Linha tracejada: adoção, acolhimento ou relação com padrasto ou madrasta",
     "group": "Grupo {{n}} · {{count}} pessoas",
     "childLink": "Relação entre progenitor e filho",
     "partnerLink": "Progenitor ou parceiro",

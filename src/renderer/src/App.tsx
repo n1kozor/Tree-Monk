@@ -38,14 +38,7 @@ import { CommandPalette } from '@/components/CommandPalette'
 import { SupportInviteDialog } from '@/components/common/SupportDialog'
 import { StartModeDialog } from '@/components/common/StartModeDialog'
 import { FamilySearchDialog } from '@/components/settings/FamilySearchDialog'
-import {
-  clearStartChoice,
-  fsArrivedNoticeSeen,
-  fsModeReady,
-  markStartChoiceSeen,
-  setFsMode,
-  startChoiceSeen
-} from '@/lib/fsMode'
+import { fsArrivedNoticeSeen, fsModeReady, setFsMode, startChoiceSeen, takeStartFromFs } from '@/lib/fsMode'
 import { ReimportNoticeDialog } from '@/components/common/ReimportNoticeDialog'
 import { FsSessionDialog } from '@/components/common/FsSessionDialog'
 import { useFsSession } from '@/hooks/useFsSession'
@@ -177,18 +170,11 @@ export default function App(): JSX.Element {
   }, [])
 
   // Empty database (first launch, after a wipe, or a brand-new tree) → offer
-  // the mode choice, where this build has FamilySearch at all. An EXISTING
-  // database (users updating the app) is NEVER touched or nagged: it just keeps
-  // working in Manual mode — no dialog, no wipe.
+  // the FamilySearch / manual choice, where this build has FamilySearch at all.
   useEffect(() => {
     if (!ready) return
     void (async () => {
-      // A profile bootstrapped from NOTHING in this very run (fresh install, or
-      // the data folder was wiped/moved) resets the first-launch choices —
-      // otherwise a stale localStorage flag suppressed the start chooser on a
-      // completely empty profile.
-      const fresh = await window.api.workspaces.freshBootstrap?.().catch(() => false)
-      if (fresh) clearStartChoice()
+      if (!(await window.api.familysearch.configured().catch(() => false))) return
       await fsModeReady()
 
       // The mode itself is NOT healed from the data here any more: which tree
@@ -197,18 +183,12 @@ export default function App(): JSX.Element {
       // GEDCOM trees into FS mode (GEDCOM files carry _FSFTID ids), and a live
       // session switched every tree — both raised the expired-session prompt
       // on local trees.
-      if (startChoiceSeen()) return
-      const empty = useAppStore.getState().peopleById.size === 0
-      if (empty && (await window.api.familysearch.configured().catch(() => false))) {
-        setStartOpen(true)
-        return
-      }
-      // Without FamilySearch there is nothing to choose between. And existing
-      // users updating from a pre-chooser version are never nagged; their mode is
-      // left alone — the start choice is global, so writing one here would overrule
-      // a FamilySearch tree's own mode after a new tree's chooser was skipped.
-      markStartChoiceSeen()
-      if (empty) setFsMode(false)
+      const fromFs = takeStartFromFs()
+      if (useAppStore.getState().peopleById.size > 0) return
+      if (fromFs) {
+        setFsMode(true)
+        setFsHubOpen(true)
+      } else if (!startChoiceSeen()) setStartOpen(true)
     })()
   }, [ready])
 

@@ -137,7 +137,7 @@ export function hiddenIssues(): {
     return { id, name: p ? name(p) : id }
   }
   const anomalies = DismissedIssues.list()
-    .filter((k) => !k.startsWith('namevar|') && !k.startsWith('valvar|'))
+    .filter((k) => !/^(namevar|valvar|skipvar)\|/.test(k))
     .map((key) => {
       const bar = key.indexOf('|')
       const rule = bar === -1 ? key : key.slice(0, bar)

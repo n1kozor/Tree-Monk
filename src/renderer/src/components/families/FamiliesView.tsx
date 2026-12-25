@@ -33,6 +33,7 @@ import {
 import { buildFamilyRows, sharedAncestry } from '@/lib/familyStats'
 import { aliasMap } from '@/lib/personSearch'
 import { formatNumber } from '@/lib/utils'
+import { useShownTree } from '@/hooks/useShownTree'
 import { useAppStore } from '@/store/useAppStore'
 import { FamilyCards } from './FamilyCards'
 import { FamilyDetail } from './FamilyDetail'
@@ -67,6 +68,7 @@ function loadPrefs(): { mode: Mode; sort: FamilySort } {
 export function FamiliesView(): JSX.Element {
   const { t, i18n } = useTranslation()
   const families = useAppStore((s) => s.families)
+  const total = useShownTree().families.length
   const peopleById = useAppStore((s) => s.peopleById)
   const aliases = useAppStore((s) => s.aliases)
   const events = useFamilyEvents()
@@ -96,7 +98,7 @@ export function FamiliesView(): JSX.Element {
   )
   const aliasNames = useMemo(() => aliasMap(aliases), [aliases])
   const found = useMemo(() => {
-    const around = scope === 'all' ? null : new Set(scoped.families.map((f) => f.id))
+    const around = scoped.isAll ? null : new Set(scoped.families.map((f) => f.id))
     const matching = filterFamilies(around ? all.filter((r) => around.has(r.family.id)) : all, filter, ancestry)
     return query.trim() ? searchFamilies(matching, query, aliasNames) : sortFamilies(matching, sort, i18n.language)
   }, [all, scope, scoped, filter, ancestry, query, aliasNames, sort, i18n.language])
@@ -146,9 +148,9 @@ export function FamiliesView(): JSX.Element {
       <PageHeader
         view="families"
         subtitle={
-          found.length === families.length
-            ? t('stats.nFamilies', { count: families.length })
-            : t('families.foundOf', { found: formatNumber(found.length), count: families.length })
+          found.length === total
+            ? t('stats.nFamilies', { count: total })
+            : t('families.foundOf', { found: formatNumber(found.length), count: total })
         }
         actions={
           <Segmented

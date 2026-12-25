@@ -1,4 +1,5 @@
 import { version } from '../../package.json'
+import { parseTreeParts } from '@shared/treeParts'
 import type { TreeMonkApi } from '@shared/ipc'
 import type { CitationEdit, GedcomImportResult, GeoResult } from '@shared/types'
 import { isGedcomEncoding } from '@shared/gedcomEncodings'
@@ -38,6 +39,8 @@ import { listSavedQueries, removeSavedQuery, runPersonQuery, saveQuery } from '.
 import { dismissMerge, mergePeople, scanDuplicates } from '../main/db/duplicates'
 import {
   dismissValueGroup,
+  skipValues,
+  unskipValues,
   listValues,
   mergeValues,
   undoValueMerge,
@@ -353,7 +356,9 @@ export function createBrowserApi(): TreeMonkApi {
       merge: async (kind, from, to) => mergeValues(kind, from, to),
       undo: async (id) => undoValueMerge(id),
       history: async () => valueMergeHistory(),
-      dismiss: async (kind, key) => dismissValueGroup(kind, key)
+      dismiss: async (kind, key) => dismissValueGroup(kind, key),
+      skip: async (kind, values) => skipValues(kind, values),
+      unskip: async (kind) => unskipValues(kind)
     },
     query: {
       run: async (query) => runPersonQuery(query),
@@ -434,7 +439,9 @@ export function createBrowserApi(): TreeMonkApi {
     },
     settings: {
       getDefaultRoot: async () => AppSettings.get('default_root_person_id'),
-      setDefaultRoot: async (id) => AppSettings.set('default_root_person_id', id)
+      setDefaultRoot: async (id) => AppSettings.set('default_root_person_id', id),
+      getTreeParts: async () => parseTreeParts(AppSettings.get('tree_parts')),
+      setTreeParts: async (parts) => AppSettings.set('tree_parts', JSON.stringify(parts))
     },
     app: {
       openExternal: async (url) => {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   ChartPie,
+  Download,
   ListFilter,
   LocateFixed,
   Minus,
@@ -16,11 +17,12 @@ import {
 import { EmptyState } from '@/components/common/EmptyState'
 import { PersonField } from '@/components/common/PersonField'
 import { AddRelativeDialog } from '@/components/person/AddRelativeDialog'
+import { FamilySearchDialog } from '@/components/settings/FamilySearchDialog'
 import { CanvasBar, CanvasFoot, GroupedTool, ToolButton, ToolGroup } from '@/components/layout/Canvas'
 import { Button } from '@/components/ui/button'
 import { FadeOut } from '@/components/ui/dialog'
 import { Segmented } from '@/components/ui/segmented'
-import { useFsChangeWatcher } from '@/hooks/useFsChangeWatcher'
+import { useFsAccount } from '@/hooks/useFsAccount'
 import { useFsMode } from '@/hooks/useFsMode'
 import { useTreeMarks } from '@/hooks/useTreeMarks'
 import { buildColoring, type ColorBy } from '@/lib/customColor'
@@ -58,17 +60,20 @@ const [FEWEST, MOST] = [2, 13]
 export function FamilyTree(): JSX.Element {
   const empty = useAppStore((s) => s.people.length === 0)
   const [starting, setStarting] = useState(false)
+  const [importing, setImporting] = useState(false)
   return (
     <>
-      {empty ? <EmptyTree onStart={() => setStarting(true)} /> : <Drawing />}
+      {empty ? <EmptyTree onStart={() => setStarting(true)} onImport={() => setImporting(true)} /> : <Drawing />}
+      <FamilySearchDialog open={importing} onOpenChange={setImporting} />
       {/* Outside of both: it still has something to say when the person is there. */}
       <FirstPersonWizard open={starting} onOpenChange={setStarting} />
     </>
   )
 }
 
-function EmptyTree({ onStart }: { onStart: () => void }): JSX.Element | null {
+function EmptyTree({ onStart, onImport }: { onStart: () => void; onImport: () => void }): JSX.Element | null {
   const { t } = useTranslation()
+  const { configured } = useFsAccount()
   const loading = useAppStore((s) => s.loading)
   const setView = useAppStore((s) => s.setView)
   if (loading) return null
@@ -79,6 +84,12 @@ function EmptyTree({ onStart }: { onStart: () => void }): JSX.Element | null {
           <UserPlus />
           {t('firstPerson.cta')}
         </Button>
+        {configured && (
+          <Button variant="outline" onClick={onImport} data-testid="tree-from-fs">
+            <Download />
+            {t('firstPerson.fromFs')}
+          </Button>
+        )}
         <p className="basis-full pt-1 text-xs text-muted-foreground">
           {t('firstPerson.importAlt')}{' '}
           <button
@@ -112,7 +123,6 @@ function Drawing(): JSX.Element {
   const fsMode = useFsMode()
   const startFsScan = useAppStore((s) => s.startFsScan)
   const fsScanRunning = useAppStore((s) => s.fsScan?.running ?? false)
-  useFsChangeWatcher(true)
   const { issueIds, kinshipNotes } = useTreeMarks()
 
   const [rootId, setRootId] = useState<string | undefined>(undefined)
@@ -252,6 +262,7 @@ function Drawing(): JSX.Element {
       {view === 'whole' && (
         <WholeTree
           found={found}
+          startId={rootId}
           lookOpen={lookOpen}
           onLookClose={() => setLookOpen(false)}
           printOpen={printOpen}

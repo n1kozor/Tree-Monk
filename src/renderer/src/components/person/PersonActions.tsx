@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   BadgeCheck,
   ChevronDown,
+  GitFork,
   Globe2,
   Landmark,
   MapPin,
@@ -18,6 +19,7 @@ import type { Person } from '@shared/types'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { FamilySearchMenu } from '@/components/person/FamilySearchMenu'
 import { FamilySheetDialog, PersonSheetDialog } from '@/components/print/PrintSheets'
+import { NewPartDialog } from '@/components/tree/NewPartDialog'
 import { Button, type ButtonProps } from '@/components/ui/button'
 import { FadeOut } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -120,7 +122,7 @@ export function PersonMenu({ person, className }: { person: Person; className?: 
   const { t } = useTranslation()
   const changed = useAppStore((s) => s.bumpPersonSync)
   const pin = usePersonData<Pin | null>(() => findPin(person.id), null, person.id)
-  const [open, setOpen] = useState<'person' | 'family' | 'delete' | null>(null)
+  const [open, setOpen] = useState<'person' | 'family' | 'part' | 'delete' | null>(null)
   const close = (): void => setOpen(null)
 
   const onBoard = async (): Promise<void> => {
@@ -142,11 +144,13 @@ export function PersonMenu({ person, className }: { person: Person; className?: 
           { icon: Search, label: t(pin ? 'person.onBoard' : 'person.addToBoard'), onClick: onBoard },
           { icon: Printer, label: t('print.personSheet'), onClick: () => setOpen('person') },
           { icon: Users, label: t('print.familySheet'), onClick: () => setOpen('family') },
+          { icon: GitFork, label: t('part.fromHere'), onClick: () => setOpen('part') },
           { icon: Trash2, label: t('common.delete'), onClick: () => setOpen('delete'), danger: true }
         ]}
       />
       <FadeOut>{open === 'person' && <PersonSheetDialog personId={person.id} onClose={close} />}</FadeOut>
       <FadeOut>{open === 'family' && <FamilySheetDialog personId={person.id} onClose={close} />}</FadeOut>
+      <FadeOut>{open === 'part' && <NewPartDialog personId={person.id} onClose={close} />}</FadeOut>
       <FadeOut>{open === 'delete' && <DeletePersonDialog person={person} pinned={!!pin} onClose={close} />}</FadeOut>
     </>
   )

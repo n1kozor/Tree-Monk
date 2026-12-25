@@ -13,11 +13,15 @@ const {
   dismissedValueGroups,
   listValues,
   mergeValues,
+  skipValues,
   undoValueMerge,
+  unskipValues,
   valueMergeHistory,
   valueSuggestions,
+  valueSummary,
   valueUsage
 } = await import('../valueNormalize')
+const { hiddenIssues } = await import('../sanity')
 
 const TS = '2020-01-01T00:00:00.000Z'
 function person(id: string, f: Record<string, string | null> = {}): void {
@@ -151,5 +155,39 @@ describe('value cleanup', () => {
       'surname:Kovacs/Kovács',
       'occupation:Kovács/kovács'
     ])
+  })
+  it('leaves a skipped group alone until one of its spellings is used once more', () => {
+    person('a', { birth: 'Csány, Heves' })
+    person('b', { birth: 'csány, heves' })
+    const [g] = valueSuggestions('place', 'hu')
+    skipValues('place', g.variants.map((v) => v.value))
+    expect(valueSummary('hu').place).toBe(0)
+    expect(valueSuggestions('place', 'hu')).toEqual([{ ...g, skipped: true }])
+    // It is neither an anomaly nor a hidden group.
+    expect(hiddenIssues()).toEqual({ anomalies: [], nameGroups: [], merges: [] })
+
+    // Somebody who has nothing to do with it changes nothing …
+    person('c', { birth: 'Eger, Heves' })
+    expect(valueSummary('hu').place).toBe(0)
+    // … but a new ancestor with one of these spellings does, and so does another spelling.
+    person('d', { birth: 'csány, heves' })
+    expect(valueSummary('hu').place).toBe(1)
+    skipValues('place', g.variants.map((v) => v.value))
+    expect(valueSummary('hu').place).toBe(0)
+    expect(db.prepare('SELECT key FROM dismissed_issues').all()).toHaveLength(1)
+    person('e', { birth: 'CSÁNY, HEVES' })
+    expect(valueSummary('hu').place).toBe(1)
+
+    unskipValues('place')
+    expect(db.prepare('SELECT key FROM dismissed_issues').all()).toHaveLength(0)
+  })
+
+  it('can leave out a part of a group when the rest is unified', () => {
+    person('a', { birth: 'Csány, Heves' })
+    person('b', { birth: 'csány, heves' })
+    person('c', { birth: 'CSÁNY, HEVES' })
+    mergeValues('place', ['CSÁNY, HEVES'], 'Csány, Heves')
+    skipValues('place', ['Csány, Heves', 'csány, heves'])
+    expect(valueSummary('hu').place).toBe(0)
   })
 })

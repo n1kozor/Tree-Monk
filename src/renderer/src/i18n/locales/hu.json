@@ -888,6 +888,7 @@
       "apply": "Egyesítés ({{count}} mező)",
       "applyRename": "Átnevezés ({{count}} mező)",
       "skip": "Kihagyom",
+      "skipHint": "Most így marad. Újra szólok, ha ezek az alakok újabb helyen is előfordulnak.",
       "notSame": "Nem ugyanaz — ne javasold többé",
       "notSameHint": "A javaslat eltűnik; az Elrejtettek között visszaállítható.",
       "upNext": "Utána következik ({{count}})",
@@ -1065,7 +1066,7 @@
     "sectionImportExport": "Import / Export",
     "sectionApi": "Helyi API",
     "sectionHelp": "Súgó és visszajelzés",
-    "fsSignedInDesc": "Belépve — a szinkron, a keresés és a helykeresés a FamilySearch-öt használja.",
+    "fsSignedInDesc": "Belépve. Új családfát a FamilySearch-ből fent, a családfaváltóban hozhatsz létre.",
     "fsSignedOutDesc": "Nincs belépve. A szinkronhoz és az importhoz lépj be."
   },
   "common": {
@@ -1098,13 +1099,40 @@
     "show": "Megnézem",
     "notNow": "Most nem"
   },
+  "part": {
+    "whole": "Teljes családfa",
+    "new": "Új részfa…",
+    "newTitle": "Részfa megnyitása",
+    "fromHere": "Részfa innen…",
+    "remove": "Részfa megszüntetése",
+    "removed": "Megszűnt a részfa: {{name}}. A személyek megmaradtak.",
+    "note": "A családfa egy részét mutatja, másolat nélkül: ami itt változik, az a teljes fában is.",
+    "from": "Kitől induljon?",
+    "who": "Kik tartozzanak bele?",
+    "open": "Megnyitás",
+    "where": "Az Áttekintés, a Személyek, a Családok, a Naptár, a Térkép, a Lekérdezés, a teljes fa rajza és az exportálás csak ezt a részt mutatja. A kereső és a többi oldal a teljes fában dolgozik. Visszaváltani a családfaváltóban lehet.",
+    "exportNote": "Csak a megnyitott részfából: {{name}}",
+    "scope": {
+      "blood": "Rokonsága",
+      "ancestors": "Ősei",
+      "descendants": "Leszármazottai"
+    },
+    "name": {
+      "blood": "{{name}} rokonsága",
+      "ancestors": "{{name}} ősei",
+      "descendants": "{{name}} leszármazottai"
+    },
+    "count": "{{total}} személyből {{shown}}"
+  },
   "workspace": {
     "label": "Családfa",
     "switch": "Családfa váltása",
     "create": "Új családfa…",
+    "createFs": "Új családfa FamilySearch-ből…",
     "rename": "Átnevezés",
     "delete": "Családfa törlése",
     "createTitle": "Új családfa",
+    "createFsTitle": "Új családfa FamilySearch-ből",
     "renameTitle": "Családfa átnevezése",
     "namePlaceholder": "pl. Gipsz Jakab családfája",
     "deleteTitle": "Törlöd: „{{name}}”?",
@@ -2386,7 +2414,7 @@
     "fsP1": "Belépés a FamilySearch saját oldalán — a TreeMonk sosem látja a jelszavad.",
     "fsP2": "A fád importja MINDENNEL: portrék, fotók, jegyzetek, források, foglalkozások, események.",
     "fsP3": "Személyenkénti frissítés a FamilySearch-ből, előnézet-modallal (mi fog változni).",
-    "fsP4": "Háttér-figyelés: a fa-nézet jelzi, ha a FamilySearch-en változás történt.",
+    "fsP4": "Változások keresése egy kattintásra: a családfa megjelöli, akinél a FamilySearch-en változott valami.",
     "fsRestriction": "Fontos: FamilySearch-módban GEDCOM-fájl importja NEM lehetséges (export igen). A mód később csak új családfával vagy az adatbázis törlésével váltható.",
     "mP1": "Üres fával indulsz, vagy egy GEDCOM-fájlt importálsz.",
     "mP2": "Minden funkció helyben működik: fák, nyomozótábla, térképek, statisztikák.",
@@ -2415,6 +2443,7 @@
     "relatives": "{{count}} rokon",
     "content": "{{count}} tartalom",
     "allUpToDate": "Minden naprakész — nincs változás a FamilySearch-en.",
+    "failed": "Nem sikerült megnézni: {{count}} személy. A FamilySearch nem érhető el, vagy most nem enged több lekérdezést. Próbáld újra később.",
     "stop": "Leállítás",
     "pillDone": "Hátra: {{count}}",
     "finish": "Bezárás",
@@ -2593,6 +2622,7 @@
     "emptyTitle": "Kezdd el a családfádat!",
     "emptyDesc": "A fád még üres. Hozd létre az első személyt — jellemzően saját magadat vagy egy ismert őst —, és köré építheted a többieket: szülőket, házastársat, gyerekeket.",
     "cta": "Első személy létrehozása",
+    "fromFs": "Betöltés FamilySearch-ből",
     "importAlt": "Van már GEDCOM-fájlod?",
     "importLink": "Importáld a Beállításokban",
     "step1Desc": "Kivel kezdjük? Általában saját magaddal vagy egy biztosan ismert őssel érdemes indulni. Legalább az egyik névmezőt töltsd ki.",
@@ -2688,7 +2718,7 @@
   "whole": {
     "name": "Teljes családfa",
     "summary": "{{people}} személy · {{families}} család · {{groups}} különálló csoport",
-    "legend": "Kártya: személy · Közös csomópont: család · Szaggatott vonal: örökbefogadó, nevelő vagy mostoha kapcsolat",
+    "legend": "Kártya: személy · Két karika: házasság · Egyszínű, összefüggő vonal: egy család · Szaggatott vonal: örökbefogadó, nevelő vagy mostoha kapcsolat",
     "group": "{{n}}. csoport · {{count}} személy",
     "childLink": "Szülő–gyermek kapcsolat",
     "partnerLink": "Szülő vagy társ",

@@ -1,6 +1,6 @@
 import { app } from 'electron'
 import { AppSettings, Events, Families, People, Places } from './db/repo'
-import { isSignedIn, searchFamilySearchPlaces } from './familysearch'
+import { inBackground, isSignedIn, searchFamilySearchPlaces } from './familysearch'
 import type { GeoResult } from '@shared/types'
 import { canonicalCountryName, knownCountryAlias, lastPlacePart } from '@shared/placeNormalize'
 import { conciseNominatimName } from '@shared/nominatimName'
@@ -373,7 +373,7 @@ export async function geocodePlaces(
     for (;;) {
       const i = next++
       if (i >= total) return
-      const results = await geoSearch(list[i])
+      const results = await inBackground(() => geoSearch(list[i]))
       const fit = bestFit(list[i], results)
       if (fit) {
         Places.upsert(list[i], fit.lat, fit.lon)

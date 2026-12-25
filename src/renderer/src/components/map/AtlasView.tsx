@@ -132,7 +132,7 @@ export function AtlasView(): JSX.Element {
   const scoped = useScopedPeople(settings.scope, settings.spouses)
   const visible = useMemo(() => {
     if (migration.on) return NOWHERE
-    const inScope = settings.scope === 'all' ? null : new Set(scoped.people.map((p) => p.id))
+    const inScope = scoped.isAll ? null : scoped.ids
     return events.filter((event) => {
       if (!settings.kinds[event.kind] || (inScope && !inScope.has(event.personId))) return false
       // One person's whole life is shown, whatever years the map is set to.

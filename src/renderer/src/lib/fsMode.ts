@@ -1,6 +1,6 @@
 /**
  * FamilySearch mode: chosen at first launch (or by signing in later). Gates
- * the FS sync buttons, the session prompt and the background change-watcher.
+ * the FS sync buttons and the session prompt.
  *
  * The mode belongs to a FAMILY TREE, not to the installation: with a
  * FamilySearch tree and a local GEDCOM tree side by side, one tree's flag must
@@ -70,17 +70,32 @@ export function fsModeReady(): Promise<void> {
   })()
   return binding
 }
+/**
+ * Whether it is settled how the open tree begins. This, too, belongs to the TREE: as one
+ * answer for the whole installation it kept every later empty tree from offering
+ * FamilySearch at all.
+ */
 export function startChoiceSeen(): boolean {
-  return localStorage.getItem('tm_start_choice') === '1'
-}
-export function markStartChoiceSeen(): void {
-  localStorage.setItem('tm_start_choice', '1')
+  return localStorage.getItem(modeKey()) !== null
 }
 
-/** Clear the start choice so the FS/Manual picker shows again (used by wipe
- *  and new-family-tree, which both start an empty database). */
+/** The open tree is about to be emptied: how it begins is asked again. */
 export function clearStartChoice(): void {
-  localStorage.removeItem('tm_start_choice')
+  localStorage.removeItem(modeKey())
+}
+
+const FROM_FS_KEY = 'tm_start_from_fs'
+
+/** The tree opened next is to be filled from FamilySearch, without asking. */
+export function startNextTreeFromFs(): void {
+  localStorage.setItem(FROM_FS_KEY, '1')
+}
+
+/** Whether the open tree was made to be filled from FamilySearch. Asked once. */
+export function takeStartFromFs(): boolean {
+  const wanted = localStorage.getItem(FROM_FS_KEY) !== null
+  localStorage.removeItem(FROM_FS_KEY)
+  return wanted
 }
 
 /**

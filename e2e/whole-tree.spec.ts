@@ -116,14 +116,17 @@ test('oversized PDF is blocked while SVG and tiled export remain available', asy
   await expect(window.getByTestId('whole-export')).toBeEnabled()
   await pick(window, 'whole-format', 'pdf')
   await pick(window, 'whole-page-mode', 'tiled')
+  await pick(window, 'whole-paper', 'A4')
   await expect(window.getByTestId('whole-export')).toBeEnabled()
+  const promised = Number((await window.getByTestId('whole-tiles').innerText()).match(/\d+/)![0])
   const pdf = info.outputPath('complete-tree-tiled.pdf')
   await saveTo(pdf)
   await window.getByTestId('whole-export').click()
   await expect.poll(() => existsSync(pdf), { timeout: 30000 }).toBe(true)
   const audit = auditPdf(pdf)
   expect(audit.pages).toBeGreaterThan(1)
-  expect(Math.abs(audit.width - 420 / 25.4 * 72)).toBeLessThan(2)
+  expect(audit.pages).toBe(promised)
+  expect(Math.abs(audit.width - 297 / 25.4 * 72)).toBeLessThan(2)
   for (const name of names) expect(audit.text.replace(/\s+/g, ' ')).toContain(name)
   await window.keyboard.press('Escape')
 })
@@ -146,4 +149,23 @@ test('compact network preserves all families and exports its child arrows', asyn
   for (const name of names) expect(audit.text.replace(/\s+/g, ' ')).toContain(name)
   await window.keyboard.press('Escape')
   await capture(info.outputPath('compact-family-network.png'))
+})
+
+test('a tree far too wide to be seen at once opens at the start person', async () => {
+  await window.evaluate(async () => {
+    const childIds: string[] = []
+    for (let i = 0; i < 150; i++) childIds.push((await window.api.people.create({ surname: 'Széles', givenName: `Gyermek ${i}`, sex: 'M', birthDate: '1800' })).id)
+    const father = await window.api.people.create({ surname: 'Széles', givenName: 'Apa', sex: 'M', birthDate: '1770' })
+    await window.api.families.create({ husbandId: father.id, childIds })
+  })
+  await window.reload()
+  await window.getByTestId('nav-tree').click()
+  await window.getByTestId('tree-view-whole').click()
+  await expect(window.getByTestId('whole-tree')).toHaveAttribute('data-ready', 'true')
+  const card = window.getByTestId('whole-art').locator(`[data-person="${ids[0]}"]`)
+  const [width, height] = await window.evaluate(() => [innerWidth, innerHeight])
+  await expect.poll(async () => {
+    const box = await card.boundingBox()
+    return !!box && box.width > 60 && box.x > 0 && box.y > 0 && box.x + box.width < width && box.y + box.height < height
+  }).toBe(true)
 })

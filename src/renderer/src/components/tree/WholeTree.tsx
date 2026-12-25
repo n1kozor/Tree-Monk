@@ -10,26 +10,30 @@ import { SwitchRow } from '@/components/ui/switch'
 import { browserTextMeasure } from '@/lib/familyTemplates'
 import { loadTemplateFont, TEMPLATE_FONTS, type LoadedTemplateFont, type TemplateFontId } from '@/lib/templateFonts'
 import { formatNumber } from '@/lib/utils'
-import type { WholeLayout } from '@/lib/wholeTree'
+import type { WholeDirection, WholeLayout, WholeNode } from '@/lib/wholeTree'
 import { wholeTreeSvg } from '@/lib/wholeTreeSvg'
+import { useDateFormat } from '@/hooks/useDateFormat'
+import { useShownTree } from '@/hooks/useShownTree'
+import { onlyShown } from '@/lib/treePart'
 import { useAppStore } from '@/store/useAppStore'
 import type { Family, Person } from '@shared/types'
 import { PanZoom } from './PanZoom'
 import { WholeTreePrintDialog } from './WholeTreePrintDialog'
 
-type Direction = 'TB' | 'LR' | 'compact'
-const DIRECTIONS: readonly { value: Direction; label: string }[] = [
+const DIRECTIONS: readonly { value: WholeDirection; label: string }[] = [
   { value: 'TB', label: 'whole.vertical' },
   { value: 'LR', label: 'whole.horizontal' },
   { value: 'compact', label: 'whole.compact' }
 ]
 const COLUMNS = ['12', '18', '24', '36', '48'] as const
+/** Further out, a tree is only a thin stripe. */
+const SMALLEST_OVERVIEW = 0.06
 
 /** Where everybody goes; worked out in a worker, since a big tree takes seconds. */
 function useWholeLayout(
   people: Person[],
   families: Family[],
-  direction: Direction,
+  direction: WholeDirection,
   columns: number,
   attempt: number
 ): { layout: WholeLayout | null; failed: boolean } {
@@ -39,7 +43,7 @@ function useWholeLayout(
     const worker = new Worker(new URL('../../lib/wholeTree.worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = ({ data }) => setResult({ layout: data.layout ?? null, failed: !!data.error })
     worker.onerror = () => setResult({ layout: null, failed: true })
-    worker.postMessage({ people: people.map(({ id }) => ({ id })), families, direction, columns })
+    worker.postMessage({ people: people.map(({ id, birthDate }) => ({ id, birthDate })), families, direction, columns })
     return () => worker.terminate()
   }, [people, families, direction, columns, attempt])
   return result
@@ -80,6 +84,7 @@ const Artwork = memo(function Artwork({ svg, onPerson }: { svg: string; onPerson
 /** Everybody there is, on one sheet — also those without any relation to the others. */
 export function WholeTree({
   found,
+  startId,
   lookOpen,
   onLookClose,
   printOpen,
@@ -87,16 +92,19 @@ export function WholeTree({
 }: {
   /** The person to go to; another `nonce` goes there again. */
   found: { id: string; nonce: number } | null
+  /** Where to begin if the whole tree would be too small to see. */
+  startId: string | undefined
   lookOpen: boolean
   onLookClose: () => void
   printOpen: boolean
   onPrintOpenChange: (open: boolean) => void
 }): JSX.Element {
   const { t } = useTranslation()
-  const people = useAppStore((s) => s.people)
-  const families = useAppStore((s) => s.families)
+  const { people, families: shown, ids } = useShownTree()
+  const families = useMemo(() => onlyShown(shown, ids), [shown, ids])
   const selectPerson = useAppStore((s) => s.selectPerson)
-  const [direction, setDirection] = useState<Direction>('TB')
+  const formatDate = useDateFormat()
+  const [direction, setDirection] = useState<WholeDirection>('TB')
   const [columns, setColumns] = useState<(typeof COLUMNS)[number]>('24')
   const [fontId, setFontId] = useState<TemplateFontId>('lora')
   const [dates, setDates] = useState(true)
@@ -114,7 +122,6 @@ export function WholeTree({
     () =>
       layout && font
         ? wholeTreeSvg(layout, people, families, {
-            compact,
             title: title.trim() || t('whole.name'),
             dates,
             places,
@@ -122,12 +129,20 @@ export function WholeTree({
             family: font.family,
             fontCss: font.css,
             t,
+            formatDate,
             measure: browserTextMeasure(font.family)
           })
         : null,
-    [layout, compact, font, people, families, title, dates, places, hideLiving, t]
+    [layout, font, people, families, title, dates, places, hideLiving, t, formatDate]
   )
-  const target = found && layout?.nodes.find((n) => n.kind === 'person' && n.refId === found.id)
+  const isTooWide =
+    !!layout && Math.min(window.innerWidth / layout.width, window.innerHeight / layout.height) < SMALLEST_OVERVIEW
+  const target = useMemo(() => {
+    const people = layout?.nodes.filter((n) => n.kind === 'person')
+    const goTo = (id: string | undefined): WholeNode | undefined => people?.find((n) => n.refId === id)
+    return goTo(found?.id) ?? (isTooWide ? (goTo(startId) ?? people?.[0]) : undefined)
+  }, [layout, found, isTooWide, startId])
+  const layoutKey = layout && `${direction}:${layout.width}:${layout.height}`
 
   return (
     <section data-testid="whole-tree" data-ready={!!artwork && !failed} className="absolute inset-0 flex bg-muted/50">
@@ -145,12 +160,12 @@ export function WholeTree({
         <>
           <PanZoom
             minScale={0.005}
-            focusScale={1}
-            fitKey={`${direction}:${layout.width}:${layout.height}:${refit}`}
+            focusScale={found ? 1 : 0.5}
+            fitKey={`${layoutKey}:${refit}`}
             contentWidth={layout.width}
             contentHeight={layout.height}
             inset={CANVAS_INSET}
-            focusKey={found?.nonce}
+            focusKey={`${found?.nonce}:${isTooWide && layoutKey}`}
             focusX={target ? target.x + target.width / 2 : undefined}
             focusY={target ? target.y + target.height / 2 : undefined}
           >

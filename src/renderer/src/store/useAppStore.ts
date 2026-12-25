@@ -15,6 +15,8 @@ import { isFamilySearchId } from '@/lib/familySearchSearch'
 import { FS_AUTH_CHANGED_EVENT } from '@/lib/fsSession'
 import { fullName } from '@/lib/utils'
 import { VIEW_META } from '@/lib/viewMeta'
+import { openPart } from '@/lib/treePart'
+import { NO_PARTS, type TreeParts } from '@shared/treeParts'
 
 export type View =
   | 'board'
@@ -121,6 +123,8 @@ interface AppState {
   treeFocusNonce: number
   /** The persisted default root person (set by FamilySearch import). */
   defaultRootId: string | undefined
+  /** The parts of the tree one can work in, and the one that is open (null: the whole tree). */
+  treeParts: TreeParts
   /** Pending endpoints for the Relationship finder (set by "How are we related?"). */
   kinshipFrom: string | undefined
   kinshipTo: string | undefined
@@ -166,6 +170,7 @@ interface AppState {
   setTreeRoot: (id: string | undefined) => void
   /** Set (or clear) the persisted global starting person ("me"). */
   setDefaultRoot: (id: string | null) => Promise<void>
+  setTreeParts: (parts: TreeParts) => void
   /** Open the Family Tree focused on a given person. */
   focusPersonTree: (id: string) => void
   /** Open the Relationship finder from `fromId` (default: the root person) to `toId`. */
@@ -193,6 +198,8 @@ interface AppState {
     running: boolean
     total: number
     done: number
+    /** So many could not be compared. */
+    failed: number
     results: FsScanResult[]
   } | null
   fsScanMinimized: boolean
@@ -310,6 +317,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   treeRootId: undefined,
   treeFocusNonce: 0,
   defaultRootId: undefined,
+  treeParts: NO_PARTS,
   kinshipFrom: undefined,
   kinshipTo: undefined,
   mapFocusPersonId: undefined,
@@ -421,6 +429,17 @@ export const useAppStore = create<AppState>((set, get) => ({
     // view ("me"-relative kinship, the pedigree) lines up on the same person.
     set((s) => ({ defaultRootId: id ?? undefined, treeRootId: id ?? s.treeRootId }))
   },
+  setTreeParts: (treeParts) => {
+    void window.api.settings.setTreeParts(treeParts)
+    set((s) => ({
+      treeParts,
+      // Whoever the part starts from is whom the tree is drawn around, too.
+      ...(treeParts.openId !== s.treeParts.openId && {
+        treeRootId: openPart(treeParts, s.peopleById)?.rootId ?? s.defaultRootId ?? s.treeRootId,
+        treeFocusNonce: s.treeFocusNonce + 1
+      })
+    }))
+  },
   focusPersonTree: (id) =>
     set((s) => {
       persistTabs('tree', s.tabs, null)
@@ -462,7 +481,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   refreshAll: async () => {
     set({ loading: true })
-    const [people, families, documents, aliases, researchLogs, occupations, todos, defaultRoot] =
+    const [people, families, documents, aliases, researchLogs, occupations, todos, defaultRoot, treeParts] =
       await Promise.all([
         window.api.people.list(),
         window.api.families.list(),
@@ -471,7 +490,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         window.api.research.allLogs().catch(() => []),
         window.api.occupations.all().catch(() => []),
         window.api.todos.all().catch(() => []),
-        window.api.settings.getDefaultRoot().catch(() => null)
+        window.api.settings.getDefaultRoot().catch(() => null),
+        window.api.settings.getTreeParts().catch(() => NO_PARTS)
       ])
     // Strict root enforcement: keep the session's chosen root ONLY if that
     // person still exists (after a `replace` import the old id is gone — falling
@@ -479,7 +499,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const defaultRootId = defaultRoot ?? undefined
     const byId = indexPeople(people)
     const cur = get().treeRootId
-    const treeRootId = cur && byId.has(cur) ? cur : defaultRootId
+    const treeRootId = cur && byId.has(cur) ? cur : openPart(treeParts, byId)?.rootId ?? defaultRootId
     // Close profile tabs whose person was deleted (e.g. by a `replace` import).
     const prevTabs = get().tabs
     const liveTabs = prevTabs.filter((t) => t.ref != null && byId.has(t.ref))
@@ -506,6 +526,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       todosByPerson: indexTodos(todos),
       ...indexOccupations(occupations),
       defaultRootId,
+      treeParts,
       treeRootId,
       loading: false,
       ...tabPatch
@@ -618,16 +639,20 @@ export const useAppStore = create<AppState>((set, get) => ({
   startFsScan: async () => {
     const people = Array.from(get().peopleById.values()).filter((p) => isFamilySearchId(p.fsId))
     set({
-      fsScan: { running: true, total: people.length, done: 0, results: [] },
+      fsScan: { running: true, total: people.length, done: 0, failed: 0, results: [] },
       fsScanMinimized: false
     })
     const checkOne = async (p: Person): Promise<void> => {
       const name = fullName(p)
       let entry: FsScanResult | null = null
+      let failed = false
       try {
-        const r = await window.api.familysearch.syncPreview(p.id)
+        const r = await window.api.familysearch.syncPreview(p.id, true)
         if ('error' in r) {
-          if (r.error === 'FS_NOT_FOUND') {
+          failed = r.error !== 'FS_NOT_FOUND'
+          // Without a sign-in nobody else can be compared either.
+          if (r.error === 'NOT_SIGNED_IN') get().cancelFsScan()
+          if (!failed) {
             entry = { personId: p.id, name, status: 'deleted', fields: 0, relatives: 0, content: 0, removed: 0 }
             get().setFsChange(p.id, { fields: 0, relatives: 0, content: 1 })
           }
@@ -650,7 +675,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           )
         }
       } catch {
-        /* skip this person on error */
+        failed = true
       }
       set((s) => {
         if (!s.fsScan) return {}
@@ -658,6 +683,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           fsScan: {
             ...s.fsScan,
             done: s.fsScan.done + 1,
+            failed: s.fsScan.failed + Number(failed),
             results: entry ? [...s.fsScan.results, entry] : s.fsScan.results
           }
         }

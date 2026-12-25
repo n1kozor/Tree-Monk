@@ -1021,6 +1021,8 @@ export interface ValueGroup {
   /** 'same' = only case / spacing / punctuation differ; 'similar' = a human should look. */
   confidence: 'same' | 'similar'
   reason: ValueGroupReason
+  /** Left as it is until one of its spellings is used once more. */
+  skipped?: boolean
 }
 
 /** One field holding one of the values being previewed. */

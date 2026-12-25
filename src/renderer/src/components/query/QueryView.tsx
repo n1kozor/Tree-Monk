@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Chip } from '@/components/ui/chip'
 import { Segmented } from '@/components/ui/segmented'
+import { useShownTree } from '@/hooks/useShownTree'
 import { useAppStore } from '@/store/useAppStore'
 import { QueryResults } from './QueryResults'
 import { RuleRow } from './RuleRow'
@@ -31,6 +32,7 @@ const EXAMPLES: readonly { id: string; rule: QueryRule }[] = [
 export function QueryView(): JSX.Element {
   const { t } = useTranslation()
   const people = useAppStore((s) => s.people)
+  const { ids } = useShownTree()
   const [query, setQuery] = useState(NEW)
   const [results, setResults] = useState<Person[] | null>(null)
   const [saved, setSaved] = useState<SavedQuery[]>([])
@@ -45,13 +47,15 @@ export function QueryView(): JSX.Element {
     let current = true
     const timer = setTimeout(() => {
       if (!asked) setResults(null)
-      else void window.api.query.run(query).then((found) => current && setResults(found))
+      else void window.api.query
+          .run(query)
+          .then((found) => current && setResults(ids ? found.filter((p) => ids.has(p.id)) : found))
     }, 200)
     return () => {
       current = false
       clearTimeout(timer)
     }
-  }, [query, asked, people])
+  }, [query, asked, people, ids])
 
   const change = (part: Partial<PersonQuery>): void => {
     setQuery({ ...query, ...part })

@@ -457,13 +457,42 @@
     "marriedFrom": "Année de mariage la plus ancienne",
     "marriedTo": "Année de mariage la plus récente"
   },
+  "part": {
+    "whole": "Arbre entier",
+    "new": "Nouvelle partie de l'arbre…",
+    "newTitle": "Ouvrir une partie de l'arbre",
+    "fromHere": "Partie de l'arbre à partir d'ici…",
+    "remove": "Supprimer cette partie",
+    "removed": "Partie supprimée : {{name}}. Les personnes sont toujours là.",
+    "note": "Montre une partie de l'arbre sans la copier : ce que vous changez ici change aussi dans l'arbre entier.",
+    "from": "À partir de qui ?",
+    "who": "Qui en fait partie ?",
+    "open": "Ouvrir",
+    "where": "Le tableau de bord, les personnes, les familles, le calendrier, la carte, la requête, le dessin de l'arbre entier et l'exportation ne montrent que cette partie. La recherche et les autres pages travaillent sur l'arbre entier. Pour revenir, utilisez le sélecteur d'arbres.",
+    "exportNote": "Seulement la partie ouverte : {{name}}",
+    "scope": {
+      "blood": "Parenté",
+      "ancestors": "Ancêtres",
+      "descendants": "Descendants"
+    },
+    "name": {
+      "blood": "{{name}} : parenté",
+      "ancestors": "{{name}} : ancêtres",
+      "descendants": "{{name}} : descendants"
+    },
+    "count_one": "{{shown}} personne sur {{total}}",
+    "count_other": "{{shown}} personnes sur {{total}}",
+    "count_many": "{{shown}} personnes sur {{total}}"
+  },
   "workspace": {
     "label": "Arbre",
     "switch": "Changer d'arbre",
     "create": "Nouvel arbre…",
+    "createFs": "Nouvel arbre depuis FamilySearch…",
     "rename": "Renommer l'arbre",
     "delete": "Supprimer l'arbre",
     "createTitle": "Nouvel arbre généalogique",
+    "createFsTitle": "Nouvel arbre généalogique depuis FamilySearch",
     "renameTitle": "Renommer l'arbre",
     "namePlaceholder": "par ex. l'arbre généalogique de Jean Dupont",
     "deleteTitle": "Supprimer « {{name}} » ?",
@@ -693,7 +722,7 @@
     "sectionImportExport": "Import / Export",
     "sectionApi": "API locale",
     "sectionHelp": "Aide et retours",
-    "fsSignedInDesc": "Connecté — la synchronisation, la recherche et les lieux utilisent FamilySearch.",
+    "fsSignedInDesc": "Connecté. Pour créer un nouvel arbre depuis FamilySearch, ouvrez le sélecteur d'arbres en haut.",
     "fsSignedOutDesc": "Non connecté. Connectez-vous pour synchroniser et importer."
   },
   "board": {
@@ -1365,6 +1394,7 @@
       "applyRename_one": "Renommer ({{count}} champ)",
       "applyRename_other": "Renommer ({{count}} champs)",
       "skip": "Passer",
+      "skipHint": "Reste ainsi pour l'instant. La question reviendra dès qu'une de ces formes sera utilisée ailleurs.",
       "notSame": "Pas la même chose — ne plus proposer",
       "notSameHint": "La suggestion disparaît ; elle peut être restaurée dans « Masqués ».",
       "upNext": "Ensuite ({{count}})",
@@ -2082,7 +2112,7 @@
     "fsP1": "Connectez-vous sur la page FamilySearch — TreeMonk ne voit jamais votre mot de passe.",
     "fsP2": "Votre arbre est importé avec TOUT : portraits, photos, notes, sources, professions et événements.",
     "fsP3": "Actualisation par personne depuis FamilySearch avec une fenêtre d'aperçu des changements.",
-    "fsP4": "Surveillance en arrière-plan : la vue arbre signale les changements effectués sur FamilySearch.",
+    "fsP4": "Recherche des changements en un clic : l'arbre signale les personnes modifiées sur FamilySearch.",
     "fsRestriction": "Important : en mode FamilySearch, il est IMPOSSIBLE d'importer un fichier GEDCOM (l'export reste possible). Le mode ne pourra ensuite être changé qu'avec un nouvel arbre ou après effacement de la base.",
     "mP1": "Commencez avec un arbre vide ou importez un fichier GEDCOM.",
     "mP2": "Tout fonctionne localement : arbres, tableau d'enquête, cartes et statistiques.",
@@ -2111,6 +2141,7 @@
     "relatives": "{{count}} proche(s)",
     "content": "{{count}} contenu(s)",
     "allUpToDate": "Tout est à jour — aucune modification sur FamilySearch.",
+    "failed": "Non vérifiées : {{count}}. FamilySearch est injoignable ou n'accepte plus de requêtes pour l'instant. Réessayez plus tard.",
     "stop": "Arrêter",
     "pillDone": "Reste : {{count}}",
     "finish": "Fermer",
@@ -2277,6 +2308,7 @@
     "emptyTitle": "Commencez votre arbre généalogique !",
     "emptyDesc": "Votre arbre est vide. Créez la première personne — généralement vous-même ou un ancêtre bien connu — puis construisez le reste autour d'elle : parents, conjoint(e), enfants.",
     "cta": "Créer la première personne",
+    "fromFs": "Charger depuis FamilySearch",
     "importAlt": "Vous avez déjà un fichier GEDCOM ?",
     "importLink": "L'importer dans les paramètres",
     "step1Desc": "Par qui commencer ? Généralement vous-même ou un ancêtre dont vous êtes certain(e). Renseignez au moins un champ de nom.",
@@ -2725,7 +2757,7 @@
   "whole": {
     "name": "Arbre généalogique complet",
     "summary": "{{people}} personnes · {{families}} familles · {{groups}} groupes distincts",
-    "legend": "Carte : personne · Jonction : famille · Pointillés : adoption, accueil ou lien avec un beau-parent",
+    "legend": "Carte : personne · Deux anneaux : mariage · Ligne continue d’une seule couleur : une famille · Pointillés : adoption, accueil ou lien avec un beau-parent",
     "group": "Groupe {{n}} · {{count}} personnes",
     "childLink": "Relation parent-enfant",
     "partnerLink": "Parent ou partenaire",

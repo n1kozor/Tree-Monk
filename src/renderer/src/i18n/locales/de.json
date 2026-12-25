@@ -909,6 +909,7 @@
       "applyRename_one": "Umbenennen ({{count}} Feld)",
       "applyRename_other": "Umbenennen ({{count}} Felder)",
       "skip": "Überspringen",
+      "skipHint": "Bleibt vorerst so. Du wirst wieder gefragt, sobald eine dieser Schreibweisen an weiterer Stelle vorkommt.",
       "notSame": "Nicht dasselbe — nicht mehr vorschlagen",
       "notSameHint": "Der Vorschlag verschwindet; unter „Ausgeblendet“ wiederherstellbar.",
       "upNext": "Als Nächstes ({{count}})",
@@ -1095,7 +1096,7 @@
     "sectionImportExport": "Import / Export",
     "sectionApi": "Lokale API",
     "sectionHelp": "Hilfe & Feedback",
-    "fsSignedInDesc": "Angemeldet — Sync, Suche und Ortssuche nutzen FamilySearch.",
+    "fsSignedInDesc": "Angemeldet. Einen neuen Stammbaum aus FamilySearch legst du oben in der Stammbaum-Auswahl an.",
     "fsSignedOutDesc": "Nicht angemeldet. Zum Sync und Import bitte anmelden."
   },
   "common": {
@@ -1128,13 +1129,41 @@
     "show": "Anzeigen",
     "notNow": "Jetzt nicht"
   },
+  "part": {
+    "whole": "Ganzer Stammbaum",
+    "new": "Neuer Teilbaum…",
+    "newTitle": "Teilbaum öffnen",
+    "fromHere": "Teilbaum ab hier…",
+    "remove": "Teilbaum auflösen",
+    "removed": "Teilbaum aufgelöst: {{name}}. Die Personen sind noch da.",
+    "note": "Zeigt einen Teil des Stammbaums ohne Kopie: Was du hier änderst, ändert sich auch im ganzen Stammbaum.",
+    "from": "Von wem ausgehend?",
+    "who": "Wer gehört dazu?",
+    "open": "Öffnen",
+    "where": "Übersicht, Personen, Familien, Kalender, Karte, Abfrage, die Zeichnung des ganzen Stammbaums und der Export zeigen nur diesen Teil. Die Suche und die übrigen Seiten arbeiten im ganzen Stammbaum. Zurück geht es in der Stammbaum-Auswahl.",
+    "exportNote": "Nur aus dem geöffneten Teilbaum: {{name}}",
+    "scope": {
+      "blood": "Verwandte",
+      "ancestors": "Vorfahren",
+      "descendants": "Nachkommen"
+    },
+    "name": {
+      "blood": "Verwandte von {{name}}",
+      "ancestors": "Vorfahren von {{name}}",
+      "descendants": "Nachkommen von {{name}}"
+    },
+    "count_one": "{{shown}} Person von {{total}}",
+    "count_other": "{{shown}} Personen von {{total}}"
+  },
   "workspace": {
     "label": "Stammbaum",
     "switch": "Stammbaum wechseln",
     "create": "Neuer Stammbaum…",
+    "createFs": "Neuer Stammbaum aus FamilySearch…",
     "rename": "Umbenennen",
     "delete": "Stammbaum löschen",
     "createTitle": "Neuer Stammbaum",
+    "createFsTitle": "Neuer Stammbaum aus FamilySearch",
     "renameTitle": "Stammbaum umbenennen",
     "namePlaceholder": "z. B. Stammbaum von Max Mustermann",
     "deleteTitle": "„{{name}}“ löschen?",
@@ -2419,7 +2448,7 @@
     "fsP1": "Anmeldung auf der eigenen Seite von FamilySearch — TreeMonk sieht dein Passwort nie.",
     "fsP2": "Dein Baum wird mit ALLEM importiert: Porträts, Fotos, Notizen, Quellen, Berufe, Ereignisse.",
     "fsP3": "Personenweise Aktualisierung von FamilySearch mit Vorschau-Modal (was sich ändert).",
-    "fsP4": "Hintergrund-Überwachung: die Baumansicht markiert Änderungen auf FamilySearch.",
+    "fsP4": "Änderungen mit einem Klick suchen: Der Stammbaum markiert alle, bei denen sich auf FamilySearch etwas geändert hat.",
     "fsRestriction": "Wichtig: Im FamilySearch-Modus ist der Import einer GEDCOM-Datei NICHT möglich (Export schon). Der Modus kann später nur mit einem neuen Stammbaum oder durch Löschen der Datenbank gewechselt werden.",
     "mP1": "Starte mit einem leeren Baum oder importiere eine GEDCOM-Datei.",
     "mP2": "Alles funktioniert lokal: Bäume, Ermittlungstafel, Karten, Statistiken.",
@@ -2448,6 +2477,7 @@
     "relatives": "{{count}} Verwandte",
     "content": "{{count}} Inhalte",
     "allUpToDate": "Alles aktuell — keine Änderungen auf FamilySearch.",
+    "failed": "Nicht geprüft: {{count}}. FamilySearch war nicht erreichbar oder lässt gerade keine weiteren Abfragen zu. Versuche es später noch einmal.",
     "stop": "Stoppen",
     "pillDone": "Noch {{count}} offen",
     "finish": "Schließen",
@@ -2626,6 +2656,7 @@
     "emptyTitle": "Beginne deinen Stammbaum!",
     "emptyDesc": "Dein Baum ist noch leer. Lege die erste Person an — meist dich selbst oder einen sicher bekannten Vorfahren — und baue die anderen darum herum: Eltern, Ehepartner, Kinder.",
     "cta": "Erste Person anlegen",
+    "fromFs": "Aus FamilySearch laden",
     "importAlt": "Hast du schon eine GEDCOM-Datei?",
     "importLink": "Importiere sie in den Einstellungen",
     "step1Desc": "Mit wem beginnen wir? Meist mit dir selbst oder einem sicher bekannten Vorfahren. Fülle mindestens eines der Namensfelder aus.",
@@ -2721,7 +2752,7 @@
   "whole": {
     "name": "Vollständiger Stammbaum",
     "summary": "{{people}} Personen · {{families}} Familien · {{groups}} getrennte Gruppen",
-    "legend": "Karte: Person · Knotenpunkt: Familie · Gestrichelt: Adoptiv-, Pflege- oder Stiefbeziehung",
+    "legend": "Karte: Person · Zwei Ringe: Ehe · Zusammenhängende Linie in einer Farbe: eine Familie · Gestrichelt: Adoptiv-, Pflege- oder Stiefbeziehung",
     "group": "Gruppe {{n}} · {{count}} Personen",
     "childLink": "Eltern-Kind-Beziehung",
     "partnerLink": "Elternteil oder Partner",

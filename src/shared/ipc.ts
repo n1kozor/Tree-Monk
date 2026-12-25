@@ -307,7 +307,9 @@ export const Channels = {
   },
   settings: {
     getDefaultRoot: 'settings:getDefaultRoot',
-    setDefaultRoot: 'settings:setDefaultRoot'
+    setDefaultRoot: 'settings:setDefaultRoot',
+    getTreeParts: 'settings:getTreeParts',
+    setTreeParts: 'settings:setTreeParts'
   },
   geo: {
     search: 'geo:search',
@@ -365,7 +367,9 @@ export const Channels = {
     merge: 'values:merge',
     undo: 'values:undo',
     history: 'values:history',
-    dismiss: 'values:dismiss'
+    dismiss: 'values:dismiss',
+    skip: 'values:skip',
+    unskip: 'values:unskip'
   },
   supportInvite: {
     status: 'supportInvite:status',
@@ -715,7 +719,11 @@ export interface TreeMonkApi {
     /** Full one-person sync preview: field diffs, NEW relatives found on
      *  FamilySearch (spouse/child/parent/godparent) and content counts
      *  (notes/sources/photos/occupations, local vs remote). */
-    syncPreview(personId: string): Promise<
+    syncPreview(
+      personId: string,
+      /** One of all the people in the tree: whatever somebody is waiting for goes first. */
+      isOneOfMany?: boolean
+    ): Promise<
       | {
           fields: { field: string; local: string | null; remote: string | null }[]
           newRelatives: { fid: string; name: string; kind: 'spouse' | 'child' | 'parent' | 'godparent' }[]
@@ -752,6 +760,9 @@ export interface TreeMonkApi {
     /** The stored default root person id (set by FamilySearch import). */
     getDefaultRoot(): Promise<string | null>
     setDefaultRoot(personId: string | null): Promise<void>
+    /** The parts of this tree one can work in. */
+    getTreeParts(): Promise<import('./treeParts').TreeParts>
+    setTreeParts(parts: import('./treeParts').TreeParts): Promise<void>
   }
   geo: {
     /** The full gazetteer with hierarchy/GOV metadata (place manager). */
@@ -844,7 +855,8 @@ export interface TreeMonkApi {
   values: {
     /** Every distinct value of a kind with its usage count, most used first. */
     list(kind: ValueKind): Promise<ValueCount[]>
-    /** Spelling groups that probably mean the same value (hidden ones left out). */
+    /** Spelling groups that probably mean the same value: hidden ones are left out,
+     *  skipped ones marked. */
     suggestions(kind: ValueKind, lang: string): Promise<ValueGroup[]>
     /** Number of open suggestions per kind. */
     summary(lang: string): Promise<Record<ValueKind, number>>
@@ -858,6 +870,10 @@ export interface TreeMonkApi {
     history(): Promise<ValueMergeRecord[]>
     /** Hide a suggestion ("these are not the same"); restorable from Hidden. */
     dismiss(kind: ValueKind, key: string): Promise<void>
+    /** Leaves these spellings as they are, until one of them is used once more. */
+    skip(kind: ValueKind, values: string[]): Promise<void>
+    /** Asks again about everything of this kind that was skipped. */
+    unskip(kind: ValueKind): Promise<void>
   }
   supportInvite: {
     /** True once the one-time support invitation has been seen (never again). */

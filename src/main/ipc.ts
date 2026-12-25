@@ -3,6 +3,7 @@ import { app, BrowserWindow, dialog, ipcMain, shell, type WebContents } from 'el
 import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { basename, join } from 'path'
 import { randomUUID } from 'crypto'
+import { parseTreeParts, type TreeParts } from '@shared/treeParts'
 import { Channels } from '@shared/ipc'
 import { isGedcomEncoding } from '@shared/gedcomEncodings'
 import { isAppLanguage } from '@shared/languages'
@@ -81,6 +82,8 @@ import { Audit } from './db/audit'
 import { scanDuplicates, mergePeople, dismissMerge } from './db/duplicates'
 import {
   dismissValueGroup,
+  skipValues,
+  unskipValues,
   listValues,
   mergeValues,
   undoValueMerge,
@@ -677,7 +680,9 @@ export function registerIpc(): void {
   ipcMain.handle(Channels.familysearch.signedIn, () => isSignedIn())
   ipcMain.handle(Channels.familysearch.configured, () => isFamilySearchConfigured())
   ipcMain.handle(Channels.familysearch.throttleProbe, () => probeFamilySearchThrottle())
-  ipcMain.handle(Channels.familysearch.syncPreview, (_e, personId: string) => familySearchSyncPreview(personId))
+  ipcMain.handle(Channels.familysearch.syncPreview, (_e, personId: string, isOneOfMany?: boolean) =>
+    familySearchSyncPreview(personId, isOneOfMany)
+  )
   ipcMain.handle(Channels.familysearch.listTrees, () => listFamilySearchTrees())
   ipcMain.handle(Channels.familysearch.lookupPerson, (_e, fid: string, treeId?: string) => lookupFsPerson(fid, treeId))
   ipcMain.handle(Channels.familysearch.normalizeDate, (_e, text: string, lang: string) =>
@@ -748,6 +753,10 @@ export function registerIpc(): void {
   ipcMain.handle(Channels.settings.getDefaultRoot, () => AppSettings.get('default_root_person_id'))
   ipcMain.handle(Channels.settings.setDefaultRoot, (_e, id: string | null) =>
     AppSettings.set('default_root_person_id', id)
+  )
+  ipcMain.handle(Channels.settings.getTreeParts, () => parseTreeParts(AppSettings.get('tree_parts')))
+  ipcMain.handle(Channels.settings.setTreeParts, (_e, parts: TreeParts) =>
+    AppSettings.set('tree_parts', JSON.stringify(parts))
   )
 
   // Open external URLs (board link nodes, etc.) — http(s) only.
@@ -965,6 +974,8 @@ export function registerIpc(): void {
   ipcMain.handle(Channels.values.undo, (_e, id: string) => undoValueMerge(id))
   ipcMain.handle(Channels.values.history, () => valueMergeHistory())
   ipcMain.handle(Channels.values.dismiss, (_e, kind: ValueKind, key: string) => dismissValueGroup(kind, key))
+  ipcMain.handle(Channels.values.skip, (_e, kind: ValueKind, values: string[]) => skipValues(kind, values))
+  ipcMain.handle(Channels.values.unskip, (_e, kind: ValueKind) => unskipValues(kind))
   ipcMain.handle(Channels.sanity.hidden, () => hiddenIssues())
   ipcMain.handle(Channels.sanity.restore, (_e, kind: 'anomaly' | 'nameGroup' | 'merge', key: string) =>
     restoreHidden(kind, key)

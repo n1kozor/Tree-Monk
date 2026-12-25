@@ -1,5 +1,5 @@
 import { People } from './db/repo'
-import { isSignedIn, syncPersonFromFamilySearch, syncPersonRelatives } from './familysearch'
+import { isSignedIn, syncPersonFromFamilySearch, syncPersonRelatives, takeCompared } from './familysearch'
 import { FsIngester, applyFsAliases, applyFsCollaborations, applyFsEvents, applyFsMedia, applyFsNotes, applyFsOccupations, applyFsSources, applyFsGodparents } from './db/fsIngest'
 import { Audit } from './db/audit'
 import { geocodePlaces } from './geo'
@@ -16,7 +16,8 @@ export async function refreshFsPerson(
       // Requires a browser sign-in (OAuth token). If not signed in, ask the
       // renderer to prompt sign-in.
       if (!isSignedIn()) return { needCreds: true as const }
-      const nodes = await syncPersonFromFamilySearch({ fid })
+      const from = takeCompared(fid)
+      const nodes = await syncPersonFromFamilySearch({ fid, from })
       const node = nodes.find((n) => n.t === 'i' && n.fid === fid)
       if (!node || node.t !== 'i') return { found: false, updated: 0 }
     const existing = People.findByFsId(node.fid)
@@ -73,7 +74,7 @@ export async function refreshFsPerson(
     // in complete (record + portrait + notes + sources) and wire the families.
     let addedRelatives: { fid: string; name: string; kind: string }[] = []
     if (options?.includeRelatives === true) try {
-      const rel = await syncPersonRelatives(existing.id)
+      const rel = await syncPersonRelatives(existing.id, from)
       if (rel.nodes.length) {
         Audit.setEnabled(false)
         try {

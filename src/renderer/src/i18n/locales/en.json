@@ -909,6 +909,7 @@
       "applyRename_one": "Rename ({{count}} field)",
       "applyRename_other": "Rename ({{count}} fields)",
       "skip": "Skip",
+      "skipHint": "Stays as it is for now. You will be asked again once one of these spellings is used somewhere else.",
       "notSame": "Not the same — don’t suggest again",
       "notSameHint": "The suggestion disappears; you can restore it under Hidden.",
       "upNext": "Up next ({{count}})",
@@ -1095,7 +1096,7 @@
     "sectionImportExport": "Import / Export",
     "sectionApi": "Local API",
     "sectionHelp": "Help & feedback",
-    "fsSignedInDesc": "Signed in — sync, search and place lookup use FamilySearch.",
+    "fsSignedInDesc": "Signed in. To make a new tree from FamilySearch, open the tree picker at the top.",
     "fsSignedOutDesc": "Not signed in. Sign in to sync and import."
   },
   "common": {
@@ -1128,13 +1129,41 @@
     "show": "Show",
     "notNow": "Not now"
   },
+  "part": {
+    "whole": "Whole tree",
+    "new": "New part of the tree…",
+    "newTitle": "Open a part of the tree",
+    "fromHere": "Part of the tree from here…",
+    "remove": "Remove this part",
+    "removed": "Part removed: {{name}}. The people are still there.",
+    "note": "Shows a part of the tree without copying it: whatever you change here changes in the whole tree, too.",
+    "from": "Whom to start from?",
+    "who": "Who belongs to it?",
+    "open": "Open",
+    "where": "Dashboard, People, Families, Calendar, Map, Query, the drawing of the whole tree and exporting show this part only. The search and the other pages work in the whole tree. Switch back in the tree picker.",
+    "exportNote": "Only from the part that is open: {{name}}",
+    "scope": {
+      "blood": "Relatives",
+      "ancestors": "Ancestors",
+      "descendants": "Descendants"
+    },
+    "name": {
+      "blood": "Relatives of {{name}}",
+      "ancestors": "Ancestors of {{name}}",
+      "descendants": "Descendants of {{name}}"
+    },
+    "count_one": "{{shown}} person of {{total}}",
+    "count_other": "{{shown}} people of {{total}}"
+  },
   "workspace": {
     "label": "Tree",
     "switch": "Switch tree",
     "create": "New tree…",
+    "createFs": "New tree from FamilySearch…",
     "rename": "Rename tree",
     "delete": "Delete tree",
     "createTitle": "New family tree",
+    "createFsTitle": "New family tree from FamilySearch",
     "renameTitle": "Rename tree",
     "namePlaceholder": "e.g. John Doe's family tree",
     "deleteTitle": "Delete \"{{name}}\"?",
@@ -2422,7 +2451,7 @@
     "fsP1": "Sign in on FamilySearch's own page — TreeMonk never sees your password.",
     "fsP2": "Your tree imports with EVERYTHING: portraits, photos, notes, sources, occupations, events.",
     "fsP3": "Per-person refresh from FamilySearch with a preview modal (what will change).",
-    "fsP4": "Background watching: the tree view flags FamilySearch-side changes.",
+    "fsP4": "Look for changes with one click: the tree marks everybody whose record has changed on FamilySearch.",
     "fsRestriction": "Important: in FamilySearch mode importing a GEDCOM file is NOT possible (export is). The mode can later be changed only with a new family tree or by wiping the database.",
     "mP1": "Start with an empty tree or import a GEDCOM file.",
     "mP2": "Everything works locally: trees, investigation board, maps, statistics.",
@@ -2451,6 +2480,7 @@
     "relatives": "{{count}} relatives",
     "content": "{{count}} content",
     "allUpToDate": "Everything is up to date — no changes on FamilySearch.",
+    "failed": "Not checked: {{count}}. FamilySearch could not be reached, or allows no more requests just now. Try again later.",
     "stop": "Stop",
     "pillDone": "{{count}} left",
     "finish": "Close",
@@ -2629,6 +2659,7 @@
     "emptyTitle": "Start your family tree!",
     "emptyDesc": "Your tree is empty. Create the first person — usually yourself or a well-known ancestor — and build the rest around them: parents, spouse, children.",
     "cta": "Create the first person",
+    "fromFs": "Load from FamilySearch",
     "importAlt": "Already have a GEDCOM file?",
     "importLink": "Import it in Settings",
     "step1Desc": "Who do we start with? Usually yourself or an ancestor you know for certain. Fill in at least one of the name fields.",
@@ -2724,7 +2755,7 @@
   "whole": {
     "name": "Complete family tree",
     "summary": "{{people}} people · {{families}} families · {{groups}} separate groups",
-    "legend": "Card: person · Junction: family · Dashed line: adoptive, foster or step relationship",
+    "legend": "Card: person · Two rings: marriage · Connected line of one colour: one family · Dashed line: adoptive, foster or step relationship",
     "group": "Group {{n}} · {{count}} people",
     "childLink": "Parent–child relationship",
     "partnerLink": "Parent or partner",

@@ -55,7 +55,8 @@ export function Suggestions({ kind, onShowAll }: { kind: ValueKind; onShowAll: (
       else next.delete(key)
       return next
     })
-  const queue = (groups ?? []).filter((g) => !answers.has(g.key))
+  const queue = (groups ?? []).filter((g) => !g.skipped && !answers.has(g.key))
+  const skipped = (groups ?? []).filter((g) => g.skipped).length
   const current = queue.find((g) => g.key === chosen) ?? queue[0]
   const next = queue.filter((g) => g !== current)
   const sure = queue.filter((g) => g.confidence === 'same')
@@ -76,8 +77,29 @@ export function Suggestions({ kind, onShowAll }: { kind: ValueKind; onShowAll: (
   const merge = (group: ValueGroup, from: string[], to: string): Promise<void> =>
     during(async () => {
       await unify(from, to, () => answer(group.key))
-      // Answered even if some of its spellings were left out: those are another value.
       answer(group.key, 'merged')
+      // Some of its spellings were left out: they are fine as they are.
+      const left = group.variants.map((v) => v.value).filter((value) => value !== to && !from.includes(value))
+      if (!left.length) return
+      await window.api.values.skip(kind, [to, ...left])
+      await countSpellings(i18n.language)
+    })
+
+  const skip = (group: ValueGroup): Promise<void> =>
+    during(async () => {
+      await window.api.values.skip(
+        kind,
+        group.variants.map((v) => v.value)
+      )
+      answer(group.key, 'skipped')
+      await countSpellings(i18n.language)
+    })
+
+  const askAgain = (): Promise<void> =>
+    during(async () => {
+      await window.api.values.unskip(kind)
+      setAnswers(new Map([...answers].filter(([, how]) => how !== 'skipped')))
+      await countSpellings(i18n.language)
     })
 
   const hide = (group: ValueGroup): Promise<void> =>
@@ -118,9 +140,20 @@ export function Suggestions({ kind, onShowAll }: { kind: ValueKind; onShowAll: (
       {t('issues.cleanup.modeAll')}
     </Button>
   )
+  const review = skipped > 0 && (
+    <Button variant="outline" disabled={busy} onClick={() => void askAgain()} data-testid="cleanup-ask-again">
+      <RotateCcw />
+      {t('issues.cleanup.reviewSkipped', { count: skipped })}
+    </Button>
+  )
   if (!current)
     return answers.size === 0 ? (
-      <EmptyState icon={CircleCheck} title={t('issues.cleanup.noneTitle')} note={t('issues.cleanup.noneBody')}>
+      <EmptyState
+        icon={CircleCheck}
+        title={t('issues.cleanup.noneTitle')}
+        note={t(skipped ? 'issues.cleanup.skipHint' : 'issues.cleanup.noneBody')}
+      >
+        {review}
         {showAll}
       </EmptyState>
     ) : (
@@ -132,15 +165,7 @@ export function Suggestions({ kind, onShowAll }: { kind: ValueKind; onShowAll: (
           t('issues.cleanup.doneHidden', { count: given('hidden') })
         ].join(' · ')}
       >
-        {given('skipped') > 0 && (
-          <Button
-            variant="outline"
-            onClick={() => setAnswers(new Map([...answers].filter(([, how]) => how !== 'skipped')))}
-          >
-            <RotateCcw />
-            {t('issues.cleanup.reviewSkipped', { count: given('skipped') })}
-          </Button>
-        )}
+        {review}
         {showAll}
       </EmptyState>
     )
@@ -153,7 +178,7 @@ export function Suggestions({ kind, onShowAll }: { kind: ValueKind; onShowAll: (
         kind={kind}
         busy={busy}
         onMerge={(from, to) => void merge(current, from, to)}
-        onSkip={() => answer(current.key, 'skipped')}
+        onSkip={() => void skip(current)}
         onHide={() => void hide(current)}
       />
 
@@ -318,7 +343,13 @@ function Question({
           >
             {t('issues.cleanup.notSame')}
           </Button>
-          <Button variant="outline" disabled={busy} onClick={onSkip}>
+          <Button
+            variant="outline"
+            disabled={busy}
+            title={t('issues.cleanup.skipHint')}
+            onClick={onSkip}
+            data-testid="cleanup-skip"
+          >
             {t('issues.cleanup.skip')}
           </Button>
           <Button

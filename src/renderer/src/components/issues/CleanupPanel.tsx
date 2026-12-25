@@ -30,7 +30,8 @@ export function CleanupPanel({ kind, onKind }: { kind: ValueKind; onKind: (kind:
                 value,
                 label: t(`issues.kind.${value}`),
                 icon: <Icon className="h-3.5 w-3.5" />,
-                count: spellings?.[value] || undefined
+                count: spellings?.[value] || undefined,
+                testId: `cleanup-kind-${value}`
               }
             })}
           />

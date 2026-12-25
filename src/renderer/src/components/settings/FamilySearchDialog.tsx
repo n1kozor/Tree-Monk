@@ -150,6 +150,7 @@ export function FamilySearchDialog({
   // on its page meanwhile.
   const startImport = (): void => {
     const { startFsImport, setView } = useAppStore.getState()
+    setFsMode(true)
     void startFsImport({ ...scope, treeId, root: rootId.trim() || undefined })
     setView('tree')
     setConfirming(false)

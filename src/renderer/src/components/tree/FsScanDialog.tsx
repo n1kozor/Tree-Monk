@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Check } from '@/components/ui/check'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, FadeOut } from '@/components/ui/dialog'
+import { Notice } from '@/components/ui/notice'
 import { Select } from '@/components/ui/select'
 import { useFsMode } from '@/hooks/useFsMode'
 import { isFamilySearchId } from '@/lib/familySearchSearch'
@@ -101,6 +102,8 @@ function FsScanDialog({ scan, onOpenPerson }: { scan: Scan; onOpenPerson: (perso
           {deleted > 0 && <Badge tone="danger">{t('fsScan.deletedCount', { count: deleted })}</Badge>}
         </div>
 
+        {scan.failed > 0 && <Notice>{t('fsScan.failed', { count: scan.failed })}</Notice>}
+
         {/* How the list is shown — remembered for the next scan. */}
         {ordered.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -152,7 +155,7 @@ function FsScanDialog({ scan, onOpenPerson }: { scan: Scan; onOpenPerson: (perso
               {t('fsScan.hiddenDone', { count: hidden })} · <span className="font-medium">{t('fsScan.showDone')}</span>
             </Button>
           )}
-          {!scan.running && ordered.length === 0 && (
+          {!scan.running && ordered.length === 0 && !scan.failed && (
             <p className="rounded-xl border border-border bg-card p-3 text-center text-[13px] text-muted-foreground">
               {t('fsScan.allUpToDate')}
             </p>

@@ -16,6 +16,7 @@
  * POST them back to the shared Family Tree.
  */
 import { app, safeStorage, shell } from 'electron'
+import { AsyncLocalStorage } from 'async_hooks'
 import { createServer, type Server } from 'http'
 import { createHash, randomBytes } from 'crypto'
 import { wipeDatabase } from './db/admin'
@@ -427,6 +428,13 @@ let activeReqs = 0
 let lastStart = 0
 let backoffUntil = 0
 const reqQueue: (() => void)[] = []
+/** Requests that wait until nobody is waiting for another one: see {@link inBackground}. */
+const laterQueue: (() => void)[] = []
+const background = new AsyncLocalStorage<true>()
+
+/** Runs work with thousands of requests, such as an import or the comparison of the whole
+ *  tree. Whatever somebody clicks on meanwhile is asked for before the rest of it. */
+export const inBackground = <T>(work: () => Promise<T>): Promise<T> => background.run(true, work)
 
 /** Rolling 60 s window of server-reported processing time (X-PROCESSING-TIME).
  *  Not used to gate requests — the 429 feedback loop does that far more
@@ -475,7 +483,7 @@ export function familySearchPaceStats(): {
 }
 
 function pumpQueue(): void {
-  if (activeReqs >= maxConcurrent || reqQueue.length === 0) return
+  if (activeReqs >= maxConcurrent || reqQueue.length + laterQueue.length === 0) return
   const now = Date.now()
   const at = Math.max(lastStart + spacing, backoffUntil)
   if (at > now) {
@@ -484,13 +492,13 @@ function pumpQueue(): void {
   }
   lastStart = now
   activeReqs++
-  reqQueue.shift()!()
-  if (reqQueue.length) pumpQueue()
+  ;(reqQueue.shift() ?? laterQueue.shift()!)()
+  if (reqQueue.length + laterQueue.length) pumpQueue()
 }
 
 function acquireSlot(): Promise<void> {
   return new Promise((r) => {
-    reqQueue.push(r)
+    ;(background.getStore() ? laterQueue : reqQueue).push(r)
     pumpQueue()
   })
 }
@@ -855,15 +863,24 @@ function artifactIdOf(url: string): string | null {
 
 /** Read the person document, falling back to the TreeMonk user tree (persons
  *  we contributed live there, not in GLOBAL). */
-const docCache = new Map<string, { doc: GxDocument | null; at: number }>()
-async function getPersonDoc(fid: string): Promise<GxDocument | null> {
-  const hit = docCache.get(fid)
-  if (hit && Date.now() - hit.at < 4000) return hit.doc
-  const doc = await getPersonDocUncached(fid)
-  docCache.set(fid, { doc, at: Date.now() })
-  return doc
+interface PersonAnswer {
+  doc: GxDocument | null
+  status: number
 }
-async function getPersonDocUncached(fid: string): Promise<GxDocument | null> {
+const docCache = new Map<string, PersonAnswer & { at: number }>()
+const getPersonDoc = async (fid: string): Promise<GxDocument | null> => (await askForPerson(fid)).doc
+async function askForPerson(fid: string): Promise<PersonAnswer> {
+  const hit = docCache.get(fid)
+  if (hit && Date.now() - hit.at < 4000) return hit
+  const answer = await askForPersonUncached(fid)
+  docCache.set(fid, { ...answer, at: Date.now() })
+  return answer
+}
+/** No document can mean that the person was deleted or merged, or that FamilySearch could not
+ *  be reached or lets nobody ask for more just now. */
+const isGone = ({ doc, status }: PersonAnswer): boolean =>
+  !doc && ((status >= 300 && status < 400) || status === 404 || status === 410)
+async function askForPersonUncached(fid: string): Promise<PersonAnswer> {
   await selectTree('GLOBAL')
   let r = await gxGet(`/platform/tree/persons/${enc(fid)}`)
   if (!r.doc) {
@@ -872,7 +889,7 @@ async function getPersonDocUncached(fid: string): Promise<GxDocument | null> {
       r = await gxGet(`/platform/tree/persons/${enc(fid)}`)
     }
   }
-  return r.doc
+  return { doc: r.doc, status: r.status }
 }
 
 /** Fetch EVERYTHING the API offers for one person beyond the core record:
@@ -995,7 +1012,10 @@ async function fetchPersonExtras(fid: string): Promise<PersonExtras> {
  *  gap or a cross-reference). Fetches their real data + extras. Never deletes
  *  anyone. Loops until no empty FS person remains (bounded), since a filled
  *  person may reference further stubs. */
-export async function fillEmptyFsPersons(
+export const fillEmptyFsPersons = (...given: Parameters<typeof fillEmpty>): ReturnType<typeof fillEmpty> =>
+  inBackground(() => fillEmpty(...given))
+
+async function fillEmpty(
   treeId: string | null,
   onStatus?: (s: FamilySearchStatus) => void,
   onNode?: (n: FsNode) => void
@@ -1121,7 +1141,10 @@ export function cancelFamilySearchImport(): void {
   cancelled = true
 }
 
-export async function importFromFamilySearch(
+export const importFromFamilySearch = (...given: Parameters<typeof importTree>): ReturnType<typeof importTree> =>
+  inBackground(() => importTree(...given))
+
+async function importTree(
   opts: FamilySearchImportOptions,
   onStatus: (s: FamilySearchStatus) => void,
   onNode: (node: FsNode) => void
@@ -1697,14 +1720,14 @@ export async function previewFamilySearch(opts: {
   }
 }
 
-export async function syncPersonFromFamilySearch(opts: { fid: string }): Promise<FsNode[]> {
-  const doc = await getPersonDoc(opts.fid)
+export async function syncPersonFromFamilySearch(opts: { fid: string; from?: Downloaded | null }): Promise<FsNode[]> {
+  const doc = opts.from?.doc ?? (await getPersonDoc(opts.fid))
   if (!doc) return []
   const nodes = documentToNodes(doc)
   // Enrich the main person with EVERYTHING the API offers.
   const main = nodes.find((n) => n.t === 'i' && n.fid === opts.fid)
   if (main && main.t === 'i') {
-    const extras = await fetchPersonExtras(opts.fid)
+    const extras = opts.from?.extras ?? (await fetchPersonExtras(opts.fid))
     if (extras.media.length) main.media = extras.media
     if (extras.notes.length) main.no = extras.notes
     if (extras.di.length) main.di = extras.di
@@ -1880,6 +1903,8 @@ interface FamiliesInfo {
   relatives: FsRelative[]
   /** Relationship edges as ingester nodes (couples, child-parents, godparents). */
   edges: FsNode[]
+  /** Not downloaded, so nothing is known about them. */
+  failed?: boolean
 }
 
 // ---- Relatives snapshot ----------------------------------------------------
@@ -1912,7 +1937,7 @@ async function fetchPersonFamilies(fid: string, treeId: string = 'GLOBAL'): Prom
   await selectTree(treeId)
   const r = await gxGet(`/platform/tree/persons/${enc(fid)}/families`)
   const doc = r.doc
-  if (!doc) return { relatives: [], edges: [] }
+  if (!doc) return { relatives: [], edges: [], failed: r.status !== 204 && r.status !== 404 }
   const nameOfFid = new Map<string, string>()
   for (const gp of doc.persons ?? []) {
     if (gp.id) nameOfFid.set(gp.id, gp.display?.name ?? gp.id)
@@ -2027,12 +2052,34 @@ export interface FsSyncPreview {
   removed: FsRemoval[]
 }
 
+/** What FamilySearch holds about one person. */
+export interface Downloaded {
+  doc: GxDocument
+  fam: FamiliesInfo
+  extras: PersonExtras
+}
+
+/** What the comparison that was last looked at was made from. */
+let compared: (Downloaded & { fid: string; at: number }) | null = null
+const COMPARED_FOR = 10 * 60_000
+
+/** Whoever has looked at the changes gets just those, without everything being downloaded
+ *  once more. Only for once: after that the tree has them. */
+export function takeCompared(fid: string): Downloaded | null {
+  const last = compared
+  compared = null
+  return last?.fid === fid && Date.now() - last.at < COMPARED_FOR ? last : null
+}
+
 /** Everything a one-person sync would change: field diffs, brand-new relatives
  *  on FamilySearch, and how much extra content (notes/sources/photos/jobs)
  *  FamilySearch carries versus the local record. */
 export async function familySearchSyncPreview(
-  personId: string
+  personId: string,
+  /** One of all the people in the tree: nobody is waiting for this one. */
+  isOneOfMany = false
 ): Promise<FsSyncPreview | { error: string }> {
+  if (isOneOfMany && !background.getStore()) return inBackground(() => familySearchSyncPreview(personId, true))
   if (!cachedToken) return { error: 'NOT_SIGNED_IN' }
   const p = People.get(personId)
   if (!p) return { error: 'NOT_FOUND' }
@@ -2041,13 +2088,14 @@ export async function familySearchSyncPreview(
   // ONE parallel burst per person: record + families + extras together (the
   // change scan calls this for every linked person — serially this was 3×
   // slower, and the record used to be fetched twice).
-  const [doc, fam, extras] = await Promise.all([
-    getPersonDoc(p.fsId),
+  const [answer, fam, extras] = await Promise.all([
+    askForPerson(p.fsId),
     fetchPersonFamilies(p.fsId),
     fetchPersonExtras(p.fsId)
   ])
+  const { doc } = answer
   const gp = doc?.persons?.find((x) => x.id === p.fsId) ?? doc?.persons?.[0]
-  if (!gp) return { error: 'FS_NOT_FOUND' }
+  if (!doc || !gp) return { error: !cachedToken ? 'NOT_SIGNED_IN' : doc || isGone(answer) ? 'FS_NOT_FOUND' : 'FAILED' }
   const node = personToNode(gp)
   if (!node || node.t !== 'i') return { error: 'FS_NOT_FOUND' }
   const diff = personFieldDiff(p, node)
@@ -2125,6 +2173,8 @@ export async function familySearchSyncPreview(
           sources: extras.ok.sources ? extras.sources : null
         })
       : []
+  const isComplete = !fam.failed && Object.values(extras.ok).every(Boolean)
+  if (!isOneOfMany) compared = isComplete ? { fid: p.fsId, at: Date.now(), doc, fam, extras } : null
   return { fields: diff.pull, newRelatives, content, removed }
 }
 
@@ -2132,11 +2182,13 @@ export async function familySearchSyncPreview(
  *  each new relative arrives complete (record + portrait + notes + sources),
  *  then the family edges are wired up. Returns the new relatives added. */
 export async function syncPersonRelatives(
-  personId: string
+  personId: string,
+  from?: Downloaded | null
 ): Promise<{ added: FsRelative[]; nodes: FsNode[] }> {
   const p = People.get(personId)
   if (!p?.fsId) return { added: [], nodes: [] }
-  const fam = await fetchPersonFamilies(p.fsId)
+  const fam = from?.fam ?? (await fetchPersonFamilies(p.fsId))
+  if (fam.failed) return { added: [], nodes: [] }
   // Everything FamilySearch currently has around this person is now "known".
   recordKnownRelatives(p.fsId, fam.relatives.map((r) => r.fid))
   saveRelSnapshot()

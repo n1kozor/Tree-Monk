@@ -2,6 +2,29 @@
 
 All notable changes to TreeMonk are documented here.
 
+## [2.0.4]
+
+### Added
+- "Part of the tree": open only somebody's relatives, ancestors or descendants.
+  It is not a copy, so every change is made in the whole tree. The lists, the
+  calendar, the map, the query, the drawing of the whole tree and the exports
+  then show this part only.
+- A new family tree can be started from FamilySearch straight from the tree
+  picker, and a FamilySearch tree can be loaded into an empty one later.
+
+### Fixed
+- The drawing of the whole tree: couples stand side by side wherever possible,
+  children below them, and every family has its own coloured line instead of all
+  lines running into each other. Marriage dates use the chosen format, and a tree
+  too large to be seen at once opens at the starting person. PDF and SVG files
+  saved from this view before are worth making again.
+- The connection to FamilySearch has been optimised; refreshing a person is
+  faster.
+- The search for changes on FamilySearch no longer marks people as deleted when
+  FamilySearch did not respond; it says how many could not be checked.
+- Skipped suggestions on the Data Issues page stay skipped until one of the
+  spellings is used somewhere else.
+
 ## [2.0.3]
 
 ### Added

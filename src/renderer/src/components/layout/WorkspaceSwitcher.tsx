@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { clearStartChoice } from '@/lib/fsMode'
+import { useFsAccount } from '@/hooks/useFsAccount'
+import { startNextTreeFromFs } from '@/lib/fsMode'
 import { norm } from '@/lib/nameMatch'
-import { Check, Pencil, Plus, Search, Trash2, TreePine } from 'lucide-react'
+import { Check, Download, GitBranch, Pencil, Plus, Search, Trash2, TreePine } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,6 +15,9 @@ import {
 import { NameDialog } from '@/components/common/NameDialog'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { PickerButton } from '@/components/layout/PickerButton'
+import { TreePartActions, TreePartRows, useOpenPart, usePartName } from '@/components/layout/TreeParts'
+import { NewPartDialog } from '@/components/tree/NewPartDialog'
+import { FadeOut } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import type { Workspace } from '@shared/types'
 
@@ -31,8 +35,12 @@ export function WorkspaceSwitcher(): JSX.Element | null {
   const { t } = useTranslation()
   const [list, setList] = useState<Workspace[]>([])
   const [active, setActive] = useState<Workspace | null>(null)
-  const [creating, setCreating] = useState(false)
+  const { configured } = useFsAccount()
+  const [creating, setCreating] = useState<'empty' | 'fs' | null>(null)
   const [renaming, setRenaming] = useState(false)
+  const [dividing, setDividing] = useState(false)
+  const part = useOpenPart()
+  const partName = usePartName()
   const [deleting, setDeleting] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [q, setQ] = useState('')
@@ -65,8 +73,7 @@ export function WorkspaceSwitcher(): JSX.Element | null {
   if (!active) return null
 
   const create = (name: string): void => {
-    // A brand-new (empty) tree → offer the FS / Manual start choice again.
-    clearStartChoice()
+    if (creating === 'fs') startNextTreeFromFs()
     void window.api.workspaces.create(name)
   }
   const switchTo = (id: string): void => {
@@ -84,21 +91,23 @@ export function WorkspaceSwitcher(): JSX.Element | null {
 
   return (
     <>
+      <FadeOut>{dividing && <NewPartDialog onClose={() => setDividing(false)} />}</FadeOut>
       <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger asChild>
           <PickerButton
-            caption={t('workspace.label')}
+            data-testid="workspace-picker"
+            caption={part ? active.name : t('workspace.label')}
             className="max-w-[11rem] xl:max-w-[15rem]"
             lead={
               <span
                 className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-white"
                 style={{ backgroundColor: active.color }}
               >
-                <TreePine className="h-4 w-4" />
+                {part ? <GitBranch className="h-4 w-4" /> : <TreePine className="h-4 w-4" />}
               </span>
             }
           >
-            {active.name}
+            {part ? partName(part) : active.name}
           </PickerButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent
@@ -134,38 +143,46 @@ export function WorkspaceSwitcher(): JSX.Element | null {
           )}
           <div ref={listRef} data-testid="workspace-list" className="-mx-1.5 min-h-0 flex-1 overflow-y-auto px-1.5">
             {shown.map((w) => (
-              <DropdownMenuItem
-                key={w.id}
-                ref={w.id === active.id ? activeItemRef : undefined}
-                onClick={() => switchTo(w.id)}
-                className="gap-2"
-              >
-                <span
-                  className="h-3 w-3 shrink-0 rounded-full"
-                  style={{ backgroundColor: w.color }}
-                />
-                <span className="min-w-0 flex-1 truncate">{w.name}</span>
-                {w.kind && (
+              <Fragment key={w.id}>
+                <DropdownMenuItem
+                  ref={w.id === active.id ? activeItemRef : undefined}
+                  onClick={() => switchTo(w.id)}
+                  className="gap-2"
+                >
                   <span
-                    className={cn(
-                      'shrink-0 text-xs',
-                      w.kind === 'fs' ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground'
-                    )}
-                  >
-                    {w.kind === 'fs' ? 'FamilySearch' : t('workspace.kindManual')}
-                  </span>
-                )}
-                {w.id === active.id && <Check className="h-4 w-4 shrink-0 text-primary" />}
-              </DropdownMenuItem>
+                    className="h-3 w-3 shrink-0 rounded-full"
+                    style={{ backgroundColor: w.color }}
+                  />
+                  <span className="min-w-0 flex-1 truncate">{w.name}</span>
+                  {w.kind && (
+                    <span
+                      className={cn(
+                        'shrink-0 text-xs',
+                        w.kind === 'fs' ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground'
+                      )}
+                    >
+                      {w.kind === 'fs' ? 'FamilySearch' : t('workspace.kindManual')}
+                    </span>
+                  )}
+                  {w.id === active.id && <Check className="h-4 w-4 shrink-0 text-primary" />}
+                </DropdownMenuItem>
+                {w.id === active.id && <TreePartRows />}
+              </Fragment>
             ))}
             {shown.length === 0 && (
               <p className="px-2 py-4 text-center text-[13px] text-muted-foreground">{t('search.empty')}</p>
             )}
           </div>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => setCreating(true)} className="gap-2">
+          <DropdownMenuItem onClick={() => setCreating('empty')} className="gap-2" data-testid="workspace-create">
             <Plus className="h-4 w-4" /> {t('workspace.create')}
           </DropdownMenuItem>
+          {configured && (
+            <DropdownMenuItem onClick={() => setCreating('fs')} className="gap-2" data-testid="workspace-create-fs">
+              <Download className="h-4 w-4" /> {t('workspace.createFs')}
+            </DropdownMenuItem>
+          )}
+          <TreePartActions onNew={() => setDividing(true)} />
           <DropdownMenuItem onClick={() => setRenaming(true)} className="gap-2">
             <Pencil className="h-4 w-4" /> {t('workspace.rename')}
           </DropdownMenuItem>
@@ -181,9 +198,9 @@ export function WorkspaceSwitcher(): JSX.Element | null {
       </DropdownMenu>
 
       <NameDialog
-        open={creating}
-        onOpenChange={setCreating}
-        title={t('workspace.createTitle')}
+        open={creating !== null}
+        onOpenChange={(open) => !open && setCreating(null)}
+        title={t(creating === 'fs' ? 'workspace.createFsTitle' : 'workspace.createTitle')}
         placeholder={t('workspace.namePlaceholder')}
         submitLabel={t('common.create')}
         onSubmit={create}

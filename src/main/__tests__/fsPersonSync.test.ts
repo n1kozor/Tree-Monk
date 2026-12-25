@@ -1,13 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { refreshFsPerson } from '../fsPersonSync'
 import { People } from '../db/repo'
-import { isSignedIn, syncPersonFromFamilySearch, syncPersonRelatives } from '../familysearch'
+import { isSignedIn, syncPersonFromFamilySearch, syncPersonRelatives, takeCompared } from '../familysearch'
 import * as ingest from '../db/fsIngest'
 import { applyFsRemovals } from '../fsRemovals'
 import type { FsNode } from '../db/fsIngest'
 
 vi.mock('../db/repo', () => ({ People: { findByFsId: vi.fn(), overwriteFrom: vi.fn() } }))
-vi.mock('../familysearch', () => ({ isSignedIn: vi.fn(), syncPersonFromFamilySearch: vi.fn(), syncPersonRelatives: vi.fn() }))
+vi.mock('../familysearch', () => ({
+  isSignedIn: vi.fn(), syncPersonFromFamilySearch: vi.fn(), syncPersonRelatives: vi.fn(), takeCompared: vi.fn()
+}))
 vi.mock('../geo', () => ({ geocodePlaces: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('../db/audit', () => ({ Audit: { setEnabled: vi.fn() } }))
 vi.mock('../fsRemovals', () => ({ applyFsRemovals: vi.fn().mockReturnValue(0), clearFsCollaborationsIfGone: vi.fn() }))
@@ -51,8 +53,16 @@ describe('FamilySearch content-only refresh', () => {
     vi.mocked(syncPersonRelatives).mockResolvedValue({ added: [], nodes: [nodes[0]] })
     await refreshFsPerson('MAIN', { includeRelatives: true })
     expect(ingest.applyFsGodparents).toHaveBeenCalledWith(nodes, 'MAIN', 'local')
-    expect(syncPersonRelatives).toHaveBeenCalledWith('local')
+    expect(syncPersonRelatives).toHaveBeenCalledWith('local', undefined)
     expect(ingest.FsIngester).toHaveBeenCalledOnce()
+  })
+  it('takes over what was compared instead of downloading it once more', async () => {
+    const from = { doc: {}, fam: {}, extras: {} } as unknown as ReturnType<typeof takeCompared>
+    vi.mocked(takeCompared).mockReturnValueOnce(from)
+    await refreshFsPerson('MAIN', { includeRelatives: true })
+    expect(takeCompared).toHaveBeenCalledExactlyOnceWith('MAIN')
+    expect(syncPersonFromFamilySearch).toHaveBeenCalledWith({ fid: 'MAIN', from })
+    expect(syncPersonRelatives).toHaveBeenCalledWith('local', from)
   })
   it('settles the data deleted on FamilySearch the user ticked', async () => {
     const removals = { remove: ['field:deathPlace'], keep: ['event:Residence|1900||'] }

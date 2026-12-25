@@ -31,12 +31,13 @@ import {
 } from '@/lib/peopleFilter'
 import { aliasMap } from '@/lib/personSearch'
 import { formatNumber } from '@/lib/utils'
+import { useShownTree } from '@/hooks/useShownTree'
 import { useAppStore } from '@/store/useAppStore'
 import { useSettings } from '@/store/useSettings'
 
 export function PeopleView(): JSX.Element {
   const { t, i18n } = useTranslation()
-  const total = useAppStore((s) => s.people.length)
+  const total = useShownTree().people.length
   const families = useAppStore((s) => s.families)
   const aliases = useAppStore((s) => s.aliases)
   const selectPerson = useAppStore((s) => s.selectPerson)
