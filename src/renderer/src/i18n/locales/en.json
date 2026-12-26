@@ -1000,7 +1000,8 @@
       "deathPlace": "Death place",
       "occupation": "Occupation",
       "birthYear": "Birth year",
-      "deathYear": "Death year"
+      "deathYear": "Death year",
+      "fsId": "FamilySearch ID"
     },
     "ops": {
       "contains": "contains",
@@ -1023,7 +1024,8 @@
     "examples": {
       "old": "Born before 1850",
       "noBirthPlace": "Birth place missing",
-      "noDeathYear": "Year of death missing"
+      "noDeathYear": "Year of death missing",
+      "noFsId": "Not linked to FamilySearch"
     },
     "clear": "Clear conditions"
   },
@@ -2508,7 +2510,10 @@
     "allDone": "You have worked through every result.",
     "totalChanges": "{{count}} changes in total",
     "pillAllDone": "All done",
-    "pillTitle": "FamilySearch changes"
+    "pillTitle": "FamilySearch changes",
+    "firstLook": "People whose relatives on FamilySearch were noted for the first time: {{count}}. If others are added there later, the next scan will tell you.",
+    "unlinked": "Not linked to FamilySearch and therefore left out of the scan: {{count}}.",
+    "showUnlinked": "Show them"
   },
   "fsImport": {
     "growing": "Growing your tree…",

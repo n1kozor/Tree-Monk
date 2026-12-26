@@ -22,7 +22,8 @@ export const OPERATORS: Record<QueryField, readonly QueryOperator[]> = {
   birthPlace: ABOUT_TEXT,
   deathYear: ABOUT_YEAR,
   deathPlace: ABOUT_TEXT,
-  occupation: ABOUT_TEXT
+  occupation: ABOUT_TEXT,
+  fsId: ABOUT_TEXT
 }
 
 /** "Is empty" is a question by itself; the others need something to compare with. */

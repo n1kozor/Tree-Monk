@@ -1001,7 +1001,8 @@
       "deathPlace": "Lugar de defunción",
       "occupation": "Profesión",
       "birthYear": "Año de nacimiento",
-      "deathYear": "Año de defunción"
+      "deathYear": "Año de defunción",
+      "fsId": "ID de FamilySearch"
     },
     "ops": {
       "contains": "contiene",
@@ -1024,7 +1025,8 @@
     "examples": {
       "old": "Nacidos antes de 1850",
       "noBirthPlace": "Sin lugar de nacimiento",
-      "noDeathYear": "Sin año de muerte"
+      "noDeathYear": "Sin año de muerte",
+      "noFsId": "Sin vincular a FamilySearch"
     },
     "clear": "Borrar las condiciones"
   },
@@ -2510,7 +2512,10 @@
     "allDone": "Has revisado todos los resultados.",
     "totalChanges": "{{count}} cambios en total",
     "pillAllDone": "Todo listo",
-    "pillTitle": "Cambios en FamilySearch"
+    "pillTitle": "Cambios en FamilySearch",
+    "firstLook": "Personas cuyos parientes en FamilySearch se han registrado ahora por primera vez: {{count}}. Si más tarde se añaden otros, la próxima búsqueda los mostrará.",
+    "unlinked": "Sin vincular a FamilySearch y por eso fuera de la búsqueda: {{count}}.",
+    "showUnlinked": "Mostrar"
   },
   "fsImport": {
     "growing": "Tu árbol está creciendo…",

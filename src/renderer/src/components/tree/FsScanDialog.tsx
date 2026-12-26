@@ -63,6 +63,9 @@ function FsScanDialog({ scan, onOpenPerson }: { scan: Scan; onOpenPerson: (perso
     const p = peopleById.get(r.personId)
     return p ? fullName(p) : r.name
   }
+  const askQuery = useAppStore((s) => s.askQuery)
+  const unlinked = Math.max(0, peopleById.size - scan.total)
+  const firstLooks = scan.results.filter((r) => r.isFirstLook).length
   const changed = scan.results.filter((r) => r.status === 'changed').length
   const deleted = scan.results.filter((r) => r.status === 'deleted').length
   const ordered = orderFsScanResults(scan.results, view.sort, nameOf, i18n.language)
@@ -162,7 +165,27 @@ function FsScanDialog({ scan, onOpenPerson }: { scan: Scan; onOpenPerson: (perso
           )}
         </div>
 
-        {working && <p className="text-xs leading-4 text-muted-foreground">{t('fsScan.keepHint')}</p>}
+        {(working || firstLooks > 0 || unlinked > 0) && (
+          <div className="space-y-1.5 text-xs leading-4 text-muted-foreground">
+            {firstLooks > 0 && <p data-testid="fs-scan-first-look">{t('fsScan.firstLook', { count: firstLooks })}</p>}
+            {unlinked > 0 && (
+              <p data-testid="fs-scan-unlinked">
+                {t('fsScan.unlinked', { count: unlinked })}{' '}
+                <button
+                  type="button"
+                  className="font-medium text-primary hover:underline"
+                  onClick={() => {
+                    setMinimized(true)
+                    askQuery({ combinator: 'AND', rules: [{ field: 'fsId', operator: 'isEmpty', value: '' }] })
+                  }}
+                >
+                  {t('fsScan.showUnlinked')}
+                </button>
+              </p>
+            )}
+            {working && <p>{t('fsScan.keepHint')}</p>}
+          </div>
+        )}
 
         <DialogFooter className="items-center">
           {scan.running ? (

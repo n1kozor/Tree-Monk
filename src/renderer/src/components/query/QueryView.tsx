@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Bookmark, Filter, Plus, Search } from 'lucide-react'
 import { toast } from 'sonner'
-import { isComplete } from '@shared/queryRules'
-import type { Person, PersonQuery, QueryRule, SavedQuery } from '@shared/types'
+import { isComplete, OPERATORS } from '@shared/queryRules'
+import type { Person, PersonQuery, QueryField, QueryRule, SavedQuery } from '@shared/types'
 import { toastUndo } from '@/lib/toastUndo'
 import { EmptyState } from '@/components/common/EmptyState'
 import { Page, PageFill, PageHeader, PageToolbar } from '@/components/layout/Page'
@@ -25,8 +25,11 @@ const NEXT_RULE: QueryRule = { field: 'birthYear', operator: 'lt', value: '' }
 const EXAMPLES: readonly { id: string; rule: QueryRule }[] = [
   { id: 'old', rule: { field: 'birthYear', operator: 'lt', value: '1850' } },
   { id: 'noBirthPlace', rule: { field: 'birthPlace', operator: 'isEmpty', value: '' } },
-  { id: 'noDeathYear', rule: { field: 'deathYear', operator: 'isEmpty', value: '' } }
+  { id: 'noDeathYear', rule: { field: 'deathYear', operator: 'isEmpty', value: '' } },
+  { id: 'noFsId', rule: { field: 'fsId', operator: 'isEmpty', value: '' } }
 ]
+
+const FIELDS = Object.keys(OPERATORS) as QueryField[]
 
 /** Finds people by rules of one's own; the list follows the rules as they are written. */
 export function QueryView(): JSX.Element {
@@ -41,7 +44,18 @@ export function QueryView(): JSX.Element {
 
   useEffect(() => void window.api.query.listSaved().then(setSaved), [])
 
+  const askedFor = useAppStore((s) => s.askedQuery)
+  useEffect(() => {
+    if (!askedFor) return
+    setQuery(askedFor)
+    setOpen(null)
+    useAppStore.setState({ askedQuery: null })
+  }, [askedFor])
+
   const { rules, combinator } = query
+  /** Nobody who does without FamilySearch is asked about it. */
+  const isLinked = useMemo(() => people.some((p) => p.fsId), [people])
+  const isOffered = (field: QueryField): boolean => field !== 'fsId' || isLinked
   const asked = useMemo(() => rules.some(isComplete), [rules])
   useEffect(() => {
     let current = true
@@ -126,6 +140,7 @@ export function QueryView(): JSX.Element {
             <RuleRow
               key={i}
               rule={rule}
+              fields={FIELDS.filter((field) => isOffered(field) || field === rule.field)}
               onChange={(next) => changeRule(i, next)}
               onRemove={
                 rules.length > 1 ? () => change({ rules: rules.filter((_, j) => j !== i) }) : undefined
@@ -154,7 +169,7 @@ export function QueryView(): JSX.Element {
         ) : (
           !asked && (
             <EmptyState icon={Filter} title={t('query.emptyTitle')} note={t('query.emptyNote')}>
-              {EXAMPLES.map(({ id, rule }) => (
+              {EXAMPLES.filter(({ rule }) => isOffered(rule.field)).map(({ id, rule }) => (
                 <Button key={id} variant="outline" onClick={() => change({ rules: [rule] })}>
                   {t(`query.examples.${id}`)}
                 </Button>

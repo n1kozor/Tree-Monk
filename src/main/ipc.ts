@@ -77,7 +77,7 @@ import {
   untrashVoiceFiles
 } from './voice'
 import type { PersonSnapshot, SnapshotRow, VoiceNoteCreate, VoiceNotePatch } from '@shared/types'
-import { closeDb } from './db/connection'
+import { closeDb, getDb } from './db/connection'
 import { Audit } from './db/audit'
 import { scanDuplicates, mergePeople, dismissMerge } from './db/duplicates'
 import {
@@ -557,11 +557,16 @@ export function registerIpc(): void {
     // (top-bar starting person) — live, without waiting for the whole import.
     let rootApplied = false
     let resolvedRoot: string | null = null
+    // Another tree may be opened while this one is still coming in. Nothing of it belongs
+    // there, not even the cleaning up: that is offered when this one is opened again.
+    const tree = getDb()
+    const isStillOpen = (): boolean => getDb() === tree
     try {
       const res = await importFromFamilySearch(
         options,
         (status) => safeSend(e.sender, Channels.familysearch.status, status),
         (node) => {
+          if (!isStillOpen()) return
           const event = ingester.ingest(node)
           if (event) safeSend(e.sender, Channels.familysearch.nodeAdded, event)
           // Geocode the places of THIS person right away, in the background, so
@@ -605,24 +610,37 @@ export function registerIpc(): void {
         options.treeId ?? null,
         (status) => safeSend(e.sender, Channels.familysearch.status, status),
         (node) => {
+          if (!isStillOpen()) return
           const ev = ingester.ingest(node)
           if (ev) safeSend(e.sender, Channels.familysearch.nodeAdded, ev)
         }
       )
     } finally {
-      // Always drop nameless married-in stubs — even after a manual Stop — so a
-      // partial import never leaves empty entities behind.
-      removeNamelessStubs()
-      // And drop persons THIS run created that ended up connected to nobody
-      // (cap / side-branch cutoff artifacts — the data-issue checker used to
-      // flag them as "not connected to anyone").
-      const keepId = resolvedRoot
-        ? (People.findByFsId(resolvedRoot)?.id ?? null)
-        : (AppSettings.get('default_root_person_id') ?? null)
-      removeDisconnectedImports(ingester.newFids, keepId)
-      AppSettings.set('fs_import_pending', null)
+      if (isStillOpen()) {
+        // Always drop nameless married-in stubs — even after a manual Stop — so a
+        // partial import never leaves empty entities behind.
+        removeNamelessStubs()
+        // And drop persons THIS run created that ended up connected to nobody
+        // (cap / side-branch cutoff artifacts — the data-issue checker used to
+        // flag them as "not connected to anyone").
+        const keepId = resolvedRoot
+          ? (People.findByFsId(resolvedRoot)?.id ?? null)
+          : (AppSettings.get('default_root_person_id') ?? null)
+        removeDisconnectedImports(ingester.newFids, keepId)
+        AppSettings.set('fs_import_pending', null)
+      }
       Audit.setEnabled(true)
     }
+    const counts = {
+      people: ingester.created + ingester.updated,
+      families: ingester.familiesCreated + ingester.familiesUpdated,
+      skipped: 0,
+      peopleCreated: ingester.created,
+      peopleUpdated: ingester.updated,
+      familiesCreated: ingester.familiesCreated,
+      familiesUpdated: ingester.familiesUpdated
+    }
+    if (!isStillOpen()) return counts
     // New place names → standardize + geocode automatically (background; uses
     // the FamilySearch Places authority while signed in). Standardization first
     // collapses spelling/language variants of the same place ("Budapest,
@@ -664,15 +682,7 @@ export function registerIpc(): void {
         safeSend(e.sender, Channels.familysearch.rootSet, rootPerson.id)
       }
     }
-    return {
-      people: ingester.created + ingester.updated,
-      families: ingester.familiesCreated + ingester.familiesUpdated,
-      skipped: 0,
-      peopleCreated: ingester.created,
-      peopleUpdated: ingester.updated,
-      familiesCreated: ingester.familiesCreated,
-      familiesUpdated: ingester.familiesUpdated
-    }
+    return counts
   })
   // Browser sign-in: opens FamilySearch's own page; the app never sees the password.
   ipcMain.handle(Channels.familysearch.login, (_e, lang?: string) => loginFamilySearchOAuth(lang))
@@ -823,6 +833,7 @@ export function registerIpc(): void {
   // Switching/creating closes the old DB then reloads, so getDb() opens the new
   // active file cleanly (no OS-level relaunch — see reloadWindows above).
   const relaunch = (): void => {
+    cancelFamilySearchImport()
     closeDb()
     reloadWindows()
   }

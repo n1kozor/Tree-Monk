@@ -8,6 +8,7 @@ import type {
   GedcomImportResult,
   Occupation,
   Person,
+  PersonQuery,
   ResearchLog,
   Todo
 } from '@shared/types'
@@ -73,6 +74,8 @@ export interface FsScanResult {
   content: number
   /** Items deleted on FamilySearch that are still held locally. */
   removed: number
+  /** Nobody knew their relatives there before, so new ones are only told from now on. */
+  isFirstLook?: boolean
   /** Worked off: refreshed from FamilySearch since the scan, or ticked off
    *  by hand (a person deleted on FamilySearch, a change the user skips). */
   done?: 'synced' | 'manual'
@@ -142,6 +145,9 @@ interface AppState {
   loading: boolean
 
   setView: (view: View) => void
+  /** What the query page is to show, until it does. */
+  askedQuery: PersonQuery | null
+  askQuery: (query: PersonQuery) => void
   /** The plugin menu entry shown while `view === 'plugin'`. */
   activePlugin: { pluginId: string; menuId: string } | null
   /** Open a plugin's sandboxed panel (sidebar plugin entries). */
@@ -335,6 +341,11 @@ export const useAppStore = create<AppState>((set, get) => ({
       persistTabs(view, s.tabs, null)
       return { view, activeTabId: null, profilePersonId: undefined }
     }),
+  askedQuery: null,
+  askQuery: (query) => {
+    get().setView('query')
+    set({ askedQuery: query })
+  },
   activePlugin: null,
   pluginsNonce: 0,
   bumpPlugins: () => set((s) => ({ pluginsNonce: s.pluginsNonce + 1 })),
@@ -667,7 +678,8 @@ export const useAppStore = create<AppState>((set, get) => ({
             fields: r.fields.length,
             relatives: r.newRelatives.length,
             content: contentNew,
-            removed
+            removed,
+            isFirstLook: r.isFirstLook
           }
           get().setFsChange(
             p.id,

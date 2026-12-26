@@ -756,6 +756,7 @@ export type QueryField =
   | 'occupation'
   | 'birthYear'
   | 'deathYear'
+  | 'fsId'
 
 export type QueryOperator =
   | 'contains'

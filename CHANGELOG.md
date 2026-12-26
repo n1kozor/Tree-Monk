@@ -2,6 +2,21 @@
 
 All notable changes to TreeMonk are documented here.
 
+## [2.0.5]
+
+### Added
+- The search for changes on FamilySearch says how many people are not linked to
+  FamilySearch and were therefore left out, and lists them on the Query page,
+  which can now filter by FamilySearch ID.
+
+### Fixed
+- After another tree was opened, the search for changes on FamilySearch reported
+  new relatives for almost everybody, because it still compared with the tree
+  before. What is known about relatives now belongs to its own tree; lists that
+  were spoiled are put right by the next search.
+- An import from FamilySearch stops when another tree is opened. It used to go on
+  in that tree.
+
 ## [2.0.4]
 
 ### Added

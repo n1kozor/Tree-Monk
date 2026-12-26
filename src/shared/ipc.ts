@@ -730,6 +730,8 @@ export interface TreeMonkApi {
           content: Record<'notes' | 'sources' | 'media' | 'occupations' | 'events', { local: number; remote: number }>
           /** Data deleted on FamilySearch that the local person still holds. */
           removed: FsRemoval[]
+          /** Which relatives there were before was not known: new ones are told from now on. */
+          isFirstLook: boolean
         }
       | { error: string }
     >

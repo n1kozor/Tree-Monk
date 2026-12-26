@@ -54,6 +54,12 @@ describe('runPersonQuery', () => {
     expect(ask('birthPlace', 'notEquals', 'Pécs')).toBe('a')
   })
 
+  it('tells who is not linked to FamilySearch', () => {
+    store.people[1].fsId = 'LZ1B-2CD'
+    expect(ask('fsId', 'isEmpty')).toBe('ac')
+    expect(ask('fsId', 'contains', 'lz1b')).toBe('b')
+  })
+
   it('looks at every occupation of a person', () => {
     expect(ask('occupation', 'contains', 'biro')).toBe('a')
     expect(ask('occupation', 'isEmpty')).toBe('bc')

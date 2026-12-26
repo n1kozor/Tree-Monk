@@ -13,9 +13,10 @@ vi.mock('electron', () => ({
 vi.mock('../db/admin', () => ({ wipeDatabase: vi.fn() }))
 vi.mock('../geo', () => ({ placeLang: () => 'en' }))
 vi.mock('../fsRemovals', () => ({ detectFsRemovals: () => [] }))
-vi.mock('../db/connection', () => ({
-  getDb: () => ({ prepare: () => ({ all: () => [], get: () => ({ n: 0 }) }) })
-}))
+vi.mock('../db/connection', () => {
+  const db = { prepare: () => ({ all: () => [], get: () => ({ n: 0 }) }) }
+  return { getDb: () => db }
+})
 vi.mock('../db/repo', () => ({
   AppSettings: { get: () => null, set: vi.fn() },
   People: { get: (id: string) => here.people.get(id), findByFsId: () => undefined }

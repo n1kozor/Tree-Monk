@@ -970,7 +970,8 @@
       "deathPlace": "Elhalálozás helye",
       "occupation": "Foglalkozás",
       "birthYear": "Születési év",
-      "deathYear": "Elhalálozás éve"
+      "deathYear": "Elhalálozás éve",
+      "fsId": "FamilySearch-azonosító"
     },
     "ops": {
       "contains": "tartalmazza",
@@ -993,7 +994,8 @@
     "examples": {
       "old": "1850 előtt születtek",
       "noBirthPlace": "Hiányzik a születési helyük",
-      "noDeathYear": "Hiányzik a haláluk éve"
+      "noDeathYear": "Hiányzik a haláluk éve",
+      "noFsId": "Nincsenek összekötve a FamilySearch-csel"
     },
     "clear": "Feltételek törlése"
   },
@@ -2471,7 +2473,10 @@
     "allDone": "Minden találatot feldolgoztál.",
     "totalChanges": "Összesen {{count}} változás",
     "pillAllDone": "Minden kész",
-    "pillTitle": "FamilySearch-változások"
+    "pillTitle": "FamilySearch-változások",
+    "firstLook": "Akiknél most jegyeztük meg először, kik a rokonaik a FamilySearch-ön: {{count}} személy. Ha később új rokon kerül oda, a következő keresés már jelzi.",
+    "unlinked": "Nincs összekötve a FamilySearch-csel, ezért a keresésből kimaradt: {{count}} személy.",
+    "showUnlinked": "Megjelenítés"
   },
   "fsImport": {
     "growing": "Épül a fád…",

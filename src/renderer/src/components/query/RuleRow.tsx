@@ -8,8 +8,6 @@ import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import type { SuggestKind } from '@/lib/suggestions'
 
-const FIELDS = Object.keys(OPERATORS) as QueryField[]
-
 const SUGGESTS: Partial<Record<QueryField, SuggestKind>> = {
   surname: 'surname',
   givenName: 'given',
@@ -22,10 +20,13 @@ const SUGGESTS: Partial<Record<QueryField, SuggestKind>> = {
 /** One rule: a field, what is asked about it, and what it is compared with. */
 export function RuleRow({
   rule,
+  fields,
   onChange,
   onRemove
 }: {
   rule: QueryRule
+  /** Those there is something to ask about. */
+  fields: readonly QueryField[]
   onChange: (rule: QueryRule) => void
   onRemove?: () => void
 }): JSX.Element {
@@ -42,7 +43,7 @@ export function RuleRow({
         label={t('query.field')}
         value={field}
         onChange={(next) => onChange(withField(rule, next))}
-        options={FIELDS.map((f) => ({ value: f, label: t(`query.fields.${f}`) }))}
+        options={fields.map((f) => ({ value: f, label: t(`query.fields.${f}`) }))}
       />
       <Select
         className="w-44"
@@ -72,6 +73,14 @@ export function RuleRow({
             onValueChange={setValue}
             aria-label={t('query.valuePlaceholder')}
             placeholder={t('query.valuePlaceholder')}
+          />
+        ) : field === 'fsId' ? (
+          <Input
+            className="w-44"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            aria-label={t('query.valuePlaceholder')}
+            placeholder="LZ1B-2CD"
           />
         ) : (
           <Input

@@ -1000,7 +1000,8 @@
       "deathPlace": "Sterbeort",
       "occupation": "Beruf",
       "birthYear": "Geburtsjahr",
-      "deathYear": "Sterbejahr"
+      "deathYear": "Sterbejahr",
+      "fsId": "FamilySearch-ID"
     },
     "ops": {
       "contains": "enthält",
@@ -1023,7 +1024,8 @@
     "examples": {
       "old": "Vor 1850 geboren",
       "noBirthPlace": "Geburtsort fehlt",
-      "noDeathYear": "Sterbejahr fehlt"
+      "noDeathYear": "Sterbejahr fehlt",
+      "noFsId": "Nicht mit FamilySearch verknüpft"
     },
     "clear": "Bedingungen löschen"
   },
@@ -2505,7 +2507,10 @@
     "allDone": "Du hast alle Ergebnisse abgearbeitet.",
     "totalChanges": "Insgesamt {{count}} Änderungen",
     "pillAllDone": "Alles erledigt",
-    "pillTitle": "FamilySearch-Änderungen"
+    "pillTitle": "FamilySearch-Änderungen",
+    "firstLook": "Personen, deren Verwandte auf FamilySearch jetzt zum ersten Mal erfasst wurden: {{count}}. Kommen dort später weitere hinzu, meldet sie die nächste Suche.",
+    "unlinked": "Nicht mit FamilySearch verknüpft und deshalb nicht durchsucht: {{count}} Personen.",
+    "showUnlinked": "Anzeigen"
   },
   "fsImport": {
     "growing": "Dein Baum wächst…",

@@ -1064,7 +1064,8 @@
       "deathPlace": "Место смерти",
       "occupation": "Профессия",
       "birthYear": "Год рождения",
-      "deathYear": "Год смерти"
+      "deathYear": "Год смерти",
+      "fsId": "ID FamilySearch"
     },
     "ops": {
       "contains": "содержит",
@@ -1087,7 +1088,8 @@
     "examples": {
       "old": "Родились до 1850 года",
       "noBirthPlace": "Нет места рождения",
-      "noDeathYear": "Нет года смерти"
+      "noDeathYear": "Нет года смерти",
+      "noFsId": "Не связаны с FamilySearch"
     },
     "clear": "Сбросить условия"
   },
@@ -2586,7 +2588,10 @@
     "allDone": "Все результаты обработаны.",
     "totalChanges": "Всего изменений: {{count}}",
     "pillAllDone": "Всё готово",
-    "pillTitle": "Изменения в FamilySearch"
+    "pillTitle": "Изменения в FamilySearch",
+    "firstLook": "Люди, чьи родственники на FamilySearch отмечены впервые: {{count}}. Если позже там добавятся новые, их покажет следующий поиск.",
+    "unlinked": "Не связаны с FamilySearch и поэтому не проверялись: {{count}}.",
+    "showUnlinked": "Показать"
   },
   "fsImport": {
     "growing": "Дерево растёт…",

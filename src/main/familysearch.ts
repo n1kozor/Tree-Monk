@@ -176,7 +176,7 @@ export function rememberCreds(): void {
 export function forgetCreds(): void {
   clearTokens()
   currentTree = null
-  relSnapshot = null
+  relatives = null
 }
 
 // ---- PKCE + loopback browser sign-in (RFC 8252) ----------------------------
@@ -1025,7 +1025,7 @@ async function fillEmpty(
   const db = getDb()
   let filled = 0
   for (let round = 0; round < 6; round++) {
-    if (cancelled) break
+    if (cancelled || getDb() !== db) break
     const empties = db
       .prepare(
         `SELECT fs_id FROM people
@@ -1035,7 +1035,7 @@ async function fillEmpty(
       .all() as { fs_id: string }[]
     if (!empties.length) break
     for (const row of empties) {
-      if (cancelled) break
+      if (cancelled || getDb() !== db) break
       const fid = row.fs_id
       if (treeId && treeId !== 'GLOBAL') await selectTree(treeId)
       else await selectTree('GLOBAL')
@@ -1182,7 +1182,10 @@ async function importTree(
   // This used to run FIRST — an expired session in replace mode wiped the
   // database and then failed, leaving the user with an empty tree.
   if (opts.replace === true) wipeDatabase()
-  relSnapshot = null // reload the relatives snapshot from the (possibly wiped) DB
+  relatives = null // to be read anew: the tree may just have been emptied
+  const known = knownRelatives()
+  /** Also when another tree was opened, whose own import may be running by now. */
+  const isOver = (): boolean => cancelled || getDb() !== known.tree
 
   status(onStatus, 'fetching_root')
   // BFS from the starting person over /families, so EVERY person is fully
@@ -1364,9 +1367,9 @@ async function importTree(
       processed++
       status(onStatus, 'processed', { name: `${n.g} ${n.s}`.trim() || it.fid, count: processed })
     }
-    if (cancelled) return
+    if (isOver()) return
 
-    recordKnownRelatives(it.fid, fam.relatives.map((r) => r.fid))
+    known.imported[it.fid] = fidsOf(fam.relatives)
     queueEdges(fam.edges)
     for (const rel of fam.relatives) {
       if (rel.kind === 'spouse') {
@@ -1408,7 +1411,7 @@ async function importTree(
   let busyWorkers = 0
   const worker = async (): Promise<void> => {
     for (;;) {
-      if (cancelled) return
+      if (isOver()) return
       const it = popBest()
       if (!it) {
         if (busyWorkers === 0) return
@@ -1458,7 +1461,7 @@ async function importTree(
     // slice seeds the next, positions composed ahnentafel-style.
     const hops: { fid: string; base: number; left: number }[] = [{ fid: root, base: 1, left: ascend }]
     while (hops.length) {
-      if (cancelled) return true
+      if (isOver()) return true
       const hop = hops.shift()!
       const gens = Math.min(hop.left, MAX_GEN)
       const got = await slice(hop.fid, gens)
@@ -1531,7 +1534,7 @@ async function importTree(
           }
         }
       }
-      recordKnownRelatives(fid, rels)
+      known.imported[fid] = [...new Set(rels)]
       flushEdges(false)
     }
     // Root first (the UI re-roots on it the moment it lands), then the rest.
@@ -1539,7 +1542,7 @@ async function importTree(
     const queue = [...order.slice(1), ...new Set(extras)]
     const fworker = async (): Promise<void> => {
       for (;;) {
-        if (cancelled) return
+        if (isOver()) return
         const fid = queue.shift()
         if (!fid) return
         if (emitted.has(fid)) continue
@@ -1559,22 +1562,22 @@ async function importTree(
   }
   status(onStatus, 'ancestors_done')
 
-  saveRelSnapshot()
+  saveRelatives(known, 'imported')
 
   // Endgame: emit the remaining edges — still ONLY between persons we actually
   // fetched, so a relationship never invents an empty placeholder.
-  if (!cancelled) flushEdges(true)
+  if (!isOver()) flushEdges(true)
 
   // Enrichment phase: portraits, photos, notes and sources for every imported
   // person — AFTER the tree is complete and usable. Runs through the same
   // scheduler, in the same priority order (root and direct line first), and a
   // Stop keeps everything imported so far.
-  if (!cancelled) {
+  if (!isOver()) {
     const order = [...emitted]
     let enriched = 0
     const eworker = async (): Promise<void> => {
       for (;;) {
-        if (cancelled) return
+        if (isOver()) return
         const fid = order.shift()
         if (!fid) return
         try {
@@ -1587,7 +1590,7 @@ async function importTree(
             onNode(n)
           }
           for (const sn of extras.sources) {
-            if (cancelled) break
+            if (isOver()) break
             onNode(sn)
           }
         } catch {
@@ -1614,7 +1617,7 @@ async function importTree(
     const crids = [...couples].filter(([, p]) => emitted.has(p.a) && emitted.has(p.b)).map(([id]) => id)
     const cworker = async (): Promise<void> => {
       for (;;) {
-        if (cancelled) return
+        if (isOver()) return
         const crid = crids.shift()
         if (!crid) return
         const pair = couples.get(crid)!
@@ -1907,28 +1910,48 @@ interface FamiliesInfo {
   failed?: boolean
 }
 
-// ---- Relatives snapshot ----------------------------------------------------
-// What relatives each imported person had ON FAMILYSEARCH at import/sync time.
-// The change scan flags a relative only if it is NOT in this snapshot (i.e. it
-// appeared AFTER we last looked) — so re-scanning right after an import shows
-// nothing, and out-of-scope relatives (beyond the depth/cap) are never flagged.
-let relSnapshot: Record<string, string[]> | null = null
-function loadRelSnapshot(): Record<string, string[]> {
-  if (relSnapshot) return relSnapshot
-  try {
-    relSnapshot = JSON.parse(AppSettings.get('fs_rel_snapshot') ?? '{}') as Record<string, string[]>
-  } catch {
-    relSnapshot = {}
+// ---- Known relatives --------------------------------------------------------
+// Which relatives each person had ON FAMILYSEARCH when they were imported or refreshed. The
+// change scan reports a relative only if they were not there then: right after an import it
+// finds nothing, and never those who were left out of the import on purpose.
+type Relatives = Record<string, string[]>
+interface KnownRelatives {
+  /** The tree they belong to. When another one is opened, they are read anew from there. */
+  tree: ReturnType<typeof getDb>
+  imported: Relatives
+  /** Of people about whom nothing was recorded, as after a GEDCOM import: what the change
+   *  scan has found first. Whoever looks at one of them is still offered these relatives. */
+  seen: Relatives
+}
+const IMPORTED_KEY = 'fs_rel_snapshot'
+const SEEN_KEY = 'fs_rel_seen'
+let relatives: KnownRelatives | null = null
+
+function knownRelatives(): KnownRelatives {
+  const tree = getDb()
+  if (relatives?.tree === tree) return relatives
+  const read = (key: string): Relatives => {
+    try {
+      return JSON.parse(AppSettings.get(key) ?? '{}') as Relatives
+    } catch {
+      return {}
+    }
   }
-  return relSnapshot
+  return (relatives = { tree, imported: read(IMPORTED_KEY), seen: read(SEEN_KEY) })
 }
-function saveRelSnapshot(): void {
-  if (relSnapshot) AppSettings.set('fs_rel_snapshot', JSON.stringify(relSnapshot))
+/** Not if another tree was opened meanwhile: it has nothing to do with them. */
+function saveRelatives(known: KnownRelatives | null, kind: 'imported' | 'seen'): void {
+  if (known?.tree === getDb()) AppSettings.set(kind === 'seen' ? SEEN_KEY : IMPORTED_KEY, JSON.stringify(known[kind]))
 }
-/** Record the CURRENT FamilySearch relatives of a person as "known". */
-function recordKnownRelatives(fid: string, relativeFids: string[]): void {
-  const m = loadRelSnapshot()
-  m[fid] = [...new Set(relativeFids)]
+const fidsOf = (all: FsRelative[]): string[] => [...new Set(all.map(({ fid }) => fid))]
+
+let savingSeen: ReturnType<typeof setTimeout> | null = null
+/** The scan comes upon thousands of people, so they are saved a few seconds' worth at a time. */
+function saveSeenSoon(): void {
+  savingSeen ??= setTimeout(() => {
+    savingSeen = null
+    saveRelatives(relatives, 'seen')
+  }, 2000)
 }
 
 /** Read /families for a person: spouses, children, parents (+ godparents when
@@ -2050,6 +2073,8 @@ export interface FsSyncPreview {
   content: FsContentCounts
   /** FamilySearch-sourced data deleted there but still held locally. */
   removed: FsRemoval[]
+  /** Which relatives there were before was not known, so new ones are only told from now on. */
+  isFirstLook: boolean
 }
 
 /** What FamilySearch holds about one person. */
@@ -2084,6 +2109,7 @@ export async function familySearchSyncPreview(
   const p = People.get(personId)
   if (!p) return { error: 'NOT_FOUND' }
   if (!p.fsId) return { error: 'NOT_LINKED' }
+  const tree = getDb()
 
   // ONE parallel burst per person: record + families + extras together (the
   // change scan calls this for every linked person — serially this was 3×
@@ -2093,6 +2119,8 @@ export async function familySearchSyncPreview(
     fetchPersonFamilies(p.fsId),
     fetchPersonExtras(p.fsId)
   ])
+  // Another tree was opened meanwhile, in which there is nothing to compare this with.
+  if (getDb() !== tree) return { error: 'FAILED' }
   const { doc } = answer
   const gp = doc?.persons?.find((x) => x.id === p.fsId) ?? doc?.persons?.[0]
   if (!doc || !gp) return { error: !cachedToken ? 'NOT_SIGNED_IN' : doc || isGone(answer) ? 'FS_NOT_FOUND' : 'FAILED' }
@@ -2101,10 +2129,17 @@ export async function familySearchSyncPreview(
   const diff = personFieldDiff(p, node)
 
   const local = localRelativeFsIds(personId)
-  // A relative counts as NEW only if it is neither local nor already known from
-  // the import snapshot (out-of-scope relatives were known, so not "changes").
-  const known = new Set(loadRelSnapshot()[p.fsId] ?? [])
-  const newRelatives = fam.relatives.filter((r) => !local.has(r.fid) && !known.has(r.fid))
+  // A relative counts as NEW only if it is neither local nor was there before
+  // (those beyond what was imported were there, so they are not "changes").
+  const { imported, seen } = knownRelatives()
+  const before = imported[p.fsId] ?? (isOneOfMany ? seen[p.fsId] : undefined)
+  // Who is new cannot be told as long as it is not known who was there before.
+  const isFirstLook = isOneOfMany && !before && !fam.failed
+  if (isFirstLook) {
+    seen[p.fsId] = fidsOf(fam.relatives)
+    saveSeenSoon()
+  }
+  const newRelatives = isFirstLook ? [] : fam.relatives.filter((r) => !local.has(r.fid) && !before?.includes(r.fid))
 
   const db = getDb()
   const cnt = (sql: string): number =>
@@ -2175,7 +2210,7 @@ export async function familySearchSyncPreview(
       : []
   const isComplete = !fam.failed && Object.values(extras.ok).every(Boolean)
   if (!isOneOfMany) compared = isComplete ? { fid: p.fsId, at: Date.now(), doc, fam, extras } : null
-  return { fields: diff.pull, newRelatives, content, removed }
+  return { fields: diff.pull, newRelatives, content, removed, isFirstLook }
 }
 
 /** Pull the NEW FamilySearch relatives of one person into the local tree:
@@ -2190,8 +2225,9 @@ export async function syncPersonRelatives(
   const fam = from?.fam ?? (await fetchPersonFamilies(p.fsId))
   if (fam.failed) return { added: [], nodes: [] }
   // Everything FamilySearch currently has around this person is now "known".
-  recordKnownRelatives(p.fsId, fam.relatives.map((r) => r.fid))
-  saveRelSnapshot()
+  const known = knownRelatives()
+  known.imported[p.fsId] = fidsOf(fam.relatives)
+  saveRelatives(known, 'imported')
   const local = localRelativeFsIds(personId)
   const fresh = fam.relatives.filter((r) => !local.has(r.fid))
   const nodes: FsNode[] = []
